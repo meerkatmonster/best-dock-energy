@@ -533,6 +533,11 @@ Scripts/tokenbar_app_test.sh --jobs 4                 # the app tests GitHub run
 swift run --disable-sandbox TokenBarDockDemo          # panels with sample usage; see the file header for flags
 ```
 
+Both test scripts remove the settings files their tests leave in `~/Library/Preferences`
+(`Scripts/tokenbar_test_run.py`): only files that appeared during the run and are named after a test suite plus a UUID,
+and none while another run of these tests is active. `CODEXBAR_TEST_PREFERENCES=<folder>` makes them tidy that folder
+instead and leaves the real one alone. A plain `swift test` tidies nothing.
+
 With only Command Line Tools installed, add `--build-system native` to the `swift run` line. The demo's
 `--dock-tile-size N` previews another Dock size on the Dock's real edge, bottom or side; it prints the panel
 frames once the first layout has settled. Use `--weekly-only-claude` to preview an omitted session limit
