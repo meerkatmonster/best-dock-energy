@@ -976,6 +976,11 @@ Apple-silicon Macs; without it the app runs only on the kind of Mac that built i
   --team-id <TEAMID>`, which asks for an app-specific password.
 - What any package needs (see "Package and install"), a network connection, and a full (not shallow) git clone.
 
+**Committed files only.** With `TOKENBAR_NOTARIZE=1` packaging stops while `git status` lists a changed or untracked file,
+before and again after the build, because the download names the commit it was made from. `package_app.sh` also marks a
+build of uncommitted changes (`CodexGitCommit` ends in `-dirty`), so `TOKENBAR_SKIP_BUILD=1` cannot reuse one for a
+download. Local packages are not affected.
+
 **What it does:** after the usual signing and checks, it zips the app with `ditto`, submits it with `xcrun notarytool
 submit --wait`, staples and validates the ticket, and requires `spctl -a -t exec -vv` to answer "accepted" with
 source "Notarized Developer ID". The disk image is then made with `hdiutil` from the stapled app in the ULMO (LZMA)

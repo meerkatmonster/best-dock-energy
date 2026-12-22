@@ -394,6 +394,8 @@ else:
                                *arguments], env=environment, check=True, capture_output=True, text=True).stdout.strip()
 
     git("init", "--quiet")
+    # Everything the fixture makes counts as ignored, so the tree is clean until a test changes it.
+    (root / ".git/info/exclude").write_text("*\n!/uncommitted.txt\n")
     for number in range(3):
         git("commit", "--quiet", "--allow-empty", "-m", f"commit {number}")
 
@@ -564,6 +566,40 @@ else:
     dist.write_text("not a directory")
     run("Expected a real directory for the downloads", **notarized)
     dist.unlink()
+
+    # A download is made from committed files only: the tree now, and the tree a reused app was built from.
+    uncommitted = root / "uncommitted.txt"
+    uncommitted.write_text("not in the commit")
+    log = run("TOKENBAR_NOTARIZE=1 packages committed files only", MOCK_LOG=str(tool_log), **notarized)
+    assert "?? uncommitted.txt" in log and not notary_calls()
+    git("add", "uncommitted.txt")
+    run("A  uncommitted.txt", **notarized)
+    git("rm", "--quiet", "--cached", "uncommitted.txt")
+    uncommitted.unlink()
+    clean_info = info_path.read_bytes()
+    info_path.write_bytes(plistlib.dumps(dict(original_info, CodexGitCommit="abc1234-dirty")))
+    run("was built from uncommitted changes; package again without TOKENBAR_SKIP_BUILD=1", **notarized)
+    info_path.write_bytes(clean_info)
+    assert not dist.exists()
+    verify_previous_output()
+
+    # The line of Scripts/package_app.sh that marks such a build.
+    stamp_source = (repo / "Scripts/package_app.sh").read_text()
+    start = stamp_source.index("GIT_COMMIT=$(git rev-parse")
+    stamp = stamp_source[start:stamp_source.index("\nfi\n", start) + 4] + 'printf "%s" "$GIT_COMMIT"'
+
+    def stamped(package):
+        return subprocess.run(["bash", "-euc", stamp], cwd=root, env=dict(environment, TOKENBAR_PACKAGE=package),
+                              check=True, capture_output=True, text=True).stdout
+
+    head = git("rev-parse", "--short", "HEAD")
+    assert stamped("1") == head
+    uncommitted.write_text("not in the commit")
+    # Upstream's own packaging keeps its plain commit.
+    assert (stamped("1"), stamped("0")) == (head + "-dirty", head)
+    # Only a download needs this: a local package may hold work in progress.
+    run("mock signature verification failure", MOCK_FAILURE="verify")
+    uncommitted.unlink()
     dist.mkdir()
     earlier_download = dist / f"BestDockEnergy-{default}.zip"
     earlier_download.write_text("earlier download")
