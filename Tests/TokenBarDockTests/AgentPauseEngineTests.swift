@@ -506,6 +506,34 @@ struct AgentPauseEngineTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func `a shell that could not be released stays on record until it is`(_ withAnotherAgent: Bool) async throws {
+        try await Self.withStore("undo-stuck") { store in
+            var fixture = OrcaFixture.make()
+            if !withAnotherAgent { fixture.trusted[201] = nil }
+            let table = fixture.table
+            let signals = RecordingSignals(table: table)
+            // The agent exits just after its shell was stopped, and the shell cannot be resumed either.
+            signals.afterStop = { [weak signals] pid in
+                guard pid == 301 else { return }
+                table.remove(302)
+                signals?.failures[301] = EPERM
+            }
+            let engine = fixture.engine(store: store, signals: signals)
+            let state = try await engine.pause(engine.plan(), duration: .untilResumed)
+            #expect(state == .failed(message: AgentPauseFailure.partialPause.rawValue))
+            #expect(table.stoppedPIDs.contains(301))
+            let entry = try #require(Self.journal(store)?.processes.first { $0.pid == 301 })
+            #expect(entry.state == .stopped)
+            #expect(Self.journal(store)?.processes.count == (withAnotherAgent ? 5 : 1))
+
+            signals.failures = [:]
+            #expect(await engine.resume() == .running)
+            #expect(table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
+        }
+    }
+
     @Test
     func `a stop the kernel never shows is reported as incomplete`() async throws {
         try await Self.withStore("unacknowledged") { store in

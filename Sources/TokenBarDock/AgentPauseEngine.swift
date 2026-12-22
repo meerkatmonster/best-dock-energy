@@ -603,7 +603,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
                     if candidate.member.role != .member {
                         aborted.insert(tree.id)
                         stoppedLeaders.remove(tree.id)
-                        outcome.stopped -= self.undo(tree, in: &journal, uid: uid, lookup: lookup)
+                        let undone = self.undo(tree, in: &journal, uid: uid, lookup: lookup)
+                        outcome.stopped -= undone.released
+                        outcome.failures += undone.stuck
                         stoppedThisBatch.removeAll { identity in
                             !journal.processes.contains { $0.identity == identity }
                         }
@@ -687,26 +689,33 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
             })
     }
 
-    /// Resumes what this pause already stopped in `tree` and drops the tree from the journal. Returns how many
-    /// stopped processes it handled.
+    /// Resumes what this pause already stopped in `tree` and drops it from the journal. A process that could not be
+    /// resumed is still frozen, so it stays in the journal, counts as a failure, and Resume can try again.
     private func undo(
         _ tree: AgentTree,
         in journal: inout PauseJournal,
         uid: UInt32,
         lookup: InspectorLookup)
-        -> Int
+        -> (released: Int, stuck: Int)
     {
         let members = Set(tree.members.map(\.process.identity))
-        var handled = 0
+        var released = 0
+        var stuck = 0
         for entry in journal.processes.reversed() where members.contains(entry.identity) {
             if entry.state == .stopped {
-                _ = GuardedSignal.send(
+                let result = GuardedSignal.send(
                     .resume, to: entry.identity, parent: nil, uid: uid, lookup: lookup, signals: self.signals)
-                handled += 1
+                switch result {
+                case .sent, .gone, .mismatch:
+                    released += 1
+                case .unavailable, .failed:
+                    stuck += 1
+                    continue
+                }
             }
             Self.forget(entry.identity, in: &journal)
         }
-        return handled
+        return (released, stuck)
     }
 
     private static func mark(_ identity: ProcessIdentity, in journal: inout PauseJournal) {
