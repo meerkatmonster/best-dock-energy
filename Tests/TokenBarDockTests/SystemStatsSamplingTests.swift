@@ -490,6 +490,52 @@ struct SystemActivityMonitorTests {
     }
 }
 
+@MainActor
+struct SystemActivityMissedWakeTests {
+    @Test(arguments: [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification])
+    func `a sign of the user ends a sleep whose end was never reported, once the display reads awake`(
+        sleep: Notification.Name)
+    {
+        let workspace = NotificationCenter()
+        var state = OrcaAgentMonitor.SystemState()
+        var uptime: TimeInterval = 100
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: NotificationCenter(),
+            currentState: { state },
+            uptime: { uptime })
+        workspace.post(name: sleep, object: nil)
+        // Only just reported: the display can still read awake while it goes to sleep.
+        uptime += 1
+        activity.noteUserPresence()
+        workspace.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        #expect(!activity.isActive)
+
+        state.displayAsleep = true
+        uptime += 60
+        activity.noteUserPresence()
+        #expect(!activity.isActive)
+
+        // Awake but locked: still nobody to draw for.
+        state = .init(sessionLocked: true)
+        uptime += 60
+        let locked = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: NotificationCenter(),
+            currentState: { state },
+            uptime: { uptime })
+        workspace.post(name: sleep, object: nil)
+        uptime += 60
+        locked.noteUserPresence()
+        #expect(!locked.isActive)
+
+        state = .init()
+        uptime += 60
+        activity.noteUserPresence()
+        #expect(activity.isActive)
+    }
+}
+
 struct SystemStatsAccuracyTests {
     @Test
     func `disk sizes use the decimal units Finder shows`() {

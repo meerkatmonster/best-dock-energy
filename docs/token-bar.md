@@ -1642,9 +1642,10 @@ and keep upstream's behaviour. Reports are the same either way.
   screen is locked, the user session is switched away, or the strip is hidden (full-screen Spaces). A strip of
   clocks and the calendar reads no sensor. The widget menu takes a full reading and runs `ps` in the background
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
-  and the lock and session again after every wake. An unlock or a return to the session that macOS never reported is
-  found when a panel is shown, comes into view or is clicked, or the Space changes: the lock and session are read again
-  then, only to clear them (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock state,
+  and the lock and session again after every wake. An unlock, a return to the session or a wake that macOS never reported
+  is found when a panel is shown, comes into view or is clicked, or the Space changes: all of it is read again then, only
+  to clear it, and a sleep reported less than five seconds ago is left alone because the display can still read awake
+  (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock state,
   is told of the same signs (`OrcaAgentMonitor.noteUserPresence`).
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
