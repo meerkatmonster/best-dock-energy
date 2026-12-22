@@ -939,7 +939,7 @@ group container.
 | Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`*.unreadable.json` is a history file that could not be read whole; `paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
-| Web cache and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
+| Web cache, cookies and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/`, the cookie file `io.github.meerkatmonster.BestDockEnergy.binarycookies` beside that folder (only once a provider has set a lasting cookie) and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
 | Permissions | `tccutil reset Accessibility io.github.meerkatmonster.BestDockEnergy` and `tccutil reset Calendar io.github.meerkatmonster.BestDockEnergy` |
 
 These are shared with CodexBar, because Best Dock Energy runs CodexBar's own code; delete them only if CodexBar is not
