@@ -3002,7 +3002,7 @@
 "dock_agents_engine_partial_pause" = "หยุดเอเจนต์บางตัวไม่ได้ ทำต่อจะเริ่มตัวที่หยุดไว้อีกครั้ง";
 "dock_agents_engine_partial_resume" = "ให้เอเจนต์บางตัวทำต่อไม่ได้ เลือกทำต่อเพื่อลองอีกครั้ง";
 "dock_agents_engine_busy_resume" = "Best Dock Energy ยังหยุดไม่เสร็จ เลือกทำต่ออีกครั้งในอีกสักครู่";
-"dock_agents_engine_unreadable" = "Best Dock Energy อ่านรายการเอเจนต์ที่หยุดไว้ไม่ได้ จึงไม่รู้ว่าต้องให้ตัวไหนทำต่อ การรีสตาร์ท Mac จะให้ทำต่อ";
+"dock_agents_engine_unreadable" = "Best Dock Energy อ่านรายการเอเจนต์ที่หยุดไว้ไม่ได้ จึงไม่รู้ว่าต้องให้ตัวไหนทำต่อ การรีสตาร์ท Mac จะปิดเอเจนต์เหล่านั้น และงานที่ยังไม่เสร็จจะหายไป";
 "dock_agents_engine_unsafe" = "Best Dock Energy ใช้รายการเอเจนต์ที่หยุดไว้อย่างปลอดภัยไม่ได้";
 "dock_agents_error_already_paused" = "เอเจนต์หยุดอยู่แล้ว ให้ทำต่อก่อน";
 "dock_agents_error_nothing" = "ไม่พบเอเจนต์ที่กำลังทำงานให้หยุด";

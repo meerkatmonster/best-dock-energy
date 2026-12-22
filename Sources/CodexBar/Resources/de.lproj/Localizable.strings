@@ -2998,7 +2998,7 @@
 "dock_agents_engine_partial_pause" = "Einige Agenten konnten nicht pausiert werden. Fortsetzen startet die pausierten wieder.";
 "dock_agents_engine_partial_resume" = "Einige Agenten konnten nicht fortgesetzt werden. Wähle erneut Fortsetzen.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy schließt noch eine Pause ab. Wähle gleich noch einmal Fortsetzen.";
-"dock_agents_engine_unreadable" = "Best Dock Energy kann seine Liste pausierter Agenten nicht lesen und weiß daher nicht, welche fortzusetzen sind. Ein Neustart des Mac setzt sie fort.";
+"dock_agents_engine_unreadable" = "Best Dock Energy kann seine Liste pausierter Agenten nicht lesen und weiß daher nicht, welche fortzusetzen sind. Ein Neustart des Mac beendet sie, und ihre nicht abgeschlossene Arbeit geht verloren.";
 "dock_agents_engine_unsafe" = "Best Dock Energy kann seine Liste pausierter Agenten nicht sicher verwenden.";
 "dock_agents_error_already_paused" = "Die Agenten sind bereits pausiert. Setze sie zuerst fort.";
 "dock_agents_error_nothing" = "Es wurden keine laufenden Agenten zum Pausieren gefunden.";

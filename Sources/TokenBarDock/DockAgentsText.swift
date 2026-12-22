@@ -266,7 +266,8 @@ public enum DockAgentsText {
         "dock_agents_engine_busy_resume": "Best Dock Energy is still finishing a pause. "
             + "Choose Resume again in a moment.",
         "dock_agents_engine_unreadable": "Best Dock Energy cannot read its record of paused agents, "
-            + "so it cannot tell which to resume. Restarting the Mac resumes them.",
+            + "so it cannot tell which to resume. "
+            + "Restarting the Mac ends them, and unfinished work in them is lost.",
         "dock_agents_engine_unsafe": "Best Dock Energy cannot use its record of paused agents safely.",
         "dock_agents_error_already_paused": "Agents are already paused. Resume them first.",
         "dock_agents_error_nothing": "No running agents were found to pause.",

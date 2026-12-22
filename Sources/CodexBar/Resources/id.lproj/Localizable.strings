@@ -3002,7 +3002,7 @@
 "dock_agents_engine_partial_pause" = "Beberapa agen tidak dapat dijeda. Lanjutkan memulai lagi agen yang dijeda.";
 "dock_agents_engine_partial_resume" = "Beberapa agen tidak dapat dilanjutkan. Pilih Lanjutkan untuk mencoba lagi.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy masih menyelesaikan jeda. Pilih Lanjutkan lagi sebentar lagi.";
-"dock_agents_engine_unreadable" = "Best Dock Energy tidak dapat membaca catatan agen yang dijeda, jadi tidak tahu mana yang harus dilanjutkan. Memulai ulang Mac akan melanjutkannya.";
+"dock_agents_engine_unreadable" = "Best Dock Energy tidak dapat membaca catatan agen yang dijeda, jadi tidak tahu mana yang harus dilanjutkan. Memulai ulang Mac akan mengakhirinya, dan pekerjaannya yang belum selesai akan hilang.";
 "dock_agents_engine_unsafe" = "Best Dock Energy tidak dapat menggunakan catatan agen yang dijeda dengan aman.";
 "dock_agents_error_already_paused" = "Agen sudah dijeda. Lanjutkan dulu.";
 "dock_agents_error_nothing" = "Tidak ada agen berjalan yang dapat dijeda.";

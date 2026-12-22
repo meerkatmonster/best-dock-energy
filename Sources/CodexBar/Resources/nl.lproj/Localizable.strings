@@ -2997,7 +2997,7 @@
 "dock_agents_engine_partial_pause" = "Sommige agents konden niet worden gepauzeerd. Hervatten start de gepauzeerde weer.";
 "dock_agents_engine_partial_resume" = "Sommige agents konden niet worden hervat. Kies Hervat om het opnieuw te proberen.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy rondt nog een pauze af. Kies zo meteen opnieuw Hervat.";
-"dock_agents_engine_unreadable" = "Best Dock Energy kan zijn lijst met gepauzeerde agents niet lezen en weet dus niet welke te hervatten. Een herstart van de Mac hervat ze.";
+"dock_agents_engine_unreadable" = "Best Dock Energy kan zijn lijst met gepauzeerde agents niet lezen en weet dus niet welke te hervatten. Een herstart van de Mac beëindigt ze en hun onvoltooide werk gaat verloren.";
 "dock_agents_engine_unsafe" = "Best Dock Energy kan zijn lijst met gepauzeerde agents niet veilig gebruiken.";
 "dock_agents_error_already_paused" = "De agents zijn al gepauzeerd. Hervat ze eerst.";
 "dock_agents_error_nothing" = "Er zijn geen draaiende agents gevonden om te pauzeren.";

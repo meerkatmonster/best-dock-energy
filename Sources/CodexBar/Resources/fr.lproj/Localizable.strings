@@ -3000,7 +3000,7 @@
 "dock_agents_engine_partial_pause" = "Certains agents n’ont pas pu être mis en pause. Reprendre relance ceux qui l’ont été.";
 "dock_agents_engine_partial_resume" = "Certains agents n’ont pas pu reprendre. Choisissez Reprendre pour réessayer.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy termine encore une pause. Choisissez Reprendre à nouveau dans un instant.";
-"dock_agents_engine_unreadable" = "Best Dock Energy ne peut pas lire sa liste d’agents en pause et ne sait donc pas lesquels reprendre. Redémarrer le Mac les relance.";
+"dock_agents_engine_unreadable" = "Best Dock Energy ne peut pas lire sa liste d’agents en pause et ne sait donc pas lesquels reprendre. Redémarrer le Mac les ferme, et leur travail inachevé est perdu.";
 "dock_agents_engine_unsafe" = "Best Dock Energy ne peut pas utiliser sa liste d’agents en pause en toute sécurité.";
 "dock_agents_error_already_paused" = "Les agents sont déjà en pause. Reprenez-les d’abord.";
 "dock_agents_error_nothing" = "Aucun agent en cours n’a été trouvé à mettre en pause.";

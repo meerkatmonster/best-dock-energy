@@ -3000,7 +3000,7 @@
 "dock_agents_engine_partial_pause" = "Alguns agentes não puderam ser pausados. Retomar reinicia os que foram.";
 "dock_agents_engine_partial_resume" = "Alguns agentes não puderam ser retomados. Escolha Retomar para tentar de novo.";
 "dock_agents_engine_busy_resume" = "O Best Dock Energy ainda está terminando uma pausa. Escolha Retomar de novo em instantes.";
-"dock_agents_engine_unreadable" = "O Best Dock Energy não consegue ler o registro de agentes pausados, então não sabe quais retomar. Reiniciar o Mac os retoma.";
+"dock_agents_engine_unreadable" = "O Best Dock Energy não consegue ler o registro de agentes pausados, então não sabe quais retomar. Reiniciar o Mac os encerra, e o trabalho não concluído deles se perde.";
 "dock_agents_engine_unsafe" = "O Best Dock Energy não consegue usar o registro de agentes pausados com segurança.";
 "dock_agents_error_already_paused" = "Os agentes já estão pausados. Retome-os primeiro.";
 "dock_agents_error_nothing" = "Nenhum agente em execução foi encontrado para pausar.";

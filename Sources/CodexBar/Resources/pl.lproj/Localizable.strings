@@ -3004,7 +3004,7 @@
 "dock_agents_engine_partial_pause" = "Nie udało się wstrzymać niektórych agentów. Wznów uruchomi ponownie wstrzymanych.";
 "dock_agents_engine_partial_resume" = "Nie udało się wznowić niektórych agentów. Wybierz Wznów, aby spróbować ponownie.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy wciąż kończy wstrzymywanie. Za chwilę wybierz ponownie Wznów.";
-"dock_agents_engine_unreadable" = "Best Dock Energy nie może odczytać listy wstrzymanych agentów, więc nie wie, których wznowić. Ponowne uruchomienie Maca je wznowi.";
+"dock_agents_engine_unreadable" = "Best Dock Energy nie może odczytać listy wstrzymanych agentów, więc nie wie, których wznowić. Ponowne uruchomienie Maca je zakończy, a ich niedokończona praca przepadnie.";
 "dock_agents_engine_unsafe" = "Best Dock Energy nie może bezpiecznie użyć listy wstrzymanych agentów.";
 "dock_agents_error_already_paused" = "Agenci są już wstrzymani. Najpierw ich wznów.";
 "dock_agents_error_nothing" = "Nie znaleziono działających agentów do wstrzymania.";

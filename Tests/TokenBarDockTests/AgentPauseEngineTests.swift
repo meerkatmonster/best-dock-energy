@@ -398,6 +398,14 @@ struct AgentPauseEngineTests {
         }
     }
 
+    /// A restart ends every process; it resumes none.
+    @Test
+    func `the text about an unreadable record promises nothing of a restart`() {
+        let text = AgentPauseFailure.unreadable.rawValue
+        #expect(text.hasSuffix("Restarting the Mac ends them, and unfinished work in them is lost."))
+        #expect(DockAgentsText.catalog[AgentPauseFailure.unreadable.stringKey] == text)
+    }
+
     @Test
     func `an unreadable journal stays failed and is never discarded`() async throws {
         try await Self.withStore("unreadable") { store in
