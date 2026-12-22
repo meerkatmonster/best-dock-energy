@@ -580,7 +580,7 @@ public enum OrcaPsParser {
 extension KeyedDecodingContainer {
     /// The value, or nil when it is absent, null, or of another type.
     fileprivate func lenient<Value: Decodable>(_ type: Value.Type, _ key: Key) -> Value? {
-        (try? self.decodeIfPresent(type, forKey: key)) ?? nil
+        try? self.decodeIfPresent(type, forKey: key)
     }
 
     /// Whether the key holds something other than null.

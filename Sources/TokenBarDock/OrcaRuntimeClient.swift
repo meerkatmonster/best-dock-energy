@@ -463,9 +463,9 @@ public final class OrcaRuntimeClient: Sendable {
             self.ok = try? container.decodeIfPresent(Bool.self, forKey: .ok)
             self.result = try? container.decodeIfPresent(Result.self, forKey: .result)
             let meta = try? container.nestedContainer(keyedBy: MetaKeys.self, forKey: .meta)
-            self.runtimeID = (try? meta?.decodeIfPresent(String.self, forKey: .runtimeId)) ?? nil
+            self.runtimeID = try? meta?.decodeIfPresent(String.self, forKey: .runtimeId)
             let error = try? container.nestedContainer(keyedBy: ErrorKeys.self, forKey: .error)
-            self.errorCode = (try? error?.decodeIfPresent(String.self, forKey: .code)) ?? nil
+            self.errorCode = try? error?.decodeIfPresent(String.self, forKey: .code)
         }
     }
 }
@@ -492,10 +492,10 @@ public struct OrcaRuntimeStatus: Decodable, Sendable, Equatable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.runtimeID = (try? container.decodeIfPresent(String.self, forKey: .runtimeId)) ?? nil
-        self.appVersion = (try? container.decodeIfPresent(String.self, forKey: .appVersion)) ?? nil
-        self.protocolVersion = (try? container.decodeIfPresent(Int.self, forKey: .runtimeProtocolVersion)) ?? nil
-        let capabilities = (try? container.decodeIfPresent([String].self, forKey: .capabilities)) ?? nil
+        self.runtimeID = try? container.decodeIfPresent(String.self, forKey: .runtimeId)
+        self.appVersion = try? container.decodeIfPresent(String.self, forKey: .appVersion)
+        self.protocolVersion = try? container.decodeIfPresent(Int.self, forKey: .runtimeProtocolVersion)
+        let capabilities = try? container.decodeIfPresent([String].self, forKey: .capabilities)
         self.capabilities = Set(capabilities ?? [])
     }
 
