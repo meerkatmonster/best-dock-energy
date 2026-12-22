@@ -433,6 +433,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   - `CodexbarApp.swift`: the last line of `applicationWillTerminate` writes the held memos.
   - Upstream's 347fc425c (lower peak memory for Claude cost refreshes) is cherry-picked ahead of the merge that will
     bring it. Take upstream's version of those lines then.
+- `ScreenConfettiOverlayController.swift`: `.drawingGroup()` on the confetti, so its twelve particle systems share one
+  full-screen layer. Each had its own, which took about 1 GB per display while the celebration ran.
 - `CodexBarSingleInstance.swift`: `relaunchedFrom`, the process ID a clean copy gets from the copy that started it. That
   copy waits for the clean one to check in with LaunchServices, so the clean one must not wait for it to exit.
 - `Scripts/package_app.sh`: one line; `CODEXBAR_SKIP_WIDGET_EXTENSION=1` skips building the widget extension.
