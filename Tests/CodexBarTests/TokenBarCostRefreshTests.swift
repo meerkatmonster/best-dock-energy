@@ -29,7 +29,7 @@ struct TokenBarCostRefreshTests {
     private static func withFreshCaches<T>(_ body: () throws -> T) rethrows -> T {
         try CostUsageClaudeReportMemo.$shared.withValue(CostUsageClaudeReportMemo()) {
             try CostUsageClaudeFragments.$shared.withValue(CostUsageClaudeFragments()) {
-                try body()
+                try CostUsageClaudeFolderListing.$shared.withValue(CostUsageClaudeFolderListing()) { try body() }
             }
         }
     }
@@ -185,5 +185,114 @@ struct TokenBarCostRefreshTests {
             try fixture.expectColdOracle(report, days: 30)
             #expect(try fixture.load(context: .regular, days: 30).1 == .init())
         }
+    }
+
+    // MARK: Folder listing
+
+    @Test
+    func `the reports of one refresh walk the Claude folders once and still see every change`() throws {
+        let fixture = try ClaudeFixture()
+        defer { fixture.env.cleanup() }
+        let log = try fixture.write(path: "a/log.jsonl", day: fixture.now, id: "first", input: 10)
+        let empty = fixture.env.claudeProjectsRoot.appendingPathComponent("b/empty", isDirectory: true)
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        try Data().write(to: empty.deletingLastPathComponent().appendingPathComponent("blank.jsonl"))
+        try Self.withPolicy(CostUsageRefreshPolicy(sharingWindow: 600)) {
+            let listing = CostUsageClaudeFolderListing.shared
+            _ = try fixture.load(context: .regular, days: 30)
+            _ = try fixture.load(context: .spendDashboard, days: 365)
+            #expect(listing.walksForTesting == 1)
+
+            // Growth of a known transcript, even an empty one, shows without a walk.
+            try Self.append(fixture.event(day: fixture.now, id: "append", input: 5), to: log)
+            try Self.append(
+                fixture.event(day: fixture.now, id: "blank", input: 7),
+                to: empty.deletingLastPathComponent().appendingPathComponent("blank.jsonl"))
+            var report = try fixture.load(context: .regular, days: 30).0
+            #expect(report.summary?.totalInputTokens == 22)
+            #expect(listing.walksForTesting == 1)
+
+            _ = try fixture.write(path: "b/empty/new.jsonl", day: fixture.now, id: "new", input: 100)
+            report = try fixture.load(context: .spendDashboard, days: 365).0
+            #expect(report.summary?.totalInputTokens == 122)
+            #expect(listing.walksForTesting == 2)
+
+            try FileManager.default.removeItem(at: log)
+            report = try fixture.load(context: .regular, days: 30).0
+            #expect(report.summary?.totalInputTokens == 107)
+            #expect(listing.walksForTesting == 3)
+            try fixture.expectColdOracle(report, days: 30)
+        }
+        // Without a policy, as in official CodexBar and the CLI, nothing is kept.
+        try Self.withFreshCaches {
+            _ = try fixture.load(context: .regular, days: 30)
+            #expect(!CostUsageClaudeFolderListing.shared.isHoldingListingForTesting)
+        }
+    }
+
+    @Test
+    func `the folder listing is dropped after the refresh`() async throws {
+        let fixture = try ClaudeFixture()
+        defer { fixture.env.cleanup() }
+        _ = try fixture.write(path: "a/log.jsonl", day: fixture.now, id: "first", input: 10)
+        let listing = CostUsageClaudeFolderListing()
+        try Self.withPolicy(CostUsageRefreshPolicy(sharingWindow: 0.3)) {
+            try CostUsageClaudeFolderListing.$shared.withValue(listing) {
+                _ = try fixture.load(context: .regular, days: 30)
+            }
+        }
+        #expect(listing.isHoldingListingForTesting)
+        for _ in 0..<200 where listing.isHoldingListingForTesting {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(!listing.isHoldingListingForTesting)
+    }
+
+    // MARK: Codex history
+
+    @Test
+    func `the reports of one refresh decode the Codex history once`() async throws {
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        defer { fixture.remove() }
+        let unshared = try #require(await fixture.cachedSnapshot(details: true))
+        let recorder = CostUsageStoreReadWorkRecorder(databaseURL: fixture.store.databaseURL)
+        var hooks = CostUsageStoreTestHooks.current
+        hooks.readWorkRecorder = recorder
+        hooks.refreshPolicy = CostUsageRefreshPolicy(sharingWindow: 600)
+        try await CostUsageStoreTestHooks.$current.withValue(hooks) {
+            for _ in 0..<3 {
+                let shared = try #require(await fixture.cachedSnapshot(details: true))
+                #expect(shared.snapshot == unshared.snapshot)
+                let status = await CostUsageFetcher(scannerOptions: fixture.options).codexScanCatchUpStatus()
+                fixture.expectStatus(status)
+            }
+            #expect(recorder.snapshot().usageRowDecodeAttempts == fixture.rowCount)
+
+            // Any write makes the next read decode again.
+            var cache = fixture.canonical
+            cache.lastScanUnixMs += 1000
+            cache.codexScanProcessedBytes = 1
+            #expect(!fixture.save(cache).catchUpRequired)
+            recorder.reset()
+            _ = await fixture.cachedSnapshot(details: true)
+            #expect(recorder.snapshot().usageRowDecodeAttempts == fixture.rowCount)
+        }
+    }
+
+    @Test
+    func `the shared Codex history is dropped after the refresh`() async throws {
+        let fixture = try ReadWorkFixture(fileCount: 2, rowsPerFile: 4)
+        defer { fixture.remove() }
+        var hooks = CostUsageStoreTestHooks.current
+        hooks.refreshPolicy = CostUsageRefreshPolicy(sharingWindow: 0.3)
+        CostUsageStoreTestHooks.$current.withValue(hooks) {
+            _ = fixture.store.syncLoadCodexReadView(calendar: fixture.calendar, purpose: .report)
+        }
+        for _ in 0..<200 {
+            guard await fixture.store.sharedCodexReport != nil else { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(await fixture.store.sharedCodexReport == nil)
+        #expect(await fixture.store.sharedCodexReportUse == 1)
     }
 }

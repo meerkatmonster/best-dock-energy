@@ -238,6 +238,8 @@ actor CostUsageStore {
     private var failureGeneration = UUID()
     var retainedCodexBaseline: RetainedCodexBaseline?
     var retainedCodexRead: RetainedCodexRead?
+    var sharedCodexReport: RetainedCodexRead?
+    var sharedCodexReportUse = 0
     var retainedCodexScan: CodexDecodedBaseline?
     #if DEBUG
     var codexBaselineReleaseObserverForTesting: (@Sendable () -> Void)?

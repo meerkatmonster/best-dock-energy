@@ -762,6 +762,15 @@ extension CostUsageScanner {
         checkCancellation: CancellationCheck?) throws -> [String: CostUsageClaudeFileStamp]
     {
         var inventory: [String: CostUsageClaudeFileStamp] = [:]
+        // Best Dock Energy: the reports of one refresh share a folder listing (`CostUsageRefreshPolicy`).
+        let sharedRoots = CostUsageRefreshPolicy.current.sharingWindow > 0
+            ? try Self.shareableClaudeRoots(roots) : nil
+        if let sharedRoots, let shared = try CostUsageClaudeFolderListing.shared
+            .inventory(roots: sharedRoots, checkCancellation: checkCancellation)
+        {
+            return shared
+        }
+        let recorder = sharedRoots.map { _ in CostUsageClaudeFolderListing.Recorder() }
 
         for root in roots {
             try checkCancellation?()
@@ -777,6 +786,7 @@ extension CostUsageScanner {
                 inventory[existingRoot.path] = stamp
                 continue
             }
+            recorder?.noteFolder(existingRoot.resolvingSymlinksInPath().path)
             var enumerationError: Error?
             guard let enumerator = FileManager.default.enumerator(
                 at: existingRoot.resolvingSymlinksInPath(),
@@ -798,13 +808,30 @@ extension CostUsageScanner {
 
             for case let url as URL in enumerator {
                 try checkCancellation?()
+                if url.hasDirectoryPath { recorder?.noteFolder(url.path) }
                 guard url.pathExtension.lowercased() == "jsonl" else { continue }
+                recorder?.noteTranscript(url)
                 guard let stamp = try CostUsageClaudeFileStamp.readIfPresent(at: url), stamp.size > 0 else { continue }
                 inventory[url.path] = stamp
             }
             if let enumerationError { throw enumerationError }
         }
+        if let recorder, let sharedRoots {
+            CostUsageClaudeFolderListing.shared.store(recorder, roots: sharedRoots)
+        }
         return inventory
+    }
+
+    /// The resolved roots that exist now, or nil when one is a single transcript, which has no folder to check.
+    private static func shareableClaudeRoots(_ roots: [URL]) throws -> [String]? {
+        var paths: [String] = []
+        for root in roots {
+            guard root.pathExtension != "jsonl" else { return nil }
+            guard let existing = try Self.claudeRootCandidates(for: root.path)
+                .first(where: { try Self.claudeRootExists(atPath: $0) }) else { continue }
+            paths.append(URL(fileURLWithPath: existing).resolvingSymlinksInPath().path)
+        }
+        return paths
     }
 
     static func loadClaudeDaily(
