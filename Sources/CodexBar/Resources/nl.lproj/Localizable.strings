@@ -3376,3 +3376,4 @@
 "dock_capacity_advice_under_one_percent" = "minder dan 1%";
 "dock_capacity_advice_days" = "%d dagen";
 "dock_capacity_advice_months" = "%d maanden";
+"dock_usage_side_dragged" = "Waar je het heen hebt gesleept";

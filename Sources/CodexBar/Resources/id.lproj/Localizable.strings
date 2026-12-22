@@ -3381,3 +3381,4 @@
 "dock_capacity_advice_under_one_percent" = "di bawah 1%";
 "dock_capacity_advice_days" = "%d hari";
 "dock_capacity_advice_months" = "%d bulan";
+"dock_usage_side_dragged" = "Di tempat Anda menyeretnya";

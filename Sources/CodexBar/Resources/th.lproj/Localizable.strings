@@ -3381,3 +3381,4 @@
 "dock_capacity_advice_under_one_percent" = "ไม่ถึง 1%";
 "dock_capacity_advice_days" = "%d วัน";
 "dock_capacity_advice_months" = "%d เดือน";
+"dock_usage_side_dragged" = "ตำแหน่งที่คุณลากไป";

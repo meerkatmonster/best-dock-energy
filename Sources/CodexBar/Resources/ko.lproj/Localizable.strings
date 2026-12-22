@@ -3347,3 +3347,4 @@
 "dock_capacity_advice_under_one_percent" = "1% 미만";
 "dock_capacity_advice_days" = "%d일";
 "dock_capacity_advice_months" = "%d개월";
+"dock_usage_side_dragged" = "드래그한 위치";

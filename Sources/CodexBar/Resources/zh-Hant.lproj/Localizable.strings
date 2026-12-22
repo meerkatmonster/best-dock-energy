@@ -3357,3 +3357,4 @@
 "dock_capacity_advice_under_one_percent" = "不到 1%";
 "dock_capacity_advice_days" = "%d 天";
 "dock_capacity_advice_months" = "%d 個月";
+"dock_usage_side_dragged" = "你拖移到的位置";

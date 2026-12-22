@@ -3380,3 +3380,4 @@
 "dock_capacity_advice_under_one_percent" = "менее 1%";
 "dock_capacity_advice_days" = "%d дн.";
 "dock_capacity_advice_months" = "%d мес.";
+"dock_usage_side_dragged" = "Там, куда вы её перетащили";

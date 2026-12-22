@@ -117,6 +117,9 @@ is. Size, style,
 crowding and full-screen behaviour are in **Settings → Dock** only, which is ordered: usage panel, Orca agents,
 widgets, appearance, then the two histories.
 
+**Side** in Settings names the Dock's end the usage panel sits at. After a drag it adds and selects "Where you dragged
+it"; choosing an end puts the panel back there. The right-click menu ticks neither end meanwhile.
+
 It records each day's peak chip temperature while the temperature widget shows (see "Temperature history" below).
 
 By default it gets Claude and Codex usage by running your own `claude` and `codex` commands, not by reading their

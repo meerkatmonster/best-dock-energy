@@ -3381,3 +3381,4 @@
 "dock_capacity_advice_under_one_percent" = "menys de l’1%";
 "dock_capacity_advice_days" = "%d dies";
 "dock_capacity_advice_months" = "%d mesos";
+"dock_usage_side_dragged" = "On l’has arrossegat";

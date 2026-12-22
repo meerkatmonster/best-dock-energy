@@ -3379,3 +3379,4 @@
 "dock_capacity_advice_under_one_percent" = "1%未満";
 "dock_capacity_advice_days" = "%d日";
 "dock_capacity_advice_months" = "%dか月";
+"dock_usage_side_dragged" = "ドラッグした位置";

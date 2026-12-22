@@ -3383,3 +3383,4 @@
 "dock_capacity_advice_under_one_percent" = "کمتر از 1%";
 "dock_capacity_advice_days" = "%d روز";
 "dock_capacity_advice_months" = "%d ماه";
+"dock_usage_side_dragged" = "جایی که آن را کشیده‌اید";

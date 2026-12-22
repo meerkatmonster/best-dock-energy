@@ -3378,3 +3378,4 @@
 "dock_capacity_advice_under_one_percent" = "under 1%";
 "dock_capacity_advice_days" = "%d dagar";
 "dock_capacity_advice_months" = "%d månader";
+"dock_usage_side_dragged" = "Dit du drog den";

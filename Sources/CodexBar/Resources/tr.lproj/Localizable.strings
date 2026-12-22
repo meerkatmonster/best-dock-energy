@@ -3382,3 +3382,4 @@
 "dock_capacity_advice_under_one_percent" = "1%’in altında";
 "dock_capacity_advice_days" = "%d gün";
 "dock_capacity_advice_months" = "%d ay";
+"dock_usage_side_dragged" = "Sürüklediğiniz yerde";

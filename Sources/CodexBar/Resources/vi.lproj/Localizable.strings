@@ -3380,3 +3380,4 @@
 "dock_capacity_advice_under_one_percent" = "dưới 1%";
 "dock_capacity_advice_days" = "%d ngày";
 "dock_capacity_advice_months" = "%d tháng";
+"dock_usage_side_dragged" = "Nơi bạn đã kéo đến";

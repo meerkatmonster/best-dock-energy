@@ -3383,3 +3383,4 @@
 "dock_capacity_advice_under_one_percent" = "poniżej 1%";
 "dock_capacity_advice_days" = "%d dni";
 "dock_capacity_advice_months" = "%d mies.";
+"dock_usage_side_dragged" = "Tam, gdzie go przeciągnięto";

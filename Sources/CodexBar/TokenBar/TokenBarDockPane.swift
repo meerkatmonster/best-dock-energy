@@ -29,8 +29,9 @@ struct TokenBarDockPane: View {
                 .accessibilityLabel(Text(L("dock_usage_width")))
                 .disabled(!self.model.preferences.showsUsagePanel)
                 Picker(L("dock_usage_side"), selection: self.usageSide) {
-                    Text(TokenBarDockSideTitle.title(for: .dockTrailing, dockEdge: self.dockEdge)).tag(true)
-                    Text(TokenBarDockSideTitle.title(for: .dockLeading, dockEdge: self.dockEdge)).tag(false)
+                    ForEach(TokenBarUsageSide.choices(for: self.model.preferences.usagePlacement), id: \.self) { side in
+                        Text(side.title(dockEdge: self.dockEdge)).tag(side)
+                    }
                 }
                 .accessibilityLabel(Text(L("dock_usage_side")))
                 .disabled(!self.model.preferences.showsUsagePanel)
@@ -113,11 +114,43 @@ struct TokenBarDockPane: View {
         }
     }
 
-    /// True when the usage panel sits after (right of, or below) the Dock.
-    private var usageSide: Binding<Bool> {
+    private var usageSide: Binding<TokenBarUsageSide> {
         Binding(
-            get: { self.model.preferences.usagePlacement != .dockLeading },
-            set: { self.model.preferences.usagePlacement = $0 ? .dockTrailing : .dockLeading })
+            get: { TokenBarUsageSide(self.model.preferences.usagePlacement) },
+            set: { self.model.preferences.usagePlacement = $0.placement ?? self.model.preferences.usagePlacement })
+    }
+}
+
+/// What the Side picker offers: the Dock's two ends and, only while the panel sits there, where it was dragged to.
+enum TokenBarUsageSide: Hashable {
+    case trailing
+    case leading
+    case dragged
+
+    init(_ placement: DockPanelPlacement) {
+        self = switch placement {
+        case .dockTrailing: .trailing
+        case .dockLeading: .leading
+        case .free: .dragged
+        }
+    }
+
+    static func choices(for placement: DockPanelPlacement) -> [TokenBarUsageSide] {
+        TokenBarUsageSide(placement) == .dragged ? [.trailing, .leading, .dragged] : [.trailing, .leading]
+    }
+
+    /// Where choosing this puts the panel. Nil leaves it where it is.
+    var placement: DockPanelPlacement? {
+        switch self {
+        case .trailing: .dockTrailing
+        case .leading: .dockLeading
+        case .dragged: nil
+        }
+    }
+
+    func title(dockEdge: DockEdge) -> String {
+        guard let placement = self.placement else { return L("dock_usage_side_dragged") }
+        return TokenBarDockSideTitle.title(for: placement, dockEdge: dockEdge)
     }
 }
 
