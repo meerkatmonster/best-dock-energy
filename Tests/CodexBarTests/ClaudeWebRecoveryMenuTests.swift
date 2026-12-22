@@ -1,7 +1,7 @@
-import CodexBarCore
 import Foundation
 import Testing
 @testable import CodexBar
+@testable import CodexBarCore
 
 @MainActor
 @Suite(.serialized)
@@ -46,8 +46,6 @@ struct ClaudeWebRecoveryMenuTests {
             ampCookieStore: InMemoryCookieHeaderStore(),
             copilotTokenStore: InMemoryCopilotTokenStore(),
             tokenAccountStore: InMemoryTokenAccountStore(fileURL: root.appendingPathComponent("accounts.json")),
-            antigravityOAuthCredentialsStore: AntigravityOAuthCredentialsStore(
-                fileURL: root.appendingPathComponent("antigravity.json")),
             keychainAccessPolicy: SettingsStoreKeychainAccessPolicy(
                 setDisabled: { _ in }, isExplicitlyDisabled: { false }),
             performInitialProviderDetection: false)
@@ -136,7 +134,6 @@ struct ClaudeWebRecoveryMenuTests {
         return MenuDescriptor.build(
             provider: .claude,
             store: store,
-            settings: settings,
             account: AccountInfo(email: nil, plan: nil),
             updateReady: false)
             .sections
@@ -337,6 +334,27 @@ struct ClaudeWebRecoveryMenuTests {
             $0.0 == "Allow reading Claude Code's credentials in Settings…" &&
                 $0.1 == .providerSettings(.claude)
         })
+    }
+
+    @Test(arguments: [ClaudeUsageDataSource.auto, .oauth])
+    func `changed Claude Code credentials without read consent open Claude settings`(source: ClaudeUsageDataSource) {
+        let error = ClaudeOAuthUnreadableCredentialsError.credentialsChangedWithoutConsent(
+            updatedAt: Date(timeIntervalSince1970: 1_700_000_000)).localizedDescription
+        let actions = self.actions(error: error, source: source)
+
+        #expect(actions.contains {
+            $0.0 == "Allow reading Claude Code's credentials in Settings…" &&
+                $0.1 == .providerSettings(.claude)
+        })
+    }
+
+    @Test
+    func `readable changed Claude Code credentials do not offer the consent setting`() {
+        let error = ClaudeOAuthCredentialsError.credentialsChanged(
+            Date(timeIntervalSince1970: 1_700_000_000)).localizedDescription
+        let actions = self.actions(error: error, source: .oauth)
+
+        #expect(!actions.contains { $0.0 == "Allow reading Claude Code's credentials in Settings…" })
     }
 
     @Test

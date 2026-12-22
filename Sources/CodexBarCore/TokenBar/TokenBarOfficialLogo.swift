@@ -24,6 +24,7 @@ public enum TokenBarOfficialLogo: String, CaseIterable, Sendable {
     /// Microsoft's service and keeps its monogram.
     public static func logo(for provider: UsageProvider) -> TokenBarOfficialLogo? {
         switch provider {
+        // Provider-specific by design: each logo identifies only its owner's services.
         case .codex, .openai: .openAIBlossom
         case .claude, .claudeplatform: .claudeSpark
         default: nil

@@ -602,7 +602,7 @@ if mode == "rewrite":
         for directory in sorted(root.glob("*.lproj")):
             if directory.is_symlink() or not directory.is_dir():
                 continue
-            for filename in ("Localizable.strings", "Localizable.stringsdict"):
+            for filename in ("Localizable.strings", "Localizable.stringsdict", "InfoPlist.strings"):
                 path = directory / filename
                 if path.is_symlink() or path.resolve() != path or not path.exists():
                     continue
@@ -630,6 +630,11 @@ for key in absent:
         sys.exit(f"ERROR: {key} is present in staged Info.plist")
 if any(name.search(item["UTTypeDescription"]) for item in type_declarations(info)):
     sys.exit("ERROR: An exported type is still described with upstream's name in staged Info.plist")
+# A translated permission text overrides Info.plist's, so one that is missed names another app in macOS's prompt.
+for path in sorted((app / "Contents").rglob("InfoPlist.strings")):
+    texts = plistlib.loads(subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", str(path)]))
+    if any(name.search(text) for text in texts.values()):
+        sys.exit(f"ERROR: Upstream's name is still in {path.relative_to(app)}")
 leftovers = sorted(
     str(path.relative_to(app)) for path in (app / "Contents").rglob("*.bundle")
     if path.name.endswith("Tests.bundle") or path.name == "CodexBar_CodexBarWidget.bundle")

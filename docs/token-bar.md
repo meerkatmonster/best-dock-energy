@@ -193,9 +193,9 @@ README and `PRIVACY.md` say so.
 (`ProviderDetectionPolicy`). In Best Dock Energy builds `TokenBarCredentialPolicy.enablementAfterDetection` decides what it
 writes:
 
-- **Gemini and Antigravity are never turned on by it** (`providersNotEnabledByDetection`): every source they have
-  reads another app's sign-in (the Gemini CLI's `oauth_creds.json`, renewed with that CLI's client ID, or Google
-  cookies; Antigravity's local session and Google sign-in). Their entries are left as they are, so one already enabled
+- **Gemini and Antigravity are never turned on by it** (`providersNotEnabledByDetection`): every Gemini source reads
+  another app's sign-in (the Gemini CLI's `oauth_creds.json`, renewed with that CLI's client ID, or Google cookies),
+  and Antigravity runs `agy`, which uses its own Google sign-in. Their entries are left as they are, so one already enabled
   stays enabled. Their usage source row in Settings → Providers carries a warning (`tokenbar_gemini_sign_in_warning`,
   `tokenbar_antigravity_sign_in_warning`).
 - **Claude and Codex are turned on** only when their entry's source is CLI (a fresh install's) or a key you entered;
@@ -215,6 +215,16 @@ the first launch), and there a warning needs two at-risk readings in a row. An i
 saved refresh interval, finished detection, an Accessibility request, or a CodexBar config file) keeps upstream's
 behaviour in full. A warning that is on only by default never asks for notification permission: it shows, with its
 sound, if notifications are already allowed. The switch is Settings → Notifications, and using it counts as a choice.
+
+**Saved Antigravity sign-ins are kept.** Upstream 0.87.0 reads Antigravity through `agy usage --json` (v1.5.22 or
+later) and retired its own Google sign-in and account switching. It then deletes what it had saved. Best Dock Energy
+does not use those accounts either, but deletes none of them
+(`TokenBarCredentialPolicy.keepsRetiredAntigravityCredentials`). Upstream has three deletions, and each has a hook:
+`AntigravityCredentialRetirement` (`~/.codexbar/antigravity/oauth_creds.json` and the Antigravity entry of
+`token-accounts.json`), the Antigravity descriptor's `configNormalizer` (the accounts in `config.json`, on every load
+and save), and `CodexBarConfigMigrator` (accounts still in `token-accounts.json`, which it deletes after importing the
+rest; ours imports them all). An official CodexBar 0.87.0 or later on the same Mac shares these files and still
+deletes them. To delete them yourself, remove the first file and Antigravity's `tokenAccounts` in the config file.
 
 **CPU temperature.** The reading comes from private IOKit sensor calls (see "Things that will surprise you"). A
 fresh install starts with it off; **Settings → Dock → Temperature → Show CPU temperature (uses an undocumented
@@ -290,6 +300,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBarCore/TokenBar` | `AgentSessionEnvironment`: which environment variables an Orca or Claude Code agent session sets. `TokenBarBuild` and `TokenBarCredentialPolicy`: whether this is a Best Dock Energy build (the `TokenBarFeatures` gate, including bundled helpers), and its credential defaults. `ProjectLinks.swift`: the web addresses the app shows. |
 | `Sources/CodexBar/TokenBar/TokenBarAbout.swift` | Settings → About's links and footer, the notices it lists, and what a Best Dock Energy build does where upstream points at CodexBar. See "About, notices and upstream pointers". |
 | `Sources/CodexBar/TokenBar/TokenBarUpdates.swift` | What a build with an update feed of our own does with Sparkle: which feed counts, and that nothing is checked or installed before the user agrees. See "Signed updates". |
+| `Sources/CodexBar/TokenBar/TokenBarResponseCache.swift` | Deletes, once, the provider replies earlier versions cached on disk. |
 | `Sources/CodexBar/Resources/TokenBar`, `Scripts/tokenbar_notices.py` | CodexBar's licence for Acknowledgements and the plain-text notices, and the script that writes both. |
 | `Sources/CodexBar/TokenBar/TokenBarCredentialNotices.swift` | The warnings beside sources that read a sign-in, and the "install Claude Code" notice. |
 | `Sources/TokenBarDock/DockGeometry.swift`, `DockGeometryMonitor.swift`, `DockBarReader.swift` | Reading the Dock: Accessibility reads and why they fail, the shared monitor and its triggers, frame plausibility and resting thickness, and the helper process that reads the Dock when the Dock refuses Best Dock Energy (see "Things that will surprise you"). |
@@ -352,8 +363,10 @@ Hooks in upstream files, to re-check after every upstream merge:
   started as the Dock reader helper (`--tokenbar-dock-reader`) to `TokenBarDockReaderHelper` and exits when it is
   done; one line in `CodexBarEntryPoint.main()`, before `CodexBarApp.main()`, that
   exits when `TokenBarCleanLaunch.relaunchIfNeeded()` has started a clean copy (it does nothing unless
-  `TokenBarFeatures.isEnabled`), followed by one line, `TokenBarRenameLaunch.migrateIfNeeded()`, that runs the
-  one-time rename migration (see "The name, and what keeps the old one"); `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
+  `TokenBarFeatures.isEnabled`), then upstream's `CodexBarSingleInstance` check, then one line,
+  `TokenBarRenameLaunch.migrateIfNeeded()`, that runs the one-time rename migration (see "The name, and what keeps the
+  old one"). Keep that order: the copy that hands over must not hold the lock the clean copy needs, and a second copy
+  must not migrate anything. Next, `TokenBarResponseCache.removeAtLaunch()` (see the next entry). Then `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
   one line at the top of `applicationShouldTerminate` that asks `tokenBarDockCoordinator?.terminationReply()` first,
   so a deliberate quit while Orca agents are paused can ask to resume them (nil, the default, lets upstream's quit
   path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`, in a fork
@@ -362,6 +375,13 @@ Hooks in upstream files, to re-check after every upstream merge:
   `TokenBarUpdates.allowedChannels` (see "Signed updates"). `makeUpdaterController` asks
   `TokenBarUpstreamPointers.usesHomebrewUpdater` before choosing the Homebrew updater, and the Help menu's address
   comes from `ProjectLinks`.
+- `Sources/CodexBarCore/ProviderHTTPClient.swift`: one line in `defaultConfiguration()` that gives the shared provider
+  client a 4 MB memory cache and no disk cache, because replies can hold account details. The files earlier versions
+  left in `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy` are deleted once by `TokenBarResponseCache`, which
+  touches only `URLCache`'s own files in that one folder. `URLSession.shared` (currency rates and model prices, which
+  are public) still uses the system's shared cache and may make a new file there.
+- `CodexBarSingleInstance.swift`: `relaunchedFrom`, the process ID a clean copy gets from the copy that started it. That
+  copy waits for the clean one to check in with LaunchServices, so the clean one must not wait for it to exit.
 - `Scripts/package_app.sh`: one line; `CODEXBAR_SKIP_WIDGET_EXTENSION=1` skips building the widget extension.
 - `.github/workflows/ci.yml`: a repository guard on `changes`, `lint`, `prune-swiftpm-caches` and `lint-build-test`; the
   other jobs need `changes`, so they are skipped with it. See "Continuous integration".
@@ -369,8 +389,11 @@ Hooks in upstream files, to re-check after every upstream merge:
   address, the rows shown while there are no updates (`TokenBarAboutUpdateRows`), the two update switches' keys and
   defaults (`TokenBarUpdates`), and no update channel. `PreferencesAcknowledgements.swift`: an optional line above the list, and a resource name for `load`.
 - `PreferencesAdvancedPane.swift` (the CLI section is left out, and its help address), `KeychainPromptCoordinator.swift`
-  and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift` (one call that renames
-  "update CodexBar" in provider errors).
+  and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift`, `UsageStore+MenuCardModel.swift` and
+  `PreferencesProvidersPane.swift` (one call each, `TokenBarUpstreamPointers.errorMessage`, that puts this app's name in
+  provider errors). It renames only the phrases in `phrasesNamingThisApp`; sentences about a remote host's CodexBar,
+  the shared config file or the CodexBar CLI stay. After an upstream merge, look for new errors that name CodexBar; a
+  listed phrase that upstream rewords fails `TokenBarAboutTests`.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
 - `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and
@@ -427,6 +450,8 @@ Hooks in upstream files, to re-check after every upstream merge:
     looks, and ends in `tokenBarFinishDetection` instead of setting `providerDetectionCompleted`.
   - `GeminiProviderImplementation.swift` and `AntigravityProviderImplementation.swift`: the warning on the usage
     source row.
+  - `AntigravityCredentialRetirement.swift`, `AntigravityProviderDescriptor.swift` (`configNormalizer`) and
+    `CodexBarConfigMigrator.swift`: saved Antigravity sign-ins are kept.
   - `SettingsStore.swift`: an existing config is not consent for OpenAI cookies, and is not rewritten.
   - `ClaudeProviderImplementation.swift` and `CodexProviderImplementation.swift`: the warnings on the source and
     cookie rows.
@@ -678,8 +703,9 @@ key packaging was given), no `*Tests.bundle`
 or widget resource bundle left in the app, the signed entitlements, the Hardened Runtime and timestamp when a Team
 ID signs, both icon files, and the licence notices. `NSHumanReadableCopyright` names the Best Dock Energy contributors and
 Peter Steinberger, and the exported type's description is renamed. The app's name is `APP_NAME` in the script, which
-the notices script reads too. Only `Localizable.strings` and `Localizable.stringsdict` in the app's
-own resource bundles are renamed; symlinks and paths that resolve elsewhere are skipped, each table is validated
+the notices script reads too. Only `Localizable.strings`, `Localizable.stringsdict` and
+`InfoPlist.strings` (upstream's translated permission texts, which override Info.plist's) in the app's
+own resource bundles are renamed; packaging stops if any `InfoPlist.strings` still names CodexBar; symlinks and paths that resolve elsewhere are skipped, each table is validated
 after parsing, and each file is replaced atomically.
 
 The default signer is the local self-signed **Token Bar Dev** identity in the login keychain. Set
@@ -1482,7 +1508,9 @@ lives in the app's own defaults domain, so a build with another bundle identifie
     same as the `env -i` launch above; launchd adds the rest as for a Dock launch. LaunchServices forwards the
     caller's current environment and `OpenConfiguration.environment` only adds to it, so the copy empties its own
     environment before the call.
-  - The clean copy is passed `--tokenbar-clean-relaunch` and never relaunches again. If it still finds a marker, or
+  - The clean copy is passed `--tokenbar-clean-relaunch` and the first copy's process ID
+    (`--tokenbar-relaunched-from=`), and never relaunches again. If another copy already runs, the clean one exits and
+    leaves it alone: no copy ever quits another, which could be holding paused agents. If it still finds a marker, or
     the relaunch fails, Best Dock Energy keeps running and logs why.
   - The copy that exits has not started its panels or touched the pause journal. If agents are paused, the clean
     copy takes the journal over at launch, within the crash helper's 60-second window.

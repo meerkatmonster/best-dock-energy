@@ -267,6 +267,11 @@ public enum ClaudeProviderDescriptor {
     private static func resolveFallbackError(_ previous: Error?, _ current: Error) -> Error {
         if ClaudeOAuthFetchError.isCancellation(current) { return current }
         if let previous, case ClaudeOAuthCredentialsError.credentialsChanged = previous { return previous }
+        if let unreadable = previous as? ClaudeOAuthUnreadableCredentialsError,
+           unreadable.message.hasPrefix(ClaudeOAuthUnreadableCredentialsError.changedWithoutConsentDescriptionPrefix)
+        {
+            return unreadable
+        }
         return current
     }
 
@@ -393,7 +398,7 @@ public enum ClaudeProviderDescriptor {
 
     private static func hasPlausibleWebSession(context: ProviderFetchContext) -> Bool {
         switch context.sourceMode {
-        case .api, .oauth, .cli:
+        case .api, .oauth, .cli, .statusline:
             return false
         case .web:
             // Explicit web performs its cookie/session work inside the bounded fetch.
@@ -478,7 +483,7 @@ public enum ClaudeProviderDescriptor {
 
     private static func sourceDataSource(from mode: ProviderSourceMode) -> ClaudeUsageDataSource {
         switch mode {
-        case .auto:
+        case .auto, .statusline:
             .auto
         case .api:
             .api
@@ -645,7 +650,7 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
             return false
         } catch ClaudeOAuthCredentialsError.notFound, ClaudeOAuthCredentialsError.mcpOAuthOnlyKeychain {
             return true
-        } catch ClaudeOAuthCredentialsError.credentialsChanged {
+        } catch ClaudeOAuthCredentialsError.credentialsChanged, is ClaudeOAuthUnreadableCredentialsError {
             return true
         } catch {
             // A malformed, unreadable, or otherwise unusable direct credential remains an explicit
@@ -723,7 +728,7 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
         {
             return false
         }
-        return ClaudeOAuthCredentialsStore.hasClaudeKeychainCredentialsWithoutPrompt()
+        return ClaudeOAuthCredentialsStore.hasClaudeKeychainCredentialsWithoutPrompt(environment: environment)
     }
 
     private static func hasMcpOAuthOnlyClaudeKeychainPayload(environment: [String: String]) -> Bool {
@@ -825,6 +830,9 @@ struct ClaudeOAuthFetchStrategy: ProviderFetchStrategy {
             details.append(.makeSection(rows: [
                 .makeRow(id: ClaudeStatusProbe.modelBreakdownDetailRowID, label: "Status", value: notice),
             ]))
+        }
+        if usage.secondary != nil {
+            details += usage.weeklyProductBreakdown?.detailSections() ?? []
         }
         if includeOptionalUsage {
             details += usage.cloudCredits?.detailSections(now: usage.updatedAt) ?? []
@@ -1010,26 +1018,29 @@ struct ClaudeWebFetchStrategy: ProviderFetchStrategy {
             try Task.checkCancellation()
             throw ClaudeWebFetchStrategyError.timedOut(seconds: timeout)
         }
+        let deadline = ContinuousClock.now.advanced(by: remainingBudget)
         let sourceTask = Task<ClaudeUsageSnapshot, Error> {
-            if let usageLoader = self.usageLoader {
-                return try await usageLoader(context)
+            try await ClaudeWebHTTPTransport.$callerDeadline.withValue(deadline) {
+                if let usageLoader = self.usageLoader {
+                    return try await usageLoader(context)
+                }
+                #if DEBUG
+                if let usageLoader = Self.usageLoaderOverrideForTesting {
+                    return try await usageLoader(context)
+                }
+                #endif
+                let fetcher = ClaudeUsageFetcher(
+                    browserDetection: self.browserDetection,
+                    dataSource: .web,
+                    useDesktopCookies: context.settings?.claude?.desktopCookiesEnabled ?? false,
+                    useWebExtras: false,
+                    manualCookieHeader: Self.manualCookieHeader(from: context),
+                    webOrganizationID: context.settings?.claude?.organizationID,
+                    includePrepaidBalance: context.includeOptionalUsage,
+                    // Billing uses the owner already present in the authenticated web response.
+                    includeAccountIdentity: true)
+                return try await fetcher.loadLatestUsage(model: "sonnet")
             }
-            #if DEBUG
-            if let usageLoader = Self.usageLoaderOverrideForTesting {
-                return try await usageLoader(context)
-            }
-            #endif
-            let fetcher = ClaudeUsageFetcher(
-                browserDetection: self.browserDetection,
-                dataSource: .web,
-                useDesktopCookies: context.settings?.claude?.desktopCookiesEnabled ?? false,
-                useWebExtras: false,
-                manualCookieHeader: Self.manualCookieHeader(from: context),
-                webOrganizationID: context.settings?.claude?.organizationID,
-                includePrepaidBalance: context.includeOptionalUsage,
-                // Billing uses the owner already present in the authenticated web response.
-                includeAccountIdentity: true)
-            return try await fetcher.loadLatestUsage(model: "sonnet")
         }
         let race = BoundedTaskJoin(sourceTask: sourceTask)
         switch await race.value(joinGrace: remainingBudget) {

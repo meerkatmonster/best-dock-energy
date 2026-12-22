@@ -213,4 +213,61 @@ struct TokenBarAboutTests {
         let upstream = "Update CodexBar and try again."
         #expect(shown(upstream, isTokenBar: false) == upstream)
     }
+
+    @Test(arguments: TokenBarUpstreamPointers.phrasesNamingThisApp)
+    func `each listed phrase is renamed and still comes from upstream's code`(phrase: String) throws {
+        let shown = TokenBarUpstreamPointers.errorMessage(
+            "Before. \(phrase) After.", appName: "Best Dock Energy", isTokenBar: true)
+        #expect(!shown.contains("CodexBar"))
+        #expect(shown.contains("Best Dock Energy"))
+        // An upstream merge that rewords a sentence fails here instead of bringing the old name back.
+        #expect(try Self.coreSources.get().contains(Self.squeezed(phrase)))
+    }
+
+    @Test(arguments: [
+        "The remote CLI returned an unsupported or invalid cost summary. Update CodexBar on that host.",
+        "Could not read remote costs. Check SSH and that the remote CodexBar CLI supports --summary-only.",
+        "Missing Neuralwatt API key. Set apiKey in the CodexBar config file or NEURALWATT_API_KEY.",
+        "Failed to decode CodexBar config: x",
+        "Another CodexBar process is changing managed accounts. Try again after it finishes.",
+        "~/Library/Logs/CodexBar/CodexBar.log",
+    ])
+    func `sentences about a real CodexBar or its files are unchanged`(message: String) {
+        #expect(TokenBarUpstreamPointers.errorMessage(message, appName: "Best Dock Energy", isTokenBar: true)
+            == message)
+    }
+
+    @Test(arguments: [UsageProvider.claude, .codex, .ollama, .zed])
+    @MainActor
+    func `the menu's error text goes through the phrase list`(provider: UsageProvider) throws {
+        let settings = testSettingsStore(suiteName: "TokenBarAboutTests-errors")
+        let store = UsageStore(
+            fetcher: UsageFetcher(environment: [:]),
+            browserDetection: BrowserDetection(cacheTTL: 0),
+            settings: settings)
+        store.errors[provider.instanceID] = "Missing CLI 'x'. Install it and restart CodexBar."
+        let shown = try TokenBarBuild.withOverrideForTesting(true) {
+            try TokenBarUpstreamPointers.$shownNameForTesting.withValue("Best Dock Energy") {
+                try #require(store.userFacingError(for: provider))
+            }
+        }
+        #expect(shown.contains("restart Best Dock Energy"))
+    }
+
+    /// Core's sources with literals joined by `+` or a line break made one line.
+    private static let coreSources = Result { () throws -> String in
+        let core = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/CodexBarCore")
+        let files = try #require(FileManager.default.enumerator(at: core, includingPropertiesForKeys: nil))
+        return try files.compactMap { $0 as? URL }
+            .filter { ["swift", "ts"].contains($0.pathExtension) }
+            .map { try Self.squeezed(String(contentsOf: $0, encoding: .utf8)) }
+            .joined()
+    }
+
+    private static func squeezed(_ text: String) -> String {
+        text.replacingOccurrences(of: #""\s*\+\s*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\\?\s+"#, with: "", options: .regularExpression)
+    }
 }

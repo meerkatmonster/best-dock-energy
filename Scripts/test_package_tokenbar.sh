@@ -167,6 +167,9 @@ with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".b
         },
     }
     (locale / "Localizable.stringsdict").write_bytes(plistlib.dumps(dictionary))
+    # Upstream's translated permission texts, which override Info.plist's.
+    purpose = '"NSAppleEventsUsageDescription" = "%s runs commands in your selected terminal.";\n'
+    (locale / "InfoPlist.strings").write_text(purpose % "CodexBar")
     keyboard = "KeyboardShortcuts_KeyboardShortcuts.bundle/Contents/Resources/en.lproj/Localizable.strings"
     (resources / keyboard).write_text(original_strings)
     outside = root / "outside"
@@ -476,6 +479,12 @@ else:
         assert stray in run("Logo not on the allowlist"), stray
         (nested / stray).unlink()
     verify_previous_output()
+    # A permission text the rename does not reach.
+    missed = resources / "KeyboardShortcuts_KeyboardShortcuts.bundle/Contents/Resources/en.lproj/InfoPlist.strings"
+    missed.write_text(purpose % "CodexBar")
+    run("Upstream's name is still in Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle")
+    missed.unlink()
+    verify_previous_output()
     strings.write_bytes(plistlib.dumps({"key": 1}))
     run("Invalid localization table")
     strings.write_text(original_strings)
@@ -702,6 +711,9 @@ else:
     entry = plistlib.loads((new_locale / "Localizable.stringsdict").read_bytes())["CodexBar key"]
     assert entry["NSStringLocalizedFormatKey"] == "%#@events@ in Best Dock Energy"
     assert entry["events"]["other"] == "%d events in Best Dock Energy"
+    assert plistlib.loads((new_locale / "InfoPlist.strings").read_bytes()) == {
+        "NSAppleEventsUsageDescription": "Best Dock Energy runs commands in your selected terminal.",
+    }
     assert (new_locale / "Localizable.strings.bak").read_text() == "invalid plist; must be ignored"
     assert (new_resources / keyboard).read_text() == original_strings
     assert (new_resources / "linked.lproj").is_symlink()

@@ -29,11 +29,6 @@ extension UsageStore {
         self.versions[provider.instanceID]
     }
 
-    var codexSnapshot: UsageSnapshot? {
-        // Provider-specific by design: dedicated Codex consumers require the reconciled primary-account snapshot.
-        self.snapshots[.codex]
-    }
-
     var claudeSnapshot: UsageSnapshot? {
         // Provider-specific by design: Claude swap/account consumers require the active Claude snapshot directly.
         self.snapshots[.claude]
@@ -119,26 +114,12 @@ extension UsageStore {
         self.deepseekProfileTransition?.snapshot
     }
 
-    var lastCodexError: String? {
-        // Provider-specific by design: Codex dashboard and credits surfaces expose separate app-owned error lanes.
-        self.errors[.codex]
-    }
-
-    var userFacingLastCodexError: String? {
-        self.userFacingError(for: .codex)
-    }
-
     var userFacingLastCreditsError: String? {
         CodexUIErrorMapper.userFacingMessage(self.lastCreditsError)
     }
 
     var userFacingLastOpenAIDashboardError: String? {
         CodexUIErrorMapper.userFacingMessage(self.lastOpenAIDashboardError)
-    }
-
-    var lastClaudeError: String? {
-        // Provider-specific by design: Claude swap/account surfaces consume the active Claude error lane directly.
-        self.errors[.claude]
     }
 
     func error(for provider: UsageProvider) -> String? {
@@ -158,6 +139,15 @@ extension UsageStore {
     func userFacingErrorPresentation(
         for provider: UsageProvider) -> (message: String, lastKnownUsageCapturedAt: Date?)?
     {
+        // Token Bar: errors that mean this app name it.
+        self.upstreamErrorPresentation(for: provider).map {
+            (TokenBarUpstreamPointers.errorMessage($0.message), $0.lastKnownUsageCapturedAt)
+        }
+    }
+
+    private func upstreamErrorPresentation(
+        for provider: UsageProvider) -> (message: String, lastKnownUsageCapturedAt: Date?)?
+    {
         if let raw = self.errors[provider.instanceID] {
             switch provider {
             case .codex:
@@ -169,7 +159,7 @@ extension UsageStore {
             case .ollama:
                 return OllamaUIErrorMapper.userFacingMessage(raw).map { ($0, nil) }
             default:
-                return (TokenBarUpstreamPointers.errorMessage(L(raw)), nil)
+                return (L(raw), nil)
             }
         }
         if let diagnostic = self.diagnostics[provider.instanceID] {

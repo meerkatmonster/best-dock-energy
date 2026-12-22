@@ -557,6 +557,7 @@ public enum DockUsageFormatting {
             return DockUsageText.format("dock_usage_no_named_limit", provider.name, missing)
         }
         let key = switch kind {
+        // Provider-specific by design: only Claude can report no session limit for a plan.
         case .session where provider.id == "claude": "dock_usage_no_claude_session_limit"
         case .session: "dock_usage_no_session_limit"
         case .weekly: "dock_usage_no_weekly_limit"
@@ -580,6 +581,7 @@ public enum DockAgentsFormatting {
     /// The agent kind as drawn and spoken.
     public static func kindName(_ kind: OrcaAgentKind) -> String {
         switch kind {
+        // Provider-specific by design: Orca reports these two agent kinds by name.
         case .claude: self.text("dock_agents_kind_claude")
         case .codex: self.text("dock_agents_kind_codex")
         case .other: self.text("dock_agents_kind_other")

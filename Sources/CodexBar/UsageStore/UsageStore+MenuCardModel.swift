@@ -21,6 +21,7 @@ enum UsageMenuCardContext {
         var sourceLabel: String?
         var credits: CreditsSnapshot?
         var tokenAccountID: UUID?
+        var localCostAccountKey: String?
         /// Shows the provider's stored local costs on this account card, for cards that stand in for the provider row.
         var includesStoredTokenCosts = false
     }
@@ -85,7 +86,11 @@ extension UsageStore {
             ? self.tokenSnapshot(for: provider) : nil
         let projected = !isSettings && (isLive || snapshot != nil)
             ? self.tokenSnapshot(fromProviderSnapshot: snapshot, provider: provider) : nil
-        let tokenSnapshot = projected ?? stored
+        let exclusive = account?.localCostAccountKey.flatMap { key in
+            self.tokenSnapshot(for: provider)?.claudeAccountCost(
+                for: key, now: now, calendar: self.settings.costUsageBucketCalendar)
+        }
+        let tokenSnapshot = exclusive ?? projected ?? stored
         let weeklyWindow = codexProjection?.rateWindow(for: .weekly)
             ?? snapshot.flatMap { descriptor.presentation.semanticWindows(snapshot: $0).weekly }
         let weeklyPace = weeklyWindow.flatMap {
@@ -104,7 +109,8 @@ extension UsageStore {
         let presentation = isLive ? self.userFacingErrorPresentation(for: provider) : nil
         // Token Bar: a missing `claude` or `codex` is something to install, shown as information, not an error.
         let installNotice = isLive ? self.tokenBarMissingCLINotice(for: provider) : nil
-        let lastError = installNotice != nil ? nil : account?.error ?? codexProjection?.userFacingErrors.usage
+        let accountError = account?.error.map { TokenBarUpstreamPointers.errorMessage($0) }
+        let lastError = installNotice != nil ? nil : accountError ?? codexProjection?.userFacingErrors.usage
             ?? (isLive && isSettings ? self.userFacingError(for: provider) : presentation?.message)
         // Settings keeps its error preview intact; menu cards have a dedicated secondary stale-usage line.
         let lastKnownUsageCapturedAt = isSettings ? nil : presentation?.lastKnownUsageCapturedAt

@@ -333,6 +333,7 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
         let low = self.options.low
         let weeklyOnlyClaude = self.options.weeklyOnlyClaude
         let samples: [(id: String, name: String, color: NSColor, session: Double, weekly: Double)] = [
+            // Provider-specific by design: sample data for the layout demo.
             ("codex", "Codex", NSColor(srgbRed: 73 / 255, green: 163 / 255, blue: 176 / 255, alpha: 1), 82, 41),
             ("claude", "Claude", NSColor(srgbRed: 204 / 255, green: 124 / 255, blue: 94 / 255, alpha: 1), 97, 61),
             ("gemini", "Gemini", NSColor(srgbRed: 171 / 255, green: 135 / 255, blue: 234 / 255, alpha: 1), 64, 88),
@@ -517,6 +518,7 @@ enum DemoAgents: String, CaseIterable {
                     isFolderWorkspace: false))
         }
         let busy = [
+            // Provider-specific by design: sample data for the layout demo.
             agent(.claude, .needsAnswer, "Harbor Lights", minutes: 3),
             agent(.codex, .needsApproval, "Paper Garden", minutes: 1),
         ]
@@ -544,6 +546,7 @@ enum DemoAgents: String, CaseIterable {
             return summary(attention: busy)
         case .many:
             return summary(active: 14, peak: 21, attention: busy + [
+                // Provider-specific by design: sample data for the layout demo.
                 agent(.claude, .failed, "Quiet Orbit", minutes: 9),
                 agent(.codex, .stopped, "Copper Kettle", minutes: 20),
             ])
