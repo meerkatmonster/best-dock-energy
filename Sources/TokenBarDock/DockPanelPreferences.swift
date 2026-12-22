@@ -29,11 +29,11 @@ public struct DockPanelPreferences: Equatable, Sendable {
     public var hiddenWidgets: Set<DockWidgetKind>
     /// Preferred width of the usage panel, in Dock icons.
     public var usageWidthInTiles: Int
-    /// Where the usage panel parks.
-    public var usagePlacement: DockPanelPlacement
-    /// Where the user put the widget strip. Nil until they do: it then takes the Dock's end the usage panel leaves.
-    /// ``systemStatsPlacement`` is where it goes.
-    public var widgetsPlacement: DockPanelPlacement?
+    /// Where the usage panel parks. ``placeUsage(at:)`` moves it.
+    public internal(set) var usagePlacement: DockPanelPlacement
+    /// The widget strip's own place. Nil until one is needed: it then takes the Dock's end the usage panel leaves.
+    /// ``systemStatsPlacement`` is where it goes, and ``placeWidgets(at:)`` moves it.
+    public internal(set) var widgetsPlacement: DockPanelPlacement?
     public var style: DockPanelStyle
     public var showsOverFullScreenApps: Bool
     public var shrinksWhenCrowded: Bool
@@ -232,8 +232,8 @@ public struct DockPanelPreferences: Equatable, Sendable {
         defaults.set(self.showsExpectedPace, forKey: Key.showsExpectedPace)
     }
 
-    /// Where the widget strip parks: where the user put it, unless that is the end the usage panel hugs. It keeps to
-    /// the other end then, and returns when the usage panel leaves.
+    /// Where the widget strip parks: its own place, unless that is the end the usage panel hugs, as a stored one can
+    /// be. It keeps to the other end then.
     public var systemStatsPlacement: DockPanelPlacement {
         if let widgetsPlacement, widgetsPlacement.isFree || widgetsPlacement != self.usagePlacement {
             return widgetsPlacement
@@ -241,8 +241,21 @@ public struct DockPanelPreferences: Equatable, Sendable {
         return self.usagePlacement == .dockLeading ? .dockTrailing : .dockLeading
     }
 
-    /// The user put the widget strip at `placement`, by dropping it there or in a menu. At the usage panel's end of the
-    /// Dock the two swap, as they do when the usage panel is dropped at the strip's.
+    /// The user put the usage panel at `placement`, by dropping it there, in its menu or in Settings. The widget strip
+    /// moves only when that is its end of the Dock: it then goes to the other one, for good.
+    public mutating func placeUsage(at placement: DockPanelPlacement) {
+        var strip = self.systemStatsPlacement
+        self.usagePlacement = placement
+        if !placement.isFree, placement == strip {
+            strip = placement == .dockLeading ? .dockTrailing : .dockLeading
+        }
+        // A strip that never had a place of its own gets one only if it would move without it.
+        if self.widgetsPlacement != nil || self.systemStatsPlacement != strip {
+            self.widgetsPlacement = strip
+        }
+    }
+
+    /// The same for the widget strip.
     public mutating func placeWidgets(at placement: DockPanelPlacement) {
         self.widgetsPlacement = placement
         guard !placement.isFree, placement == self.usagePlacement else { return }

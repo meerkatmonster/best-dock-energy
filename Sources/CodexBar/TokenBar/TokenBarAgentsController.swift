@@ -101,6 +101,12 @@ final class TokenBarAgentsController {
     /// Posts a notification: the alert, whether it still holds just before delivery, and what became of it.
     private let postWaitAlert: WaitAlertPoster
     private var waitAlerts = OrcaWaitAlerts()
+    /// The agent of a clicked notification that came before the first list of agents, and what ends the wait for it.
+    private var heldClick: (key: String, cancelLimit: @MainActor () -> Void)?
+    /// How long that click waits for a list with its agent before Orca is just brought forward.
+    static let heldClickLimit: TimeInterval = 15
+    /// Runs an action after a delay; what it returns cancels it.
+    private let schedule: @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> @MainActor () -> Void
     private let awake: TokenBarAgentsAwake
     /// Runs work after menus close: the run loop in the app, a task in tests.
     private let scheduleAfterMenus: @MainActor (@escaping @MainActor () -> Void) -> Void
@@ -185,6 +191,8 @@ final class TokenBarAgentsController {
         showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert,
         askAboutLostHelper: @escaping @MainActor () -> Bool = TokenBarAgentsController.runLostHelperAlert,
         postWaitAlert: @escaping WaitAlertPoster = TokenBarAgentsController.postWaitNotification,
+        schedule: @escaping @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> @MainActor () -> Void =
+            OrcaAgentMonitor.Environment.scheduleOnMain,
         awake: TokenBarAgentsAwake.Environment = TokenBarAgentsAwake.Environment(),
         clearedDefaults: UserDefaults? = nil)
     {
@@ -197,6 +205,7 @@ final class TokenBarAgentsController {
         self.showPauseError = showPauseError
         self.askAboutLostHelper = askAboutLostHelper
         self.postWaitAlert = postWaitAlert
+        self.schedule = schedule
         self.awake = TokenBarAgentsAwake(environment: awake, refresh: { [weak feed] in feed?.refreshNow() }, now: now)
         self.orca = orca
         self.panel = panel
@@ -241,6 +250,7 @@ final class TokenBarAgentsController {
     /// Stops polling. Never resumes agents: the quit prompt or the crash helper decides that.
     func stop() {
         self.isStarted = false
+        self.dropHeldClick()
         self.awake.update(agentsWork: false)
         self.generation += 1
         self.operationInFlight = false
@@ -273,6 +283,7 @@ final class TokenBarAgentsController {
     /// section switched off.
     func settingsChanged() {
         guard self.isStarted else { return }
+        if !self.settings().showsAgents { self.dropHeldClick() }
         if self.settings().showsAgents || self.pauseState != .running {
             self.startFeed()
         } else {
@@ -307,6 +318,7 @@ final class TokenBarAgentsController {
         self.snapshot = self.cleared.applied(to: snapshot)
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
+        self.openHeldClick()
         self.checkLongWaits()
         self.awake.noteReading()
         self.updateAwake()
@@ -348,16 +360,6 @@ final class TokenBarAgentsController {
             self.waitAlerts.withdraw(alert)
             return false
         }
-    }
-
-    /// A click on that notification: opens its agent as the Agents menu does. Brings Orca forward when it spoke of
-    /// several agents, and when the agent no longer waits or cannot be found in a current list.
-    func openWaitingAgent(key: String?) {
-        guard let key, !self.reading.isHeldOver, let agent = self.snapshot?.waitingAgent(withKey: key) else {
-            self.orca.openOrca()
-            return
-        }
-        self.orca.openAgent(agent)
     }
 
     /// Keeps the Mac awake while agents work, when the user asked for that. Paused agents do not work, whatever Orca
@@ -934,6 +936,7 @@ final class TokenBarAgentsController {
     ///
     /// While a resume is still running, the quit waits for it and then asks if anything stayed frozen.
     func terminationReply(whenSettled: @escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply? {
+        self.dropHeldClick()
         switch self.quit {
         case .approved: return nil
         case .working: return .terminateLater
@@ -1123,6 +1126,48 @@ extension TokenBarAgentsController {
     /// The feed keeps its own lock state, which can miss an unlock too.
     func noteUserPresence() {
         self.feed.noteUserPresence()
+    }
+
+    /// A click on the notification about a long wait: opens its agent as the Agents menu does. Brings Orca forward when
+    /// it spoke of several agents, and when the agent no longer waits or cannot be found in a current list. A click
+    /// that
+    /// started the app waits for the first list. The latest click counts.
+    func openWaitingAgent(key: String?) {
+        let awaitsFirstList = self.isFeedRunning && self.settings().showsAgents
+            && (self.snapshot == nil || self.heldClick != nil)
+        self.dropHeldClick()
+        guard let key, awaitsFirstList else {
+            self.open(waitingAgent: key)
+            return
+        }
+        self.heldClick = (key, self.schedule(Self.heldClickLimit) { [weak self] in
+            self?.heldClick = nil
+            self?.orca.openOrca()
+        })
+    }
+
+    private func open(waitingAgent key: String?) {
+        guard let key, !self.reading.isHeldOver, let agent = self.snapshot?.waitingAgent(withKey: key) else {
+            self.orca.openOrca()
+            return
+        }
+        self.orca.openAgent(agent)
+    }
+
+    /// Carries out a held click once Orca has answered, if only that it is not running. Until then the limit runs on.
+    private func openHeldClick() {
+        guard let key = self.heldClick?.key, !self.reading.isHeldOver else { return }
+        switch self.snapshot?.status {
+        case .ready, .notRunning, .notInstalled:
+            self.dropHeldClick()
+            self.open(waitingAgent: key)
+        case .unreachable, .formatChanged, nil: break
+        }
+    }
+
+    private func dropHeldClick() {
+        self.heldClick?.cancelLimit()
+        self.heldClick = nil
     }
 
     static func runQuitAlert(_ state: AgentPauseState) -> AgentQuitPrompt.Choice {

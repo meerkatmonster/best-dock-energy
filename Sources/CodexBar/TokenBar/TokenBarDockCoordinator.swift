@@ -100,7 +100,7 @@ final class TokenBarDockCoordinator {
             self?.presentUsageMenu(clickedRow: DockUsageClick.providerID(for: NSApp.currentEvent))
         }
         self.usagePanel.onPlacementChanged = { [weak self] placement in
-            self?.update { $0.usagePlacement = placement }
+            self?.update { $0.placeUsage(at: placement) }
         }
         self.usagePanel.menuProvider = { [weak self] in
             self?.makeContextMenu(for: .usage)
@@ -828,7 +828,7 @@ enum TokenBarDockContextMenu {
             menu.addItem(DockMenuItem(title: L("dock_menu_refresh_now"), handler: actions.refreshNow))
             menu.addItem(self.widthItem(preferences: preferences, actions: actions))
             menu.addItem(self.sideItem(current: preferences.usagePlacement, dockEdge: dockEdge) { placement in
-                actions.change { $0.usagePlacement = placement }
+                actions.change { $0.placeUsage(at: placement) }
             })
         case .widgets:
             menu.addItem(self.widgetsItem(preferences: preferences, actions: actions))

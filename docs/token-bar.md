@@ -141,13 +141,16 @@ it"; choosing an end puts the panel back there. Each panel's right-click menu ha
 meanwhile.
 
 **Dragging.** Either panel stays where it is dropped, through setting changes, a Dock that changes and a relaunch.
-Dropped near an end of the Dock it attaches there, and if the other panel is at that end the two swap. The widget strip
-takes the end the usage panel leaves until it is moved itself; its own place is stored in `tokenBarDockWidgetsPlacement`,
-written only then. The panels never cover each other: one dragged along the edge steps aside for one attached to the
-Dock, and of two dragged ones the strip steps aside. Its stored place is kept, so it returns once there is room. A
-dragged strip shows the widgets that fit on its side of the Dock, as an attached one does, so it stays on the Dock's row;
-only when neither side has room for one widget does it rise above the Dock (`DockPanelPreferences.systemStatsPlacement`,
-`DockPanelPlacementResolver.availableWidgetLength`).
+Dropped near an end of the Dock it attaches there, and if the other panel is at that end the two swap. Side does the
+same. What was done last wins, and the other panel moves only when its place is needed: once swapped, it stays
+(`DockPanelPreferences.placeUsage(at:)`, `placeWidgets(at:)`). A panel wider than the room at that end narrows to fit it;
+an end without room for one icon, or for the full width when the panels must not narrow, takes none. The widget strip takes the end the usage panel leaves,
+and gets a place of its own, stored in `tokenBarDockWidgetsPlacement`, only when it is moved itself or would otherwise
+follow the usage panel. The panels never cover each other: one dragged along the edge steps aside for one attached to
+the Dock, and of two dragged ones the strip steps aside. Its stored place is kept, so it returns once there is room. A
+dragged strip shows the widgets that fit on its side of the Dock, as an attached one does, so it stays on the Dock's
+row; only when neither side has room for one widget does it rise above the Dock
+(`DockPanelPreferences.systemStatsPlacement`, `DockPanelPlacementResolver.availableWidgetLength`).
 
 It records each day's peak chip temperature while the temperature widget shows (see "Temperature history" below).
 
@@ -1473,9 +1476,11 @@ agent that crosses the limit then is announced once you are back; this does not 
 send notifications of its own, so the two may overlap.
 
 A click on it opens that agent, as the Agents menu does. It brings Orca forward when the notification spoke of several
-agents, and when the agent no longer waits or no current list has it. The notification carries no address: its
-identifier ends in a hash of the agent's ID, which is only compared with the agents in the present feed. It also shows
-while one of Best Dock Energy's own windows is in front.
+agents, and when the agent no longer waits or no current list has it. A click that starts the app comes before the first
+list, so it waits for one, at most 15 seconds, and then brings Orca forward. A later click replaces it; quitting or
+switching the section off drops it (`TokenBarAgentsController.openWaitingAgent`). The notification carries no address:
+its identifier ends in a hash of the agent's ID, which is only compared with the agents in the present feed. It also
+shows while one of Best Dock Energy's own windows is in front.
 
 ### Staying awake while agents work
 
@@ -1751,17 +1756,19 @@ and keep upstream's behaviour. Reports are the same either way.
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
   and the lock and session again after every wake. An unlock, a return to the session or a wake that macOS never reported
   is found when a panel is shown, comes into view or is clicked, or the Space changes: all of it is read again then, only
-  to clear it, and a sleep reported less than five seconds ago is left alone because the display can still read awake
-  (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock state,
-  is told of the same signs (`OrcaAgentMonitor.noteUserPresence`).
+  to clear it, and a sleep reported less than five seconds ago is left alone because the display can still read awake.
+  Those seconds do not count time asleep, so they can still be running after a night; the state is then read once more
+  when they end (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock, session and display state, is
+  told of the same signs and follows the same rule (`OrcaAgentMonitor.noteUserPresence`).
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
   (`DockWidgetsContentView`).
 - **Free disk space** on the strip counts what macOS could reclaim, which the system works out at a cost of some 20 ms
   of CPU and 180 log lines a time. Every 30 seconds the strip therefore only compares the free blocks, and takes the full
   figure again when they have moved by 0.5 GB, or after 10 minutes. A change in reclaimable space alone can show that
-  late. The warning colours cannot: while the free blocks alone would give another colour than the one shown, or are
-  within 1% of the disk of doing so, the full figure is read every 30 seconds. Opening the widget menu reads it afresh.
+  late. A warning colour never appears late: while the free blocks alone would give another colour than the one shown,
+  or are within 1% of the disk of doing so, the full figure is read every 30 seconds. It can stay for up to 10 minutes
+  once there is space again, when only the reclaimable space grew. Opening the widget menu reads it afresh.
 - **Reading the Dock** stops in those same states except full-screen Spaces, where a missed change could show the
   panels misplaced for a moment on return (`DockGeometryMonitor.isSuspended`). Waking the display, unlocking the
   screen or switching back to the session reads it at once, and the time in between does not count towards the 10

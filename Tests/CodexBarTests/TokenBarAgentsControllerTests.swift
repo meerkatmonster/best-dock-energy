@@ -236,6 +236,9 @@ struct TokenBarAgentsControllerTests {
         var lostHelperAlerts = 0
         var resumesAfterLostHelper = false
         var waitAlerts: [(alert: OrcaWaitAlerts.Alert, isCurrent: @MainActor () -> Bool)] = []
+        /// Delayed actions neither run nor cancelled yet.
+        var scheduled: [(id: Int, delay: TimeInterval, action: @MainActor () -> Void)] = []
+        private var nextScheduledID = 0
         let power = FakePower()
         var clearedDefaults: UserDefaults?
         let workspaces = OrcaWorkspaceDirectory()
@@ -268,6 +271,12 @@ struct TokenBarAgentsControllerTests {
                 return self.resumesAfterLostHelper
             },
             postWaitAlert: { [unowned self] alert, isCurrent in self.waitAlerts.append((alert, isCurrent)) },
+            schedule: { [unowned self] delay, action in
+                let id = self.nextScheduledID
+                self.nextScheduledID += 1
+                self.scheduled.append((id, delay, action))
+                return { [weak self] in self?.scheduled.removeAll { $0.id == id } }
+            },
             awake: self.power.environment,
             clearedDefaults: self.clearedDefaults)
 

@@ -123,7 +123,10 @@ struct TokenBarDockPane: View {
     private var usageSide: Binding<TokenBarUsageSide> {
         Binding(
             get: { TokenBarUsageSide(self.model.preferences.usagePlacement) },
-            set: { self.model.preferences.usagePlacement = $0.placement ?? self.model.preferences.usagePlacement })
+            set: { side in
+                guard let placement = side.placement else { return }
+                self.model.preferences.placeUsage(at: placement)
+            })
     }
 
     private var widgetsSide: Binding<TokenBarUsageSide> {

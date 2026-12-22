@@ -3,7 +3,8 @@ import Testing
 @testable import TokenBarDock
 
 /// Long-lived panels go through random changes of the Dock, the displays, the settings and drags of both panels, and
-/// must end exactly where the same choices put panels that were just launched, never covering each other on the way.
+/// must end exactly where the same choices put panels that were just launched, never covering each other on the way. A
+/// panel let go over empty space stays there, and leaves the other one where it is.
 @MainActor
 struct DockPanelSequenceTests {
     private struct Generator: RandomNumberGenerator {
@@ -63,6 +64,7 @@ struct DockPanelSequenceTests {
         #expect(counts["compared", default: 0] > 0)
         #expect(counts["usage dropped", default: 0] > 0)
         #expect(counts["widgets dropped", default: 0] > 0)
+        #expect(counts["left where dropped", default: 0] > 0)
         print("Dock panel sequences \(Self.seeds): \(counts.sorted { $0.key < $1.key })")
     }
 
@@ -83,9 +85,14 @@ struct DockPanelSequenceTests {
         func release() {
             guard let panel = dragged else { return }
             dragged = nil
+            let other = panel === pair.usage ? pair.widgets : pair.usage
+            let drop = Self.dropInEmptySpace(panel, beside: other)
             panel.contentViewForTesting.onDragEnded?()
             counts["\(panel.content) dropped", default: 0] += 1
             log.append("drop \(panel.content) \(panel.configuration.placement)")
+            guard let drop else { return }
+            let steps = "seed \(seed): \(log.joined(separator: ", "))"
+            Self.checkStayed(panel, beside: other, drop: drop, counts: &counts, steps: steps)
         }
 
         for _ in 0..<16 {
@@ -124,8 +131,8 @@ struct DockPanelSequenceTests {
             case 12: desk.isUnreadable.toggle()
                 world.now += 4
                 log.append("unreadable \(desk.isUnreadable)")
-            case 13: pair.preferences.usagePlacement = [.dockLeading, .dockTrailing, .free(fraction: 0.2)]
-                .randomElement(using: &random) ?? .dockTrailing
+            case 13: pair.preferences.placeUsage(at: [.dockLeading, .dockTrailing, .free(fraction: 0.2)]
+                    .randomElement(using: &random) ?? .dockTrailing)
                 log.append("usage side \(pair.preferences.usagePlacement)")
             default:
                 if dragged != nil {
@@ -177,6 +184,75 @@ struct DockPanelSequenceTests {
                     && panel.contentViewForTesting.metrics == expected.contentViewForTesting.metrics,
                 "seed \(seed) \(panel.content) \(panel.frame) \(expected.frame): \(log.joined(separator: ", "))")
         }
+    }
+
+    /// Both panels dragged again and again beside one Dock, which is how two swaps in a row come up.
+    @Test(arguments: [DockEdge.bottom, .left, .right])
+    func `a panel dropped over empty space stays there, whatever was dragged before`(edge: DockEdge) async {
+        var random = Generator(state: 41)
+        var counts: [String: Int] = [:]
+        let span = edge.isHorizontal ? DockPanelPair.builtIn.frame.width : DockPanelPair.builtIn.frame.height
+        for length in edge.isHorizontal ? [500, 700, 900, 1300] : [300, 500] as [CGFloat] {
+            let (_, pair) = await DockPanelPair.shown(edge, length: length)
+            defer { pair.hide() }
+            var log = ["Dock \(length)"]
+            for _ in 0..<150 {
+                let (panel, other) = Bool.random(using: &random)
+                    ? (pair.usage, pair.widgets)
+                    : (pair.widgets, pair.usage)
+                let distance = CGFloat(Int.random(in: -Int(span)...Int(span), using: &random))
+                panel.contentViewForTesting.onDragBegan?()
+                panel.contentViewForTesting.onDragMoved?(CGSize(width: distance, height: distance))
+                let drop = Self.dropInEmptySpace(panel, beside: other)
+                panel.contentViewForTesting.onDragEnded?()
+                log.append("\(panel.content) \(panel.configuration.placement)")
+                #expect(!pair.overlaps, "\(log.suffix(6))")
+                guard let drop else { continue }
+                Self.checkStayed(panel, beside: other, drop: drop, counts: &counts, steps: "\(log.suffix(6))")
+            }
+        }
+        #expect(counts["left where dropped", default: 0] > 50, "\(counts)")
+    }
+
+    private typealias Drop = (frame: CGRect, geometry: DockGeometry, otherFrame: CGRect?)
+
+    private static func checkStayed(
+        _ panel: DockPanelController,
+        beside other: DockPanelController,
+        drop: Drop,
+        counts: inout [String: Int],
+        steps: String)
+    {
+        // Near an end it attaches. A changed Dock or another length is a layout of its own.
+        guard panel.configuration.placement.isFree, panel.geometry == drop.geometry,
+              abs(panel.frame.width - drop.frame.width) <= 1.01, abs(panel.frame.height - drop.frame.height) <= 1.01
+        else { return }
+        counts["left where dropped", default: 0] += 1
+        #expect(self.isNear(panel.frame, drop.frame), "\(panel.frame), let go at \(drop.frame), \(steps)")
+        if let otherFrame = drop.otherFrame {
+            #expect(
+                other.frame == otherFrame,
+                "\(other.content) moved from \(otherFrame) to \(other.frame), \(steps)")
+        }
+    }
+
+    /// Where a dragged panel is about to be let go, when that is clear of the Dock and of the other panel. Nil too
+    /// while the other panel stands aside from its own place, which it may take back as this one leaves.
+    private static func dropInEmptySpace(_ panel: DockPanelController, beside other: DockPanelController) -> Drop? {
+        guard panel.isVisible, let geometry = panel.geometry, let bar = geometry.dockBarFrame else { return nil }
+        let room = panel.frame.insetBy(
+            dx: -DockPanelPlacementResolver.dockGap - 1, dy: -DockPanelPlacementResolver.dockGap - 1)
+        guard !room.intersects(bar) else { return nil }
+        guard other.windowForTesting.isVisible else { return (panel.frame, geometry, nil) }
+        let isHorizontal = geometry.preferences.edge.isHorizontal
+        let ownPlace = DockPanelPlacementResolver.frame(
+            length: isHorizontal ? other.frame.width : other.frame.height,
+            placement: other.configuration.placement,
+            allowsAlternateEnd: other.configuration.allowsAlternateEnd,
+            geometry: geometry)
+        guard other.geometry == geometry, self.isNear(other.frame, ownPlace), !room.intersects(other.frame)
+        else { return nil }
+        return (panel.frame, geometry, other.frame)
     }
 
     /// Window frames are whole points.

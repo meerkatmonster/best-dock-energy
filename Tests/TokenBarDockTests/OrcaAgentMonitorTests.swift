@@ -93,6 +93,7 @@ final class ManualMonitorClock {
                     completion(work())
                 }
             },
+            uptime: { [unowned self] in self.uptime },
             observesSystemEvents: false,
             currentSystemState: { [unowned self] in self.systemState })
     }
@@ -583,19 +584,75 @@ struct OrcaAgentMonitorTests {
         harness.clock.advance(by: 3)
         #expect(harness.transport.socketCallCount == 3)
 
-        // A sign of the user never pauses anything, and leaves a sleeping display alone.
+        // A sign of the user never pauses anything, and leaves a display that reads asleep alone.
         harness.clock.systemState = OrcaAgentMonitor.SystemState(sessionLocked: true)
         harness.monitor.noteUserPresence()
         #expect(!harness.monitor.isPaused)
         harness.monitor.handle(.displaySlept)
-        harness.clock.systemState = OrcaAgentMonitor.SystemState()
+        harness.clock.systemState = OrcaAgentMonitor.SystemState(displayAsleep: true)
         harness.monitor.noteUserPresence()
         #expect(harness.monitor.isPaused)
+        #expect(harness.clock.scheduledCount == 0)
         // A late notice after all does not poll twice.
         harness.monitor.handle(.displayWoke)
         #expect(harness.transport.socketCallCount == 4)
         harness.monitor.handle(.sessionUnlocked)
         #expect(harness.transport.socketCallCount == 4)
+    }
+
+    @Test
+    func `a sign of the user ends a display sleep whose end was never reported`() {
+        let harness = Self.harness { $0.defaultSocket = .agents([Self.agent("a", .working)]) }
+        harness.monitor.handle(.displaySlept)
+        harness.clock.systemState = OrcaAgentMonitor.SystemState(displayAsleep: true)
+        harness.clock.advance(by: 3600)
+        #expect(harness.transport.socketCallCount == 1)
+        // Awake again, but macOS never said so.
+        harness.clock.systemState = OrcaAgentMonitor.SystemState()
+        harness.monitor.noteUserPresence()
+        #expect(!harness.monitor.isPaused)
+        #expect(harness.transport.socketCallCount == 2)
+        harness.clock.advance(by: 3)
+        #expect(harness.transport.socketCallCount == 3)
+    }
+
+    @Test
+    func `a sign of the user soon after a display sleep gets one second look, and only while it is needed`() {
+        let harness = Self.harness { $0.defaultSocket = .agents([Self.agent("a", .working)]) }
+        // Awake for all of this, as a Mac is whose display slept and woke within seconds.
+        harness.monitor.handle(.displaySlept)
+        harness.clock.advance(by: 3)
+        harness.monitor.noteUserPresence()
+        harness.monitor.noteUserPresence()
+        #expect(harness.monitor.isPaused)
+        #expect(harness.clock.scheduledCount == 1)
+        #expect(harness.clock.nextDelay == 2)
+        harness.clock.advance(by: 2)
+        #expect(!harness.monitor.isPaused)
+        #expect(harness.transport.socketCallCount == 2)
+
+        // Really going to sleep: the second look finds that, and nothing is left running.
+        harness.monitor.handle(.displaySlept)
+        harness.monitor.noteUserPresence()
+        harness.clock.systemState = OrcaAgentMonitor.SystemState(displayAsleep: true)
+        harness.clock.advance(by: 5)
+        #expect(harness.monitor.isPaused)
+        #expect(harness.clock.scheduledCount == 0)
+
+        // A wake, another sleep or a stop leaves none behind either.
+        harness.clock.systemState = OrcaAgentMonitor.SystemState()
+        for (event, scheduled) in [(OrcaAgentMonitor.SystemEvent.displayWoke, 1), (.displaySlept, 0)] {
+            harness.monitor.handle(.displaySlept)
+            harness.monitor.noteUserPresence()
+            #expect(harness.clock.nextDelay == 5)
+            harness.monitor.handle(event)
+            // The usual poll, or nothing.
+            #expect(harness.clock.scheduledCount == scheduled)
+        }
+        harness.monitor.noteUserPresence()
+        #expect(harness.clock.scheduledCount == 1)
+        harness.monitor.stop()
+        #expect(harness.clock.scheduledCount == 0)
     }
 
     @Test

@@ -85,12 +85,19 @@ struct TokenBarDockMenuTests {
         #expect(side?.items.first?.state == .on)
         Self.choose(side?.items.last)
         #expect(recorder.preferences.usagePlacement == .dockLeading)
+
+        // At the strip's end the strip moves for good, so it stays when the usage panel is dragged away again.
+        recorder.preferences.placeWidgets(at: .dockTrailing)
+        Self.choose(Self.submenu(Self.menu(.usage, recorder: recorder), "Side")?.items.first)
+        #expect(recorder.preferences.usagePlacement == .dockTrailing)
+        recorder.preferences.placeUsage(at: .free(fraction: 0.9))
+        #expect(recorder.preferences.systemStatsPlacement == .dockLeading)
     }
 
     @Test(arguments: [DockEdge.left, .right])
     func `on a side Dock the sides are below and above`(edge: DockEdge) {
         let recorder = Recorder()
-        recorder.preferences.usagePlacement = .free(fraction: 0.5)
+        recorder.preferences.placeUsage(at: .free(fraction: 0.5))
         let side = Self.submenu(Self.menu(.usage, recorder: recorder, edge: edge), "Side")
         #expect(side?.items.map(\.title) == ["Below the Dock", "Above the Dock"])
         // Dragged somewhere else, the panel is on neither.
