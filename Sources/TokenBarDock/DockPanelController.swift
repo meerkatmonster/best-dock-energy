@@ -740,11 +740,11 @@ public final class DockPanelController {
         let kinds = self.availableWidgetKinds
         self.laidOutWidgetKinds = kinds
 
-        // A freely placed strip has the whole edge to itself, up to the menu bar on a side Dock.
+        let edge = geometry.preferences.edge
         let available = DockPanelPlacementResolver.availableWidgetLength(
             placement: self.configuration.placement,
+            minimum: self.shortestWidgetLength(geometry: geometry) ?? 0,
             geometry: geometry)
-        let edge = geometry.preferences.edge
         let visible = DockWidgetLayout.visible(kinds, availableLength: available, metrics: metrics, edge: edge)
         (self.contentView as? DockWidgetsContentView)?.kinds = visible
 

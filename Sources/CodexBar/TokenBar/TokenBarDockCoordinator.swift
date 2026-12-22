@@ -830,9 +830,14 @@ enum TokenBarDockContextMenu {
         case .usage:
             menu.addItem(DockMenuItem(title: L("dock_menu_refresh_now"), handler: actions.refreshNow))
             menu.addItem(self.widthItem(preferences: preferences, actions: actions))
-            menu.addItem(self.sideItem(preferences: preferences, dockEdge: dockEdge, actions: actions))
+            menu.addItem(self.sideItem(current: preferences.usagePlacement, dockEdge: dockEdge) { placement in
+                actions.change { $0.usagePlacement = placement }
+            })
         case .widgets:
             menu.addItem(self.widgetsItem(preferences: preferences, actions: actions))
+            menu.addItem(self.sideItem(current: preferences.systemStatsPlacement, dockEdge: dockEdge) { placement in
+                actions.change { $0.placeWidgets(at: placement) }
+            })
             menu.addItem(DockMenuItem(title: L("dock_menu_hide_widgets")) {
                 actions.change { $0.showsSystemStatsPanel = false }
             })
@@ -864,16 +869,16 @@ enum TokenBarDockContextMenu {
 
     /// Neither side is ticked while the panel sits where it was dragged to.
     private static func sideItem(
-        preferences: DockPanelPreferences,
+        current: DockPanelPlacement,
         dockEdge: DockEdge,
-        actions: Actions) -> NSMenuItem
+        choose: @escaping @MainActor (DockPanelPlacement) -> Void) -> NSMenuItem
     {
         self.submenu(L("dock_usage_side"), items: [DockPanelPlacement.dockTrailing, .dockLeading].map { placement in
             DockMenuItem(
                 title: TokenBarDockSideTitle.title(for: placement, dockEdge: dockEdge),
-                isOn: preferences.usagePlacement == placement)
+                isOn: current == placement)
             {
-                actions.change { $0.usagePlacement = placement }
+                choose(placement)
             }
         })
     }

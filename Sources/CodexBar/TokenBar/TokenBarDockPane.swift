@@ -5,7 +5,7 @@ import TokenBarDock
 @MainActor
 struct TokenBarDockPane: View {
     @Bindable var model: TokenBarDockSettings
-    /// Which screen edge the Dock is on, which decides what the usage panel's two sides are called.
+    /// Which screen edge the Dock is on, which decides what the panels' two sides are called.
     @State var dockEdge = DockPreferences.current().edge
 
     var body: some View {
@@ -28,13 +28,8 @@ struct TokenBarDockPane: View {
                 }
                 .accessibilityLabel(Text(L("dock_usage_width")))
                 .disabled(!self.model.preferences.showsUsagePanel)
-                Picker(L("dock_usage_side"), selection: self.usageSide) {
-                    ForEach(TokenBarUsageSide.choices(for: self.model.preferences.usagePlacement), id: \.self) { side in
-                        Text(side.title(dockEdge: self.dockEdge)).tag(side)
-                    }
-                }
-                .accessibilityLabel(Text(L("dock_usage_side")))
-                .disabled(!self.model.preferences.showsUsagePanel)
+                self.sidePicker(selection: self.usageSide, placement: self.model.preferences.usagePlacement)
+                    .disabled(!self.model.preferences.showsUsagePanel)
                 Toggle(isOn: self.$model.preferences.showsExpectedPace) {
                     SettingsRowLabel(L("dock_show_pace_title"), subtitle: L("dock_show_pace_subtitle"))
                 }
@@ -57,6 +52,8 @@ struct TokenBarDockPane: View {
                         subtitle: L("dock_show_widgets_subtitle"))
                 }
                 .tokenBarAccessibilityName(L("dock_show_widgets_title"), help: L("dock_show_widgets_subtitle"))
+                self.sidePicker(selection: self.widgetsSide, placement: self.model.preferences.systemStatsPlacement)
+                    .disabled(!self.model.preferences.showsSystemStatsPanel)
                 ForEach(self.model.preferences.widgetOrder, id: \.self) { kind in
                     TokenBarDockWidgetRow(model: self.model, kind: kind)
                         .disabled(!self.model.preferences.showsSystemStatsPanel)
@@ -125,9 +122,28 @@ struct TokenBarDockPane: View {
             get: { TokenBarUsageSide(self.model.preferences.usagePlacement) },
             set: { self.model.preferences.usagePlacement = $0.placement ?? self.model.preferences.usagePlacement })
     }
+
+    private var widgetsSide: Binding<TokenBarUsageSide> {
+        Binding(
+            get: { TokenBarUsageSide(self.model.preferences.systemStatsPlacement) },
+            set: { side in
+                guard let placement = side.placement else { return }
+                self.model.preferences.placeWidgets(at: placement)
+            })
+    }
+
+    private func sidePicker(selection: Binding<TokenBarUsageSide>, placement: DockPanelPlacement) -> some View {
+        Picker(L("dock_usage_side"), selection: selection) {
+            ForEach(TokenBarUsageSide.choices(for: placement), id: \.self) { side in
+                Text(side.title(dockEdge: self.dockEdge)).tag(side)
+            }
+        }
+        .accessibilityLabel(Text(L("dock_usage_side")))
+    }
 }
 
-/// What the Side picker offers: the Dock's two ends and, only while the panel sits there, where it was dragged to.
+/// What each panel's Side picker offers: the Dock's two ends and, only while the panel sits there, where it was dragged
+/// to.
 enum TokenBarUsageSide: Hashable {
     case trailing
     case leading
@@ -160,7 +176,7 @@ enum TokenBarUsageSide: Hashable {
     }
 }
 
-/// What the usage panel's two sides are called, in Settings and the right-click menu: the Dock's right or left end,
+/// What a panel's two sides are called, in Settings and the right-click menu: the Dock's right or left end,
 /// or below or above a Dock on a side of the screen.
 enum TokenBarDockSideTitle {
     static func title(for placement: DockPanelPlacement, dockEdge: DockEdge) -> String {

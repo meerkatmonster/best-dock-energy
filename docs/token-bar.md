@@ -129,8 +129,18 @@ beside the Dock, so more widgets wait for room and the usage panel narrows soone
 `tokenBarDockUsesLargeSize`; `tokenBarDockMatchesDockSize` keeps its old meaning and wins, so an older version reads
 Standard. `TokenBarDockDemo --large` previews it.
 
-**Side** in Settings names the Dock's end the usage panel sits at. After a drag it adds and selects "Where you dragged
-it"; choosing an end puts the panel back there. The right-click menu ticks neither end meanwhile.
+**Side** in Settings names the Dock's end each panel sits at. After a drag it adds and selects "Where you dragged
+it"; choosing an end puts the panel back there. Each panel's right-click menu has the same Side, and ticks neither end
+meanwhile.
+
+**Dragging.** Either panel stays where it is dropped, through setting changes, a Dock that changes and a relaunch.
+Dropped near an end of the Dock it attaches there, and if the other panel is at that end the two swap. The widget strip
+takes the end the usage panel leaves until it is moved itself; its own place is stored in `tokenBarDockWidgetsPlacement`,
+written only then. The panels never cover each other: one dragged along the edge steps aside for one attached to the
+Dock, and of two dragged ones the strip steps aside. Its stored place is kept, so it returns once there is room. A
+dragged strip shows the widgets that fit on its side of the Dock, as an attached one does, so it stays on the Dock's row;
+only when neither side has room for one widget does it rise above the Dock (`DockPanelPreferences.systemStatsPlacement`,
+`DockPanelPlacementResolver.availableWidgetLength`).
 
 It records each day's peak chip temperature while the temperature widget shows (see "Temperature history" below).
 
