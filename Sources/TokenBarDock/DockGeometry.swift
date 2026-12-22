@@ -213,6 +213,12 @@ public final class DockGeometryTracker {
 
     public init() {}
 
+    /// Leaves `seconds` in which nobody read the Dock out of the last reading's age, so a first read that fails after
+    /// the screen was locked for an hour still gets the grace period instead of sending the panels to the corners.
+    func skipTime(_ seconds: TimeInterval) {
+        self.lastReading?.time += seconds
+    }
+
     func geometry(observedTopLeftBar: CGRect?, preferences: DockPreferences) -> DockGeometry? {
         self.geometry(
             observedTopLeftBar: observedTopLeftBar,

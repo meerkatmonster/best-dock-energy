@@ -26,7 +26,8 @@ final class TokenBarDockCoordinator {
     private let statsMonitor = SystemStatsMonitor()
     private let batteryHealth = SystemBatteryHealthSource()
     private let calendarMonitor = DockCalendarMonitor()
-    /// Pauses widget sampling while the displays sleep, the screen is locked, or the session is switched away.
+    /// Pauses widget sampling and reading the Dock while the displays sleep, the screen is locked, or the session is
+    /// switched away.
     private let activity = SystemActivityMonitor()
     /// The widget menu while it is open, so late readings and calendar changes can reach it.
     private var widgetsMenu: NSMenu?
@@ -121,8 +122,11 @@ final class TokenBarDockCoordinator {
                     })
             }
         }
-        self.activity.onChange = { [weak self] _ in
+        // Nobody can see where the panels are either, so the Dock is not read meanwhile; unlocking reads it at once.
+        DockGeometryMonitor.shared.isSuspended = !self.activity.isActive
+        self.activity.onChange = { [weak self] isActive in
             guard let self else { return }
+            DockGeometryMonitor.shared.isSuspended = !isActive
             self.trackWidgetVisibility(self.showsWidgets && self.activity.isActive)
             self.updateWidgetSampling()
             self.usagePanelWatchChanged()
@@ -157,6 +161,7 @@ final class TokenBarDockCoordinator {
         self.usageRefreshScheduled = false
         DockClickTrace.sink = nil
         self.activity.onChange = nil
+        DockGeometryMonitor.shared.isSuspended = false
         self.stopWatchingUsagePanel()
         self.trackWidgetVisibility(false)
         self.statsMonitor.stop()
