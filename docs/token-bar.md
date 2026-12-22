@@ -255,9 +255,10 @@ notifications are not allowed. The switch is Settings → Notifications, and usi
 
 Under the same switch, every Best Dock Energy install, one that turned the switch on itself included, is also warned
 when a model's own weekly limit will run out before it resets ("Claude Fable weekly pace warning"). It is the limit the
-usage panel names (`TokenBarModelWeek`). The warning always needs two at-risk readings in a row, comes once in a quota
-week, and is left out while the regular week runs out early too. Like upstream's, what was warned of is kept in memory,
-so a relaunch can warn again.
+usage panel names (`TokenBarModelWeek`). The warning always needs two at-risk readings in a row and comes once in a
+quota week. It is left out while the regular week's warning says about the same, that is while the week runs out early
+too and lasts less than twice as long as the model: 44 and 40 hours are one warning, 44 and 2 hours are two. Like
+upstream's, what was warned of is kept in memory, so a relaunch can warn again.
 
 **Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
 on (the one for a long Orca wait in Settings → Dock included), or when the first alert is due

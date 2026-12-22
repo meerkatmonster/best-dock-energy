@@ -87,7 +87,8 @@ extension UsageStore {
     }
 
     /// Warns once in a quota period, after two readings in a row, that the model limit the usage panel names runs out
-    /// before it resets. Silent while the regular week does so too: that warning covers the same moment.
+    /// before it resets. Silent while the regular week's own warning says about the same: the week runs out early too,
+    /// in less than twice the model's time.
     /// - Parameter weekPace: The regular week's pace in the same reading.
     func tokenBarWarnOfModelWeek(
         provider: UsageProvider,
@@ -125,9 +126,12 @@ extension UsageStore {
         let isAtRisk = pace.map(PredictivePaceWarningNotificationLogic.shouldNotify) ?? false
         let isConfirmed = self.tokenBarPaceWarningConfirmations.confirms(
             key, isAtRisk: isAtRisk, observedAt: snapshot.updatedAt)
-        let weekWarns = weekPace.map(PredictivePaceWarningNotificationLogic.shouldNotify) ?? false
+        let weekSaysTheSame = weekPace.map {
+            PredictivePaceWarningNotificationLogic.shouldNotify(pace: $0)
+                && ($0.etaSeconds ?? 0) < 2 * (pace?.etaSeconds ?? 0)
+        } ?? false
         // Not taken back by a healthy reading, unlike the week's: one warning in a period is enough.
-        guard isAtRisk, isConfirmed, !weekWarns,
+        guard isAtRisk, isConfirmed, !weekSaysTheSame,
               self.predictivePaceWarningNotifiedKeys.insert(key).inserted
         else { return }
         self.postPredictivePaceWarning(

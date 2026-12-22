@@ -239,14 +239,24 @@ struct TokenBarPaceWarningTests {
     }
 
     @Test
-    func `the model is not warned of while the week itself runs out early`() {
-        func reading(_ minute: Double, week: Double) -> UsageSnapshot {
-            Self.modelSnapshot(minute: minute, week: week, models: [("Fable", 92)])
+    func `the model is not warned of while the week's warning says about the same`() {
+        func reading(_ minute: Double, week: Double, model: Double) -> UsageSnapshot {
+            Self.modelSnapshot(minute: minute, week: week, models: [("Fable", model)])
         }
-        #expect(Self.modelsWarned([0, 5, 10].map { reading($0, week: 85) }) == [nil])
+        // 73% lasts about 44 hours, 75% about 40.
+        let same = [0, 5, 10].map { reading($0, week: 73, model: 75) }
+        #expect(Self.modelsWarned(same) == [nil])
         // The week recovers and the model does not: now the model is the news.
-        #expect(Self.modelsWarned([reading(0, week: 85), reading(5, week: 85), reading(10, week: 40)])
-            == [nil, "Fable"])
+        #expect(Self.modelsWarned(same + [reading(15, week: 40, model: 75)]) == [nil, "Fable"])
+    }
+
+    @Test
+    func `a model that runs out much earlier than the week is warned of too, once`() {
+        // The week lasts about 44 hours, the model about 2.
+        let readings = [0.0, 5, 10, 15].map {
+            Self.modelSnapshot(minute: $0, week: 73, models: [("Fable", 98)])
+        }
+        #expect(Self.modelsWarned(readings) == [nil, "Fable"])
     }
 
     @Test
