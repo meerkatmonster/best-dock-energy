@@ -1038,7 +1038,7 @@ is never cleared. There are three ways, each clearing exactly the agents it was 
   else it takes the section's first row: the active count moves to the second row, or stays in the header while an
   agent that needs you has the second row (then "+40" beside Clear counts the rest), and the peak is left to the hover
   text and menu. A narrow section keeps its attention dot. The word is not scaled down with the panel: at 33 pt icons
-  "Clear" is 8 pt. Where a language's word does not fit even at 5.5 pt (German and Indonesian at 33 pt), a cross
+  "Clear" is 8 pt. Where a language's word does not fit even at 5.5 pt (such as German at 33 pt), a cross
   stands in, with the words in its tooltip. It is there in every language at every panel width of 3 icons or more,
   from 21 pt icons on a bottom Dock and 27 pt on a side Dock; smaller Docks and badges (1 or 2 icons) have the menu.
   A mouse press clears what was drawn when the button went down, so an agent that fails in between is not cleared
