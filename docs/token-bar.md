@@ -1727,8 +1727,9 @@ and keep upstream's behaviour. Reports are the same either way.
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
   and the lock and session again after every wake. An unlock, a return to the session or a wake that macOS never reported
   is found when a panel is shown, comes into view or is clicked, or the Space changes: all of it is read again then, only
-  to clear it, and a sleep reported less than five seconds ago is left alone because the display can still read awake
-  (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock, session and display state, is
+  to clear it, and a sleep reported less than five seconds ago is left alone because the display can still read awake.
+  Those seconds do not count time asleep, so they can still be running after a night; the state is then read once more
+  when they end (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock, session and display state, is
   told of the same signs and follows the same rule (`OrcaAgentMonitor.noteUserPresence`).
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for

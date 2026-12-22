@@ -150,6 +150,10 @@ public final class SystemActivityMonitor {
 
     private let currentState: () -> OrcaAgentMonitor.SystemState
     private let uptime: () -> TimeInterval
+    /// Runs an action after a delay; what it returns cancels it.
+    private let schedule: @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> @MainActor () -> Void
+    /// Set while a sign of the user that came too soon after a sleep waits to be looked at once more.
+    private var cancelSecondLook: (@MainActor () -> Void)?
     /// When the displays or the Mac were last reported going to sleep, on a clock that stops while the Mac sleeps.
     private var sleepReported: TimeInterval?
     /// The displays' own state can lag this far behind the report that it changed.
@@ -184,10 +188,13 @@ public final class SystemActivityMonitor {
         workspace: NotificationCenter,
         distributed: NotificationCenter,
         currentState: @escaping () -> OrcaAgentMonitor.SystemState,
-        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime })
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        schedule: @escaping @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> @MainActor () -> Void =
+            OrcaAgentMonitor.Environment.scheduleOnMain)
     {
         self.currentState = currentState
         self.uptime = uptime
+        self.schedule = schedule
         let state = currentState()
         self.screensAsleep = state.displayAsleep
         self.screenLocked = state.sessionLocked
@@ -223,13 +230,15 @@ public final class SystemActivityMonitor {
         switch event {
         case .screensSlept:
             self.screensAsleep = true
-            self.sleepReported = self.uptime()
+            self.noteSleepReport()
         case .screensWoke:
             self.screensAsleep = false
             self.readSession()
+            // The Mac's own wake may not have been reported.
+            self.clearMissedReturn()
         case .systemSlept:
             self.systemAsleep = true
-            self.sleepReported = self.uptime()
+            self.noteSleepReport()
         case .systemWoke:
             self.systemAsleep = false
             self.readSession()
@@ -248,6 +257,16 @@ public final class SystemActivityMonitor {
         case .screensWoke, .systemWoke, .sessionActivated, .screenUnlocked, .spaceChanged: self.onSignOfUser?()
         case .screensSlept, .systemSlept, .sessionResigned, .screenLocked: break
         }
+    }
+
+    private func noteSleepReport() {
+        self.sleepReported = self.uptime()
+        self.dropSecondLook()
+    }
+
+    private func dropSecondLook() {
+        self.cancelSecondLook?()
+        self.cancelSecondLook = nil
     }
 
     /// Not the displays' state: around a wake it can still read asleep after the notification that they woke.
@@ -271,12 +290,26 @@ public final class SystemActivityMonitor {
         let state = self.currentState()
         self.screenLocked = self.screenLocked && state.sessionLocked
         self.sessionInactive = self.sessionInactive && state.sessionInactive
-        // A display just reported asleep can still read awake. Believing it would sample until the next wake.
-        let isSettled = self.sleepReported.map { self.uptime() - $0 >= Self.displayStateLag } ?? true
-        if !state.displayAsleep, isSettled {
-            self.screensAsleep = false
-            self.systemAsleep = false
+        guard self.screensAsleep || self.systemAsleep else { return }
+        // A display just reported asleep can still read awake. Believing it would sample until the next wake. The clock
+        // stands still while the Mac sleeps, so this can also be hours later: the sign is looked at once more.
+        let elapsed = self.sleepReported.map { self.uptime() - $0 } ?? .infinity
+        if elapsed >= Self.displayStateLag {
+            self.clearMissedWake(state)
+        } else if self.cancelSecondLook == nil, !state.displayAsleep || !self.screensAsleep {
+            self.cancelSecondLook = self.schedule(Self.displayStateLag - elapsed) { [weak self] in
+                guard let self else { return }
+                self.cancelSecondLook = nil
+                self.clearMissedWake(self.currentState())
+                self.update()
+            }
         }
+    }
+
+    private func clearMissedWake(_ state: OrcaAgentMonitor.SystemState) {
+        guard !state.displayAsleep else { return }
+        self.screensAsleep = false
+        self.systemAsleep = false
     }
 
     deinit {
@@ -286,6 +319,7 @@ public final class SystemActivityMonitor {
     }
 
     private func update() {
+        if !self.screensAsleep, !self.systemAsleep { self.dropSecondLook() }
         let active = !self.screensAsleep && !self.systemAsleep && !self.screenLocked && !self.sessionInactive
         guard active != self.isActive else { return }
         self.isActive = active

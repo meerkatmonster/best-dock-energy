@@ -616,6 +616,97 @@ struct SystemActivityMissedWakeTests {
         activity.noteUserPresence()
         #expect(activity.isActive)
     }
+
+    /// A monitor with its own clock, whose delayed actions run when the test says so.
+    @MainActor
+    private final class Mac {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        var state = OrcaAgentMonitor.SystemState()
+        var uptime: TimeInterval = 100
+        private(set) var waiting: [(id: Int, due: TimeInterval, action: @MainActor () -> Void)] = []
+        private var scheduled = 0
+        private(set) lazy var activity = SystemActivityMonitor(
+            workspace: self.workspace,
+            distributed: self.distributed,
+            currentState: { [unowned self] in self.state },
+            uptime: { [unowned self] in self.uptime },
+            schedule: { [unowned self] delay, action in
+                self.scheduled += 1
+                let id = self.scheduled
+                self.waiting.append((id, self.uptime + delay, action))
+                return { [weak self] in self?.waiting.removeAll { $0.id == id } }
+            })
+
+        init() {
+            _ = self.activity
+        }
+
+        func report(_ name: Notification.Name) {
+            self.workspace.post(name: name, object: nil)
+        }
+
+        func wait(_ seconds: TimeInterval) {
+            self.uptime += seconds
+            let due = self.waiting.filter { $0.due <= self.uptime }
+            self.waiting.removeAll { $0.due <= self.uptime }
+            due.forEach { $0.action() }
+        }
+    }
+
+    @Test
+    func `a wake reported within five seconds of the sleep resumes when they end`() {
+        // The clock stands still while the Mac sleeps, so this can be after a night. The Mac's own wake is not
+        // reported.
+        let mac = Mac()
+        mac.report(NSWorkspace.screensDidSleepNotification)
+        mac.report(NSWorkspace.willSleepNotification)
+        mac.distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+        mac.state = .init(displayAsleep: true, sessionLocked: true)
+        mac.wait(3)
+        // Just after the report the display can still read asleep.
+        mac.report(NSWorkspace.screensDidWakeNotification)
+        mac.state = .init()
+        mac.distributed.post(name: SystemActivityMonitor.screenUnlocked, object: nil)
+        #expect(!mac.activity.isActive)
+        #expect(mac.waiting.map(\.due) == [105])
+        mac.wait(2)
+        #expect(mac.activity.isActive)
+        #expect(mac.waiting.isEmpty)
+    }
+
+    @Test
+    func `the second look happens once, and none is left while the display sleeps`() {
+        let mac = Mac()
+        // A sign while the display is going to sleep but still reads awake.
+        mac.report(NSWorkspace.screensDidSleepNotification)
+        mac.wait(1)
+        mac.activity.noteUserPresence()
+        mac.activity.noteUserPresence()
+        #expect(mac.waiting.count == 1)
+        mac.state.displayAsleep = true
+        mac.wait(4)
+        #expect(!mac.activity.isActive)
+        #expect(mac.waiting.isEmpty)
+        // Once it reads asleep there is nothing to look at again.
+        mac.report(NSWorkspace.screensDidSleepNotification)
+        mac.activity.noteUserPresence()
+        #expect(mac.waiting.isEmpty)
+
+        // A sleep reported anew, or a wake that is, ends the wait.
+        mac.state.displayAsleep = false
+        mac.activity.noteUserPresence()
+        #expect(mac.waiting.count == 1)
+        mac.report(NSWorkspace.willSleepNotification)
+        #expect(mac.waiting.isEmpty)
+        mac.activity.noteUserPresence()
+        #expect(mac.waiting.count == 1)
+        mac.report(NSWorkspace.screensDidWakeNotification)
+        #expect(!mac.activity.isActive)
+        mac.report(NSWorkspace.didWakeNotification)
+        #expect(mac.activity.isActive)
+        #expect(mac.waiting.isEmpty)
+    }
 }
 
 struct SystemStatsAccuracyTests {
