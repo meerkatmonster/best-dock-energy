@@ -138,6 +138,7 @@ final class DockUsageContentView: DockPanelContentView {
             edge: self.edge,
             isCompact: self.isCompact,
             showsAgents: self.agents != nil,
+            hasLoneProvider: self.snapshot.providers.count == 1,
             badgeWidth: self.agents.map { self.agentsBadgeContent(for: $0).width } ?? 0,
             hairline: self.hairline,
             notice: self.accessibilityNoticeRect)
@@ -298,7 +299,7 @@ final class DockUsageContentView: DockPanelContentView {
                     case let .attention(index): part = .attention(index)
                     case let .more(count): part = .more(count)
                     case .clear where inner.clearHiddenCount > 0: part = .more(inner.clearHiddenCount)
-                    case .active, .peak, .frozen, .pauseTime, .resume, .clear: continue
+                    case .active, .peak, .attentionCount, .frozen, .pauseTime, .resume, .clear: continue
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale

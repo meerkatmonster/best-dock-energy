@@ -1272,6 +1272,20 @@ instead; needs-you wins when both are present. It follows what the section shows
 - Switching the setting off removes the highlight and the announcement; the section's rows are unchanged.
 - Clearing the failed and stopped agents (next) ends the rose highlight.
 
+**Small Dock icons.** Under 34 pt there is no room for header rows, so the section says everything in two rows. The
+first keeps the active count ("active 38"); the second is today's peak, or, while something needs attention, what does:
+"● Claude question" for one agent, "● need you 2" or "● failed 12" for more, counting only the agents that wait for you
+when any do. The number beside the dot is never the active count, which has its word instead. While failed or stopped
+agents show, Clear takes the first row with "40 active" beside it where both fit (in a longer language the count is left
+to the hover text). A pause shows "paused 12m" and a pause that went wrong "Problem" and "7 active", above Resume. There
+is no pause glyph at this size: the Agents menu and the right-click menu pause.
+
+- **6 icons on a bottom Dock** have the full section, 1.5 icons wide. The usage bars are 15% shorter for it, and with
+  two or more providers every reset countdown still fits, also beside "100%". A lone provider's large figure needs the
+  width, so that panel keeps the narrow section.
+- **3 to 5 icons, and side Docks**, keep the narrow section (0.85 icon), or their countdowns would go. The same rows
+  drop the agent's name, and the word beside a number where it does not fit: "● 12".
+
 **Clearing failed and stopped agents.** Best Dock Energy has no way to mark an agent as read in Orca, so it remembers
 what you cleared itself (`OrcaClearedAgents`) and Orca goes on listing it. `TokenBarAgentsController.clear(_:)` marks
 those agents as looked at in its copy of each reading, so the highlight, rows, "+N more", badge, hover and VoiceOver
@@ -1282,9 +1296,9 @@ is never cleared. There are three ways, each clearing exactly the agents it was 
   header beside the pause glyph where the word fits there, and the header's active count gives way to it. Everywhere
   else it takes the section's first row: the active count moves to the second row, or stays in the header while an
   agent that needs you has the second row (then "+40" beside Clear counts the rest), and the peak is left to the hover
-  text and menu. A narrow section keeps its attention dot. The word is not scaled down with the panel: at 33 pt icons
-  "Clear" is 8 pt. Where a language's word does not fit even at 5.5 pt (such as German at 33 pt), a cross
-  stands in, with the words in its tooltip. It is there in every language at every panel width of 3 icons or more,
+  text and menu. A narrow section keeps its attention dot. Under 34 pt icons see "Small Dock icons" below. The word is
+  not scaled down with the panel: at 33 pt icons "Clear" is 8 pt. Where a language's word does not fit even at 5.5 pt
+  (such as German at 33 pt and 5 icons), a cross stands in, with the words in its tooltip. It is there in every language at every panel width of 3 icons or more,
   from 21 pt icons on a bottom Dock and 27 pt on a side Dock; smaller Docks and badges (1 or 2 icons) have the menu.
   A mouse press clears what was drawn when the button went down, so an agent that fails in between is not cleared
   unseen, and releasing the mouse off the control cancels it. Its fills are Resume's, so the word stays readable over a

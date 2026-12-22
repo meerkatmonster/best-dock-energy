@@ -94,7 +94,9 @@ extension DockUsageContentView {
     }
 
     /// The first row becomes Clear. The next holds the active count, or in a full section the agent waiting longest
-    /// for the user, when there is one; the header then carries the count. The peak stays in the hover text and menu.
+    /// for the user, when there is one; the header then carries the count. Where no header does, the next row says what
+    /// needs attention, and a full section keeps the active count beside the control where both fit. The peak stays in
+    /// the hover text and menu, as does whatever count has no room.
     private func clearInFirstRow(
         of inner: DockAgentsSectionLayout,
         style: DockAgentsStyle,
@@ -104,31 +106,52 @@ extension DockUsageContentView {
         guard inner.rows.count >= 2 else { return nil }
         let scale = self.metrics.scale
         var inner = inner
+        let hasHeader = inner.header != nil
         let needsUser = summary.attention.first?.state.needsUser == true
-        inner.rowContents = if style == .full, inner.rows.count == 3 {
+        inner.rowContents = if !hasHeader {
+            [.clear, DockAgentsSectionLayout.singleAttentionRow(style: style, summary: summary)]
+        } else if style == .full, inner.rows.count == 3 {
             [.clear, .active, .attention(0)]
         } else if style == .full, needsUser {
             [.clear, .attention(0)]
         } else {
             [.clear, .active] + (inner.rows.count == 3 ? [.peak] : [])
         }
-        inner.clearHiddenCount = inner.rowContents.contains(.attention(0)) ? summary.attention.count - 1 : 0
+        inner.clearHiddenCount = hasHeader && inner.rowContents.contains(.attention(0))
+            ? summary.attention.count - 1 : 0
 
         // The count of agents without a row of their own stays beside the control, "+40" at the least.
         let hidden = inner.clearHiddenCount
-        let reserve = hidden == 0 ? 0 : self.moreRowText(
-            count: hidden, hidden: Array(summary.attention.suffix(hidden)), fitting: 0).size().width + 5 * scale
         let row = self.clearingNotice(inner.rows[0])
         let area = self.agentsTextArea(for: row)
         let padding = max(3, 5 * scale)
         let height = min(row.height, max(12, (13 * scale).rounded()))
         // Not scaled down with the panel: at 33 pt icons the word is still 8 pt.
         let largest = max(8, 8.5 * scale)
-        let size = stride(from: largest, through: 5.5, by: -0.5).first {
-            self.clearLabel(ofSize: $0).size().width + 4 <= row.width - reserve
+        let sizes = Array(stride(from: largest, through: 5.5, by: -0.5))
+        func fits(_ size: CGFloat, beside reserve: CGFloat) -> Bool {
+            self.clearLabel(ofSize: size).size().width + 4 <= row.width - reserve
+        }
+        var reserve = hidden == 0 ? 0 : self.moreRowText(
+            count: hidden, hidden: Array(summary.attention.suffix(hidden)), fitting: 0).size().width + 5 * scale
+        var size = sizes.first { fits($0, beside: reserve) }
+        if !hasHeader, style == .full {
+            // The control keeps a readable word; where the count then has no room, it is the one to go.
+            let readable = sizes.filter { $0 >= 7 }
+            let pairs = [[8.5, 7.5], [6.5]].flatMap { actives in
+                readable.flatMap { size in actives.map { (clear: size, active: $0 * scale) } }
+            }
+            let beside = pairs.first {
+                fits($0.clear, beside: self.activeBesideClear(summary, ofSize: $0.active).size().width + 4 * scale)
+            }
+            if let beside {
+                size = beside.clear
+                inner.clearActiveFontSize = beside.active
+                reserve = self.activeBesideClear(summary, ofSize: beside.active).size().width + 4 * scale
+            }
         }
         let content = size.map { self.clearLabel(ofSize: $0).size().width } ?? height * 0.6
-        let width = hidden == 0 ? row.width : min(row.width - reserve, content + padding * 2)
+        let width = reserve == 0 ? row.width : min(row.width - reserve, content + padding * 2)
         let midY = min(max(area.midY, row.minY + height / 2), row.maxY - height / 2)
         let pill = CGRect(x: row.minX, y: midY - height / 2, width: width, height: height)
 
@@ -139,9 +162,21 @@ extension DockUsageContentView {
             // Nothing in the header to click, so a small row may borrow from it.
             maxY = min(region.maxY, max(maxY, minY + DockAgentsSectionLayout.clearMinimumTarget.height + 0.5))
         }
-        let maxX = hidden == 0 ? region.maxX : pill.maxX + 2 * scale
+        var maxX = reserve == 0 ? region.maxX : pill.maxX + 2 * scale
+        if inner.clearActiveFontSize != nil {
+            // Beside the active count the target stays as wide as a narrow section's.
+            maxX = max(
+                maxX,
+                region.maxX - inner.rows[0].width
+                    + DockUsageSectionLayout.sectionExtent(style: .narrow, metrics: self.metrics))
+        }
         let hit = CGRect(x: region.minX, y: minY, width: maxX - region.minX, height: maxY - minY)
         return inner.setClear(pill, hit: hit, fontSize: size) ? inner : nil
+    }
+
+    /// "40 active", for the first row's other end.
+    private func activeBesideClear(_ summary: DockAgentsSummary, ofSize size: CGFloat) -> NSAttributedString {
+        self.headerActiveText(summary, fontScale: size / (7.5 * self.metrics.scale))
     }
 
     private func clearLabel(ofSize size: CGFloat) -> NSAttributedString {
@@ -184,17 +219,26 @@ extension DockUsageContentView {
             y: rect.midY - font.capHeight / 2 + font.descender))
     }
 
-    /// The first row: the control, and how many agents have no row of their own at its other end.
+    /// The first row: the control, and at its other end how many agents have no row of their own, or the active count.
     func drawClearRow(_ inner: DockAgentsSectionLayout, summary: DockAgentsSummary) {
         self.drawClearControl(inner)
-        guard let clear = inner.clear, let row = inner.rows.first, inner.clearHiddenCount > 0 else { return }
-        let text = self.moreRowText(
-            count: inner.clearHiddenCount,
-            hidden: Array(summary.attention.suffix(inner.clearHiddenCount)),
-            fitting: self.clearingNotice(row).maxX - clear.maxX - 3 * self.metrics.scale)
+        guard let clear = inner.clear, let row = inner.rows.first else { return }
+        let maxX = self.clearingNotice(row).maxX
+        let text: NSAttributedString
+        if let size = inner.clearActiveFontSize {
+            text = self.activeBesideClear(summary, ofSize: size)
+            if summary.isDimmed { NSGraphicsContext.current?.cgContext.setAlpha(self.dimmedAlpha) }
+        } else if inner.clearHiddenCount > 0 {
+            text = self.moreRowText(
+                count: inner.clearHiddenCount,
+                hidden: Array(summary.attention.suffix(inner.clearHiddenCount)),
+                fitting: maxX - clear.maxX - 3 * self.metrics.scale)
+        } else {
+            return
+        }
         let font = self.agentsLabelFont
         text.draw(at: CGPoint(
-            x: self.clearingNotice(row).maxX - text.size().width,
+            x: maxX - text.size().width,
             y: clear.midY - font.capHeight / 2 + font.descender))
     }
 

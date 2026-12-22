@@ -351,10 +351,10 @@ struct DockAgentsClearTests {
     }
 
     @Test
-    func `where the header has no room Clear takes the first row and the active count the second`() throws {
+    func `where the header has no room Clear takes the first row`() throws {
         let owner = Section.view(tiles: 6, tileSize: 33, agents: Section.summary(attention: Self.failed(7)))
         var inner = try #require(Self.inner(owner))
-        #expect(inner.rowContents == [.clear, .active])
+        #expect(inner.rowContents == [.clear, .attentionCount(7)])
         // The word is not scaled down with the panel.
         #expect(inner.clearFontSize == 8)
 

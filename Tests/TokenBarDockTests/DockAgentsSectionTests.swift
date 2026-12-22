@@ -589,8 +589,8 @@ struct DockAgentsSectionTests {
         let inner = try #require(view.sectionLayout.flatMap { view.agentsSectionLayout(in: $0) })
         let active = try #require(inner.rows.first)
         let peak = try #require(inner.rows.last)
-        #expect(view.countRowFit(labels: ["active"], value: "7", hasDot: true, in: active)?.label == "active")
-        #expect(view.countRowFit(labels: ["peak"], value: "12", hasDot: false, in: peak)?.label == "peak")
+        #expect(view.countRowFit(labels: ["active"], value: "7", dot: .besideNumber, in: active)?.label == "active")
+        #expect(view.countRowFit(labels: ["peak"], value: "12", in: peak)?.label == "peak")
     }
 
     @Test
