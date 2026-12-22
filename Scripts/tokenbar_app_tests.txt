@@ -3,6 +3,7 @@
 #
 #   base <commit>        the newest upstream commit merged into the fork
 #   run <Suite>          a suite in Tests/CodexBarTests to run as well
+#   alone <Suite>        the same, in a test program of its own: it relies on state that other suites change
 #   skip <File> <why>    a test file the fork changed that is deliberately left out
 #
 # .github/scripts/test_tokenbar_app_tests.py compares this with every test file changed since the base, so after
@@ -14,7 +15,8 @@ run ClaudeOAuthDefaultsDomainResolutionTests
 run ClaudeExternalLoginFreshnessTests
 run ClaudeExternalLoginPresentationTests
 run ClaudeWebRecoveryMenuTests
-run BrowserCookiePromptContractTests
+# Its tests read the switch for Keychain access, one for the whole program, which the settings suites turn off.
+alone BrowserCookiePromptContractTests
 # Accounts and settings are kept
 run CodexBarConfigMigratorTests
 run SettingsConfigTerminationTests

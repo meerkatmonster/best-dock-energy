@@ -7,11 +7,17 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # No inherited credentials, no Keychain, and no real session files in the tests.
 source Scripts/test_environment.sh
 
-FILTER=$(python3 Scripts/tokenbar_test_run.py filter)
+FILTERS=$(python3 Scripts/tokenbar_test_run.py filters)
 swift build --disable-sandbox --build-tests "$@"
 
 # The tests get a home folder of their own, as upstream's runner gives them.
 TEST_HOME=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/tokenbar-app-test.XXXXXX")" && pwd -P)
 trap 'rm -rf "$TEST_HOME"' EXIT
-HOME="$TEST_HOME" CFFIXED_USER_HOME="$TEST_HOME" \
-  python3 Scripts/tokenbar_test_run.py run -- swift test --disable-sandbox --skip-build --filter "$FILTER"
+# Every program runs, so one failure does not hide another.
+STATUS=0
+while IFS= read -r FILTER; do
+  HOME="$TEST_HOME" CFFIXED_USER_HOME="$TEST_HOME" \
+    python3 Scripts/tokenbar_test_run.py run -- \
+    swift test --disable-sandbox --skip-build --filter "$FILTER" </dev/null || STATUS=$?
+done <<< "$FILTERS"
+exit "$STATUS"

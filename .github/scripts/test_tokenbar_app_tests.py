@@ -33,11 +33,11 @@ def declared_types(path):
 
 class AppTestListTests(unittest.TestCase):
     def setUp(self):
-        self.base, self.suites, self.skipped = runner.read_list(runner.SUITES.read_text())
+        self.base, self.suites, self.alone, self.skipped = runner.read_list(runner.SUITES.read_text())
 
     def test_every_listed_suite_and_skipped_file_exists(self):
         declared = set().union(*(declared_types(path) for path in TESTS.glob("*.swift")))
-        self.assertEqual([suite for suite in self.suites if suite not in declared], [])
+        self.assertEqual([suite for suite in self.suites + self.alone if suite not in declared], [])
         self.assertEqual([name for name in self.skipped if not (TESTS / name).is_file()], [])
         self.assertTrue(any(name.startswith("TokenBar") for name in declared))
 
@@ -51,14 +51,17 @@ class AppTestListTests(unittest.TestCase):
         for name in filter(None, changed.split("\0")):
             path = ROOT / name
             covered = path.name in self.skipped or any(
-                suite.startswith("TokenBar") or suite in self.suites for suite in declared_types(path))
+                suite.startswith("TokenBar") or suite in self.suites + self.alone for suite in declared_types(path))
             if path.suffix == ".swift" and not covered:
                 missing.append(path.name)
         self.assertEqual(missing, [], "Changed since the base commit but in no line of Scripts/tokenbar_app_tests.txt. "
                                       "Add the suite or a reason to skip it; after an upstream merge, change the base.")
 
     def test_the_filter_matches_whole_suite_names(self):
-        pattern = re.compile(runner.test_filter(["AgentProcessBasenameTests"]))
+        main, alone = runner.test_filters(["AgentProcessBasenameTests"], ["OtherTests"])
+        self.assertTrue(re.search(alone, "CodexBarTests.OtherTests/name()"))
+        self.assertIsNone(re.search(alone, "CodexBarTests.OtherTestsExtra/name()"))
+        pattern = re.compile(main)
         for name, matches in (
             ("CodexBarTests.TokenBarAboutTests/test_name", True),
             ("CodexBarTests.AgentProcessBasenameTests/`a name`()", True),
@@ -70,9 +73,10 @@ class AppTestListTests(unittest.TestCase):
 
     def test_the_list_rejects_what_it_does_not_understand(self):
         base = f"base {self.base}\n"
-        self.assertEqual(runner.read_list(base + "run ATests # why\nskip B.swift a reason\n"),
-                         (self.base, ["ATests"], {"B.swift": "a reason"}))
+        self.assertEqual(runner.read_list(base + "run ATests # why\nalone CTests\nskip B.swift a reason\n"),
+                         (self.base, ["ATests"], ["CTests"], {"B.swift": "a reason"}))
         for text in ("run ATests\n", base, base + "run A B\n", base + "skip B.swift\n", base + "run A\nrun A\n",
+                     base + "run A\nalone A\n",
                      base + base + "run A\n", base + "test A\n"):
             with self.assertRaises(ValueError, msg=text):
                 runner.read_list(text)

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs the fork's tests for Scripts/tokenbar_app_test.sh and Scripts/tokenbar_dock_test.sh.
 
-    tokenbar_test_run.py filter              print the `swift test --filter` pattern for Scripts/tokenbar_app_tests.txt
+    tokenbar_test_run.py filters             print the `swift test --filter` patterns for Scripts/tokenbar_app_tests.txt,
+                                             one line for each test program to start
     tokenbar_test_run.py run -- <command>    run a `swift test` command; fail too when no test matched its filter
 
 `swift test` succeeds when its filter matches nothing, so a renamed test target would leave a green check that
@@ -40,27 +41,28 @@ TEST_PROCESS = re.compile(r"/(?:swiftpm-testing-helper|xctest) .*\b(?:CodexBar|T
 
 
 def read_list(text):
-    """The list's base commit, extra suites, and skipped files with their reasons."""
-    base, suites, skipped = None, [], {}
+    """The list's base commit, extra suites, suites to run alone, and skipped files with their reasons."""
+    base, suites, alone, skipped = None, [], [], {}
     for number, line in enumerate(text.splitlines(), start=1):
         words = line.split("#", 1)[0].split(maxsplit=2)
         if not words:
             continue
         if words[0] == "base" and len(words) == 2 and base is None and re.fullmatch(r"[0-9a-f]{40}", words[1]):
             base = words[1]
-        elif words[0] == "run" and len(words) == 2 and re.fullmatch(r"\w+", words[1]) and words[1] not in suites:
-            suites.append(words[1])
+        elif (words[0] in ("run", "alone") and len(words) == 2 and re.fullmatch(r"\w+", words[1])
+              and words[1] not in suites + alone):
+            (suites if words[0] == "run" else alone).append(words[1])
         elif words[0] == "skip" and len(words) == 3 and words[1] not in skipped:
             skipped[words[1]] = words[2]
         else:
             raise ValueError(f"line {number} is not understood: {line}")
     if base is None or not suites:
         raise ValueError("the list needs a base commit and at least one suite")
-    return base, suites, skipped
+    return base, suites, alone, skipped
 
 
-def test_filter(suites):
-    return rf"CodexBarTests\.(TokenBar|({'|'.join(suites)})/)"
+def test_filters(suites, alone):
+    return [rf"CodexBarTests\.(TokenBar|({'|'.join(suites)})/)", *(rf"CodexBarTests\.{suite}/" for suite in alone)]
 
 
 @functools.lru_cache(maxsize=None)
@@ -260,8 +262,8 @@ def run(command):
 
 
 def main(arguments):
-    if arguments == ["filter"]:
-        print(test_filter(read_list(SUITES.read_text())[1]))
+    if arguments == ["filters"]:
+        print(*test_filters(*read_list(SUITES.read_text())[1:3]), sep="\n")
         return 0
     if arguments[:2] == ["run", "--"] and arguments[2:]:
         return run_tidily(arguments[2:])
