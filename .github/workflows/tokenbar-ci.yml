@@ -53,8 +53,11 @@ jobs:
       - name: Dock tests
         run: bash Scripts/tokenbar_dock_test.sh
 
+      # Compiles the app and its libraries once; the next step reuses them and adds the test targets. Kept apart
+      # because an app that does not compile then fails half an hour earlier.
       - name: Build the app
         run: swift build --disable-sandbox --product CodexBar
 
+      # Scripts/tokenbar_app_tests.txt says which suites. A run in which no test matches fails.
       - name: App tests of the fork
-        run: swift test --disable-sandbox --filter 'CodexBarTests\.TokenBar'
+        run: bash Scripts/tokenbar_app_test.sh

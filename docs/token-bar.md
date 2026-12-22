@@ -529,6 +529,7 @@ Full Xcode is required for the app target (the SwiftUI macro plugins are not in 
 ```bash
 swift build --disable-sandbox --product CodexBar      # the app, debug
 Scripts/tokenbar_dock_test.sh                         # the module's tests; also works without Xcode
+Scripts/tokenbar_app_test.sh --jobs 4                 # the app tests GitHub runs; arguments go to swift build
 swift run --disable-sandbox TokenBarDockDemo          # panels with sample usage; see the file header for flags
 ```
 
@@ -1064,7 +1065,11 @@ unconfigured for local releases.
 
 `.github/workflows/tokenbar-ci.yml` runs on pushes to `main` and on pull requests, only in this repository, with
 read-only permission and no secrets: the release script's tests, the packaging test, the locale and formatting checks,
-the Dock tests, a build of the app, and the app's `TokenBar*` test suites. A newer push cancels the older run, so a commit
+the Dock tests, a build of the app, and the app tests of `Scripts/tokenbar_app_test.sh`: every `TokenBar*` suite, and the
+upstream suites that guard the fork's own changes (sign-ins, consent, kept settings, no cached replies). Those are listed
+in `Scripts/tokenbar_app_tests.txt`. A release-script test fails when the fork changes an upstream test file that has no
+line there, and after an upstream merge until the list's `base` names the merged commit. A run in which no test matched
+fails too, because `swift test` calls that a success. A newer push cancels the older run, so a commit
 that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
 so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
 
