@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import TokenBarDock
 
-/// What the usage panel draws for a credit balance and an out-of-date official logo.
+/// What the usage panel draws for a credit balance, an out-of-date official logo and the expected-pace mark.
 @MainActor
 struct DockUsageDrawingTests {
     private static let now = DockUsagePanelLayoutTests.now
@@ -129,5 +129,52 @@ struct DockUsageDrawingTests {
         let fresh = try logoPixels(age: 0)
         #expect(fresh > 20)
         #expect(try logoPixels(age: 3600) == fresh)
+    }
+
+    // MARK: - Expected pace
+
+    @Test
+    func `the pace mark is off by default and follows the bars' direction`() {
+        var provider = DockUsagePanelLayoutTests.provider("a")
+        provider.session?.pace = DockUsagePace(expectedPercentUsed: 30)
+        let view = DockUsagePanelLayoutTests.view(tiles: 2, providers: [provider])
+        #expect(view.paceMark(for: provider, .session, now: Self.now) == nil)
+        view.snapshot.showsExpectedPace = true
+        #expect(view.paceMark(for: provider, .session, now: Self.now) == 0.7)
+        #expect(view.paceMark(for: provider, .weekly, now: Self.now) == nil)
+        view.snapshot.showsUsed = true
+        #expect(view.paceMark(for: provider, .session, now: Self.now) == 0.3)
+        // Not from old figures, nor past the reset.
+        #expect(view.paceMark(for: provider, .session, now: Self.now.addingTimeInterval(601)) == nil)
+        provider.updatedAt = Self.now.addingTimeInterval(8041)
+        #expect(view.paceMark(for: provider, .session, now: Self.now.addingTimeInterval(8041)) == nil)
+    }
+
+    @Test(arguments: [1, 2])
+    func `the pace mark is drawn, and stays within its bar's ends`(tiles: Int) throws {
+        var provider = DockUsagePanelLayoutTests.provider("a")
+        provider.session?.pace = DockUsagePace(expectedPercentUsed: 50)
+        let view = DockUsagePanelLayoutTests.view(tiles: tiles, providers: [provider])
+        let without = try Self.render(view).tiffRepresentation
+        view.snapshot.showsExpectedPace = true
+        #expect(try Self.render(view).tiffRepresentation != without)
+
+        let bar = CGRect(x: 10, y: 4, width: 40, height: 3)
+        for fraction in [-1, 0, 0.5, 1, 2] {
+            let mark = DockUsageContentView.paceMarkRect(at: fraction, on: bar, scale: 1)
+            #expect(mark.minX >= bar.minX && mark.maxX <= bar.maxX)
+        }
+    }
+
+    @Test
+    func `the pace mark setting is off until chosen and is saved`() throws {
+        let name = "DockUsageDrawingTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var preferences = DockPanelPreferences.load(from: defaults)
+        #expect(!preferences.showsExpectedPace)
+        preferences.showsExpectedPace = true
+        preferences.save(to: defaults)
+        #expect(DockPanelPreferences.load(from: defaults).showsExpectedPace)
     }
 }

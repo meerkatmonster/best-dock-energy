@@ -53,4 +53,14 @@ struct TokenBarUsageTextTests {
             }
         }
     }
+
+    @Test
+    func `every language names the expected pace option`() {
+        for language in TokenBarAgentsTextTests.locales {
+            for key in ["dock_show_pace_title", "dock_show_pace_subtitle"] {
+                let text = L(key, language: language)
+                #expect(!text.isEmpty && text != key && text != L(key, language: "en"), "\(language) \(key)")
+            }
+        }
+    }
 }

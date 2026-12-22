@@ -3329,3 +3329,5 @@
 "dock_usage_today_cost" = "Today: %1$@ tokens, about %2$@ at API prices.";
 "dock_usage_today_partial" = "Today: at least %@ tokens.";
 "dock_usage_click_hint" = "Click for details, right-click for options";
+"dock_show_pace_title" = "Show expected pace";
+"dock_show_pace_subtitle" = "A thin line on each bar shows where even use would be by now.";

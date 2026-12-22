@@ -532,10 +532,12 @@ final class TokenBarDockCoordinator {
                 weeklyLabel: labels?.secondary ?? metadata.weeklyLabel,
                 details: TokenBarUsageDetails(provider: provider, snapshot: snapshot, store: self.store))
         }
-        return TokenBarUsageRow.panelSnapshot(
+        var panel = TokenBarUsageRow.panelSnapshot(
             rows,
             showsUsed: self.settings.usageBarsShowUsed,
             agents: self.agents.summary)
+        panel.showsExpectedPace = self.preferences.showsExpectedPace
+        return panel
     }
 
     /// Opens CodexBar's full usage menu above the panel, exactly as the menu bar icon would.

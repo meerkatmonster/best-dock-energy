@@ -236,6 +236,8 @@ public struct DockPanelSnapshot {
     public var emptyText: String
     /// The Orca AGENTS section. Nil hides it (the setting is off, or Orca is not installed).
     public var agents: DockAgentsSummary?
+    /// Marks on each quota bar where an even pace would be by now. Off by default (Settings → Dock).
+    public var showsExpectedPace = false
 
     public init(
         providers: [DockProviderUsage],

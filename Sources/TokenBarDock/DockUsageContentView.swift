@@ -508,7 +508,8 @@ final class DockUsageContentView: DockPanelContentView {
                         tint: provider.tint,
                         in: CGRect(x: column.minX, y: textArea.minY, width: columnWidth, height: textArea.height),
                         bar: CGRect(x: column.minX, y: rowMinY, width: columnWidth, height: barHeight),
-                        numberSize: numberSize)
+                        numberSize: numberSize,
+                        paceMark: self.paceMark(for: provider, column.kind, now: now))
                 }
             }
             context.restoreGState()
@@ -755,7 +756,8 @@ final class DockUsageContentView: DockPanelContentView {
             tint: provider.tint,
             in: geometry.number,
             bar: geometry.bar,
-            numberSize: style.numberSize)
+            numberSize: style.numberSize,
+            paceMark: self.paceMark(for: provider, kind, now: now))
 
         guard style.countdowns != .none, let countdown = self.countdownText(cell, now: now) else { return }
         let size = countdown.size()
@@ -785,7 +787,8 @@ final class DockUsageContentView: DockPanelContentView {
         tint: NSColor,
         in textArea: CGRect,
         bar: CGRect,
-        numberSize: CGFloat)
+        numberSize: CGFloat,
+        paceMark: Double? = nil)
     {
         if cell == .noLimit {
             // No track: an empty one would read as a missing or used-up quota.
@@ -806,6 +809,7 @@ final class DockUsageContentView: DockPanelContentView {
                 in: bar,
                 fraction: window.map { $0.displayPercent(showsUsed: self.snapshot.showsUsed) / 100 },
                 color: state.color(normal: tint))
+            if let paceMark { self.drawPaceMark(at: paceMark, on: bar) }
         }
 
         let number = self.valueText(
@@ -910,8 +914,37 @@ final class DockUsageContentView: DockPanelContentView {
     }
 }
 
-/// A credit balance in place of figures.
+/// The optional pace marks, and a credit balance in place of figures.
 extension DockUsageContentView {
+    // MARK: - Expected pace
+
+    /// Where an even pace would put this window's bar now, as a fraction of it. Nil when the setting is off, when
+    /// there is no forecast, and when the figures are out of date or their window has reset.
+    func paceMark(for provider: DockProviderUsage, _ kind: DockUsageWindowKind, now: Date) -> Double? {
+        guard self.snapshot.showsExpectedPace, !provider.isOutdated(now: now),
+              let window = provider.window(kind), let pace = window.pace,
+              window.resetsAt.map({ $0 > now }) ?? true
+        else { return nil }
+        return (self.snapshot.showsUsed ? pace.expectedPercentUsed : 100 - pace.expectedPercentUsed) / 100
+    }
+
+    /// A thin upright line across the bar, in the label colour, with a dark edge so it shows on the fill and on the
+    /// track alike.
+    private func drawPaceMark(at fraction: Double, on bar: CGRect) {
+        let rect = Self.paceMarkRect(at: fraction, on: bar, scale: self.metrics.scale)
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        rect.insetBy(dx: -self.hairline, dy: 0).fill(using: .sourceOver)
+        NSColor.labelColor.setFill()
+        rect.fill(using: .sourceOver)
+    }
+
+    /// The mark stands a little proud of the bar and stays inside its ends.
+    static func paceMarkRect(at fraction: Double, on bar: CGRect, scale: CGFloat) -> CGRect {
+        let width = max(1, 1.25 * scale)
+        let x = bar.minX + (bar.width - width) * CGFloat(min(1, max(0, fraction)))
+        return CGRect(x: x, y: bar.minY - 1 * scale, width: width, height: bar.height + 2 * scale)
+    }
+
     // MARK: - Credits
 
     /// The smallest a balance and its label are drawn, in reference points. Below that the row keeps its dash.

@@ -3324,3 +3324,5 @@
 "dock_usage_today_cost" = "今日：%1$@トークン、API価格で約%2$@。";
 "dock_usage_today_partial" = "今日：%@トークン以上。";
 "dock_usage_click_hint" = "クリックで詳細、右クリックでオプション";
+"dock_show_pace_title" = "想定ペースを表示";
+"dock_show_pace_subtitle" = "均等に使った場合の現在位置を、各バーに細い線で示します。";

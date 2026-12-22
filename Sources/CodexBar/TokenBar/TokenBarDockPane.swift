@@ -34,6 +34,11 @@ struct TokenBarDockPane: View {
                 }
                 .accessibilityLabel(Text(L("dock_usage_side")))
                 .disabled(!self.model.preferences.showsUsagePanel)
+                Toggle(isOn: self.$model.preferences.showsExpectedPace) {
+                    SettingsRowLabel(L("dock_show_pace_title"), subtitle: L("dock_show_pace_subtitle"))
+                }
+                .tokenBarAccessibilityName(L("dock_show_pace_title"), help: L("dock_show_pace_subtitle"))
+                .disabled(!self.model.preferences.showsUsagePanel)
             } header: {
                 TokenBarSectionHeader(L("dock_section_usage_panel"))
             } footer: {
