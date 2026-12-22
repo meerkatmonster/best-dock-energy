@@ -3075,10 +3075,14 @@
 "dock_usage_pace_runs_out" = "In dit tempo is de limiet ‘%1$@’ over %2$@ op, %3$@ voor de reset.";
 "dock_usage_pace_lasts" = "In dit tempo is de limiet ‘%@’ genoeg tot de reset.";
 "dock_usage_pace_both_last" = "In dit tempo zijn beide limieten genoeg tot de reset.";
+"dock_usage_pace_all_last" = "In dit tempo zijn alle limieten genoeg tot de reset.";
 "dock_usage_pace_daily" = "Gebruik ongeveer %d%% per dag om ermee uit te komen.";
 "dock_usage_today" = "Vandaag: %@ tokens.";
 "dock_usage_today_cost" = "Vandaag: %1$@ tokens, ongeveer %2$@ tegen API-prijzen.";
 "dock_usage_today_partial" = "Vandaag: minstens %@ tokens.";
+"dock_usage_status_minor" = "De statuspagina meldt een gedeeltelijke storing.";
+"dock_usage_status_major" = "De statuspagina meldt een grote storing.";
+"dock_usage_status_critical" = "De statuspagina meldt een kritiek probleem.";
 "dock_usage_click_hint" = "Klik voor details, rechtsklik voor opties";
 "dock_show_pace_title" = "Verwacht tempo tonen";
 "dock_show_pace_subtitle" = "Een dunne lijn op elke balk toont waar gelijkmatig gebruik nu zou staan.";
@@ -3090,6 +3094,8 @@
 "dock_widget_menu_battery_health" = "Batterijconditie";
 "dock_widget_menu_battery_capacity" = "%@ van oorspronkelijke capaciteit";
 "dock_widget_menu_battery_cycles" = "Batterijcycli";
+"dock_widget_menu_charger" = "Oplader";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "Geheugen per programma";
 "dock_widget_menu_program_memory" = "ongeveer %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "Tussen haakjes: hoeveel processen onder die naam draaien. Geheugen dat ze delen wordt meer dan eens geteld.";

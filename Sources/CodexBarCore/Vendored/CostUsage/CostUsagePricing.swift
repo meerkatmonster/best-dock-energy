@@ -174,9 +174,9 @@ enum CostUsagePricing {
         // Long context: prompts with >272K input tokens are 2x input / 1.5x output for the full
         // request. Cache writes: 1.25x uncached input. API Fast support and multipliers are applied
         // separately after Standard pricing resolves from models.dev or this bundled fallback.
-        // Sol was repriced from $5/$30 to $4/$20 on 2026-08-21.
+        // Sol is $5/$30 again after its $4/$20 promotion (`codexHistoricalPricing`).
         "gpt-5.6-sol": Self.longContextPricing(
-            input: 4e-6, cached: 4e-7, write: 5e-6, output: (2e-5, 3e-5)),
+            input: 5e-6, cached: 5e-7, write: 6.25e-6, output: (3e-5, 4.5e-5)),
         "gpt-5.6-terra": Self.longContextPricing(
             input: 2e-6, cached: 2e-7, write: 2.5e-6, output: (1.2e-5, 1.8e-5)),
         "gpt-5.6-luna": Self.longContextPricing(
@@ -201,7 +201,12 @@ enum CostUsagePricing {
             "ultrafastPricingDefinition=api-ultrafast-usd-v1-2027-03-01-pacific",
         ]
         for model in self.codex.keys.sorted() {
-            guard let pricing = self.codex[model] else { continue }
+            // Token Bar: official CodexBar 0.87.0 keeps its costs in the same files. A different fingerprint would make
+            // each app read all history again after the other's refresh. So the two prices corrected since are listed
+            // here as 0.87.0 has them; reports are priced when they are read. Drop this with the next upstream merge.
+            let released = model == "gpt-5.6-sol" ? self.codexSolPromotionPricing : self.codex[model]
+            let isFastUnpricedInRelease = model == "gpt-6-sol"
+            guard let pricing = released else { continue }
             parts.append([
                 "model=\(model)",
                 self.optionalPricingFingerprint(pricing.inputCostPerToken),
@@ -214,8 +219,9 @@ enum CostUsagePricing {
                 self.optionalPricingFingerprint(pricing.outputCostPerTokenAboveThreshold),
                 self.optionalPricingFingerprint(pricing.cacheReadInputCostPerTokenAboveThreshold),
                 self.optionalPricingFingerprint(pricing.cacheWriteInputCostPerTokenAboveThreshold),
-                self.optionalPricingFingerprint(self.codexAPIFastMultiplier(model: model)),
-                "fastLongContext=\(self.codexAPIFastAllowsLongContext(model: model))",
+                self.optionalPricingFingerprint(
+                    isFastUnpricedInRelease ? nil : self.codexAPIFastMultiplier(model: model)),
+                "fastLongContext=\(!isFastUnpricedInRelease && self.codexAPIFastAllowsLongContext(model: model))",
             ].joined(separator: "|"))
         }
         return parts.joined(separator: "\n")
@@ -415,15 +421,24 @@ enum CostUsagePricing {
     // Terra/Luna values from the OpenAI pricing page snapshot in PR #2521.
     // Co-authored-by: iam-brain (historical rate values).
     static let codexGPT56PricingCutoff = Date(timeIntervalSince1970: 1_785_369_600)
-    // Sol repricing is dated August 21 in https://developers.openai.com/api/docs/changelog.
+    /// Sol repricing is dated August 21 in https://developers.openai.com/api/docs/changelog.
     private static let codexSolPricingCutoff = Date(timeIntervalSince1970: 1_787_270_400)
-    private static let codexHistoricalPricing: [String: (cutoff: Date, pricing: CodexPricing)] = [
-        "gpt-5.6-sol": (Self.codexSolPricingCutoff, Self.longContextPricing(
-            input: 5e-6, cached: 5e-7, write: 6.25e-6, output: (3e-5, 4.5e-5))),
-        "gpt-5.6-terra": (Self.codexGPT56PricingCutoff, Self.longContextPricing(
-            input: 2.5e-6, cached: 2.5e-7, write: 3.125e-6, output: (1.5e-5, 2.25e-5))),
-        "gpt-5.6-luna": (Self.codexGPT56PricingCutoff, Self.longContextPricing(
-            input: 1e-6, cached: 1e-7, write: 1.25e-6, output: (6e-6, 9e-6))),
+    // The same entry calls that price promotional, "at least through November 21, 2026", and names no last day.
+    // From the day after, today's price counts, as it does in the models.dev list.
+    private static let codexSolPromotionCutoff = Date(timeIntervalSince1970: 1_795_305_600)
+    private static let codexSolPromotionPricing = Self.longContextPricing(
+        input: 4e-6, cached: 4e-7, write: 5e-6, output: (2e-5, 3e-5))
+    /// Earlier rates, each up to its cutoff, oldest first.
+    private static let codexHistoricalPricing: [String: [(cutoff: Date, pricing: CodexPricing)]] = [
+        "gpt-5.6-sol": [
+            (Self.codexSolPricingCutoff, Self.longContextPricing(
+                input: 5e-6, cached: 5e-7, write: 6.25e-6, output: (3e-5, 4.5e-5))),
+            (Self.codexSolPromotionCutoff, Self.codexSolPromotionPricing),
+        ],
+        "gpt-5.6-terra": [(Self.codexGPT56PricingCutoff, Self.longContextPricing(
+            input: 2.5e-6, cached: 2.5e-7, write: 3.125e-6, output: (1.5e-5, 2.25e-5)))],
+        "gpt-5.6-luna": [(Self.codexGPT56PricingCutoff, Self.longContextPricing(
+            input: 1e-6, cached: 1e-7, write: 1.25e-6, output: (6e-6, 9e-6)))],
     ]
 
     private static let claudeFullContextStandardPricingCutoff = Date(timeIntervalSince1970: 1_773_360_000)
@@ -591,8 +606,7 @@ enum CostUsagePricing {
         // Known historical rates take precedence over today’s catalog. Callers resolve custom
         // overlays before reaching this lookup.
         if let pricingDate,
-           let historical = self.codexHistoricalPricing[key],
-           pricingDate < historical.cutoff
+           let historical = self.codexHistoricalPricing[key]?.first(where: { pricingDate < $0.cutoff })
         {
             return historical.pricing
         }
@@ -701,7 +715,7 @@ enum CostUsagePricing {
     static func codexAPIFastMultiplier(model: String) -> Double? {
         switch self.normalizeCodexModel(model) {
         case "gpt-5.4", "gpt-5.4-mini", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna": 2
-        case "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.2-sol",
+        case "gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.2-sol",
              "gpt-6.3-astra": 2
         case "gpt-5.5": 2.5
         default: nil
@@ -720,7 +734,7 @@ enum CostUsagePricing {
 
     private static func codexAPIFastAllowsLongContext(model: String) -> Bool {
         switch self.normalizeCodexModel(model) {
-        case "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.2-sol",
+        case "gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.2-sol",
              "gpt-6.3-astra": true
         default: false
         }

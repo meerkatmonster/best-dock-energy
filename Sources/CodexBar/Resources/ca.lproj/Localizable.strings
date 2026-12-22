@@ -3080,10 +3080,14 @@
 "dock_usage_pace_runs_out" = "A aquest ritme, el límit «%1$@» s’esgota d’aquí a %2$@, %3$@ abans de reiniciar-se.";
 "dock_usage_pace_lasts" = "A aquest ritme, el límit «%@» dura fins que es reinicia.";
 "dock_usage_pace_both_last" = "A aquest ritme, tots dos límits duren fins que es reinicien.";
+"dock_usage_pace_all_last" = "A aquest ritme, tots els límits duren fins que es reinicien.";
 "dock_usage_pace_daily" = "Perquè duri, fes servir aproximadament un %d%% al dia.";
 "dock_usage_today" = "Avui: %@ tokens.";
 "dock_usage_today_cost" = "Avui: %1$@ tokens, uns %2$@ a preus de l’API.";
 "dock_usage_today_partial" = "Avui: almenys %@ tokens.";
+"dock_usage_status_minor" = "La seva pàgina d’estat informa d’una interrupció parcial.";
+"dock_usage_status_major" = "La seva pàgina d’estat informa d’una interrupció greu.";
+"dock_usage_status_critical" = "La seva pàgina d’estat informa d’un problema crític.";
 "dock_usage_click_hint" = "Fes clic per a detalls, clic dret per a opcions";
 "dock_show_pace_title" = "Mostra el ritme previst";
 "dock_show_pace_subtitle" = "Una línia fina a cada barra mostra on seria ara un ús uniforme.";
@@ -3095,6 +3099,8 @@
 "dock_widget_menu_battery_health" = "Salut de la bateria";
 "dock_widget_menu_battery_capacity" = "%@ de la capacitat original";
 "dock_widget_menu_battery_cycles" = "Cicles de la bateria";
+"dock_widget_menu_charger" = "Carregador";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "Memòria per programa";
 "dock_widget_menu_program_memory" = "uns %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "Entre parèntesis: quants processos s’executen amb aquest nom. La memòria que comparteixen es compta més d’una vegada.";

@@ -77,6 +77,60 @@ struct TokenBarUsageDetailsTests {
             for: TokenBarUsageRow.panelSnapshot([row], showsUsed: false, agents: nil), now: now)
     }
 
+    // MARK: - Outages
+
+    @Test
+    func `an outage is said on its own provider's row only, and only while status checks are on`() async throws {
+        let store = Self.store { $0.statusChecksEnabled = true }
+        try store.settings.setProviderEnabled(
+            provider: .claude, metadata: #require(ProviderDescriptorRegistry.metadata[.claude]), enabled: true)
+        try store.settings.setProviderEnabled(
+            provider: .codex, metadata: #require(ProviderDescriptorRegistry.metadata[.codex]), enabled: true)
+        // The page's own date is that of its last change; how old the reading is counts from the reading.
+        store._test_providerStatusFetchOverride = { provider in
+            ProviderStatus(
+                indicator: provider == .claude ? .major : .none,
+                description: nil,
+                updatedAt: Date(timeIntervalSince1970: 0))
+        }
+        defer { store._test_providerStatusFetchOverride = nil }
+        let before = Date()
+        await store.refreshProviderStatus(.claude)
+        await store.refreshProviderStatus(.codex)
+
+        let figures = Self.snapshot(Self.window(used: 10, minutes: 300, resetsIn: nil))
+        func status(_ provider: UsageProvider) -> DockServiceStatus? {
+            TokenBarUsageDetails(provider: provider, snapshot: figures, store: store).serviceStatus
+        }
+        #expect(status(.claude)?.level == .major)
+        #expect(status(.claude).map { $0.readAt >= before } == true)
+        #expect(status(.codex) == nil)
+        let panel = TokenBarUsageRow.panelSnapshot(
+            [Self.row(.claude, figures, store: store), Self.row(.codex, figures, store: store)],
+            showsUsed: false,
+            agents: nil)
+        #expect(panel.providers.map { $0.serviceStatus?.level } == [.major, nil])
+
+        store.settings.statusChecksEnabled = false
+        #expect(status(.claude) == nil)
+    }
+
+    @Test
+    func `only a partial, major or critical outage is said`() {
+        let store = Self.store { $0.statusChecksEnabled = true }
+        store.tokenBarStatusReadAt[UsageProvider.claude.instanceID] = Self.now
+        let cases: [(ProviderStatusIndicator, DockServiceStatus.Level?)] = [
+            (.none, nil), (.minor, .minor), (.major, .major), (.critical, .critical), (.maintenance, nil),
+            (.unknown, nil),
+        ]
+        for (indicator, level) in cases {
+            store.statuses[UsageProvider.claude.instanceID] = ProviderStatus(
+                indicator: indicator, description: nil, updatedAt: nil)
+            let details = TokenBarUsageDetails(provider: .claude, snapshot: nil, store: store)
+            #expect(details.serviceStatus?.level == level, "\(indicator)")
+        }
+    }
+
     // MARK: - No limits, credits, and no figures
 
     private static func addCredits(_ amount: Double, to store: UsageStore) {
@@ -253,6 +307,10 @@ struct TokenBarUsageDetailsTests {
             weekUsed.map { self.window(used: $0, minutes: 10080, resetsIn: 2 * self.day) },
             tertiary: tertiary.map { self.window(used: $0, minutes: 10080, resetsIn: 2 * self.day) },
             extra: scoped)
+        return self.modelWeek(provider, snapshot)
+    }
+
+    private static func modelWeek(_ provider: UsageProvider, _ snapshot: UsageSnapshot) -> DockModelLimit? {
         let row = self.row(provider, snapshot, store: self.store())
         return TokenBarUsageRow.panelSnapshot([row], showsUsed: false, agents: nil).providers.first?.modelWeek
     }
@@ -271,6 +329,23 @@ struct TokenBarUsageDetailsTests {
         #expect(Self.modelWeek(.codex, tertiary: 90) == nil)
     }
 
+    @Test
+    func `the named model limit carries its own forecast, without a daily share`() throws {
+        // Five of seven days gone, 88% used: 12% lasts 0.68 of a day, and the reset is two days away.
+        let tight = try #require(Self.modelWeek(scoped: [Self.scoped("Fable", used: 88)]))
+        let runsOutAt = try #require(tight.window.pace?.runsOutAt)
+        #expect(abs(runsOutAt.timeIntervalSince(Self.now) - 5 * Self.day * 12 / 88) < 1)
+        #expect(tight.window.pace?.dailyAllowance == nil)
+        // 60% used after five days lasts.
+        let lasting = Self.modelWeek(scoped: [Self.scoped("Fable", used: 60)])
+        #expect(lasting?.window.pace != nil)
+        #expect(lasting?.window.pace?.runsOutAt == nil)
+        // Nothing left, nothing to forecast.
+        let used = Self.modelWeek(scoped: [Self.scoped("Fable", used: 100)])
+        #expect(used?.window.percentLeft == 0)
+        #expect(used?.window.pace == nil)
+    }
+
     // MARK: - Today
 
     private static var calendar: Calendar {
@@ -283,7 +358,8 @@ struct TokenBarUsageDetailsTests {
         _ tokens: Int? = 84_000_000,
         cost: Double? = 62,
         partial: Bool = false,
-        provenance: CostProvenance = .listPriceEstimate) -> CostUsageTokenSnapshot
+        provenance: CostProvenance = .listPriceEstimate,
+        daily: [CostUsageDailyReport.Entry] = []) -> CostUsageTokenSnapshot
     {
         CostUsageTokenSnapshot(
             sessionTokens: tokens,
@@ -292,7 +368,7 @@ struct TokenBarUsageDetailsTests {
             last30DaysCostUSD: nil,
             historyScanIsPartial: partial,
             costProvenance: provenance,
-            daily: [],
+            daily: daily,
             updatedAt: self.now)
     }
 
@@ -316,6 +392,33 @@ struct TokenBarUsageDetailsTests {
         #expect(partial?.cost == nil)
         #expect(Self.today(Self.tokens(0)) == nil)
         #expect(Self.today(Self.tokens(nil)) == nil)
+    }
+
+    @Test
+    func `a day that left out a forked session is a lower bound, whatever day is left out elsewhere`() {
+        func entry(_ date: String, unmetered: Int?) -> CostUsageDailyReport.Entry {
+            CostUsageDailyReport.Entry(
+                date: date,
+                inputTokens: 84_000_000,
+                outputTokens: 0,
+                totalTokens: 84_000_000,
+                costUSD: 62,
+                modelsUsed: nil,
+                modelBreakdowns: nil,
+                unmeteredRequestCount: unmetered)
+        }
+        // `now` in the UTC calendar.
+        let day = "2026-05-28"
+        let yesterday = "2026-05-27"
+        let partial = Self.today(Self.tokens(daily: [entry(day, unmetered: 1)]))
+        #expect(partial?.isPartial == true)
+        #expect(partial?.tokens == "84M")
+        #expect(partial?.cost == nil)
+        for unmetered in [nil, 0] {
+            #expect(Self.today(Self.tokens(daily: [entry(day, unmetered: unmetered)]))?.cost == "$62.00")
+        }
+        let whole = Self.today(Self.tokens(daily: [entry(yesterday, unmetered: 1), entry(day, unmetered: nil)]))
+        #expect(whole?.isPartial == false)
     }
 
     @Test

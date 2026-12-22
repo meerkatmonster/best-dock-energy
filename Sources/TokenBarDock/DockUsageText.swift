@@ -47,10 +47,15 @@ public enum DockUsageText {
         "dock_usage_pace_runs_out": "At this pace the %1$@ limit runs out in %2$@, %3$@ before it resets.",
         "dock_usage_pace_lasts": "At this pace the %@ limit lasts until it resets.",
         "dock_usage_pace_both_last": "At this pace both limits last until they reset.",
+        "dock_usage_pace_all_last": "At this pace all limits last until they reset.",
         "dock_usage_pace_daily": "To make it last, use about %d%% a day.",
         "dock_usage_today": "Today: %@ tokens.",
         "dock_usage_today_cost": "Today: %1$@ tokens, about %2$@ at API prices.",
         "dock_usage_today_partial": "Today: at least %@ tokens.",
+        // What the provider's own status page last said.
+        "dock_usage_status_minor": "Its status page reports a partial outage.",
+        "dock_usage_status_major": "Its status page reports a major outage.",
+        "dock_usage_status_critical": "Its status page reports a critical issue.",
         "dock_usage_click_hint": "Click for details, right-click for options",
     ]
 

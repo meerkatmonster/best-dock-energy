@@ -172,6 +172,18 @@ struct SystemStatsMenuAdditionsTests {
     }
 
     @Test
+    func `the charger's row comes and goes with the charger while the menu is open`() {
+        let menu = SystemStatsMenu.make(snapshot: SystemStatsSnapshot(), processes: [])
+        #expect(!Self.submenu("More Readings", of: menu).contains { $0.hasPrefix("Charger") })
+        var pluggedIn = SystemStatsSnapshot()
+        pluggedIn.chargerWatts = 67
+        SystemStatsMenu.update(menu, snapshot: pluggedIn)
+        #expect(Self.submenu("More Readings", of: menu).contains("Charger\t67 W"))
+        SystemStatsMenu.update(menu, snapshot: SystemStatsSnapshot())
+        #expect(!Self.submenu("More Readings", of: menu).contains { $0.hasPrefix("Charger") })
+    }
+
+    @Test
     func `a Mac without a battery gets no battery rows`() async {
         let tool = Tool()
         let source = SystemBatteryHealthSource(run: tool.run)

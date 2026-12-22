@@ -45,7 +45,7 @@ struct CostUsagePricingTests {
         PricingCase(
             name: "codex cost supports gpt56 sol terra luna bundled fallback / sol",
             model: "openai/gpt-5.6-sol",
-            expected: (90.0 * 4e-6) + (10.0 * 4e-7) + (5.0 * 2e-5)),
+            expected: (90.0 * 5e-6) + (10.0 * 5e-7) + (5.0 * 3e-5)),
         PricingCase(
             name: "codex cost supports gpt56 sol terra luna bundled fallback / terra",
             model: "gpt-5.6-terra",
@@ -61,12 +61,12 @@ struct CostUsagePricingTests {
         PricingCase(
             name: "codex cost supports gpt56 sol terra luna bundled fallback / alias",
             model: "gpt-5.6",
-            expected: (90.0 * 4e-6) + (10.0 * 4e-7) + (5.0 * 2e-5)),
+            expected: (90.0 * 5e-6) + (10.0 * 5e-7) + (5.0 * 3e-5)),
         PricingCase(
             name: "codex cost applies gpt56 long context rates / sol",
             model: "gpt-5.6-sol",
             tokens: (272_001, 10, 20, 10),
-            expected: (271_971.0 * 8e-6) + (10.0 * 8e-7) + (20.0 * 1e-5) + (10.0 * 3e-5)),
+            expected: (271_971.0 * 1e-5) + (10.0 * 1e-6) + (20.0 * 1.25e-5) + (10.0 * 4.5e-5)),
         PricingCase(
             name: "codex cost applies gpt56 long context rates / terra",
             model: "gpt-5.6-terra",
@@ -81,13 +81,13 @@ struct CostUsagePricingTests {
             name: "codex cost bills gpt56 cache writes at one point two five x input / sol",
             model: "gpt-5.6-sol",
             tokens: (100, 10, 20, 5),
-            expected: (70.0 * 4e-6) + (10.0 * 4e-7) + (20.0 * 5e-6) + (5.0 * 2e-5)),
+            expected: (70.0 * 5e-6) + (10.0 * 5e-7) + (20.0 * 6.25e-6) + (5.0 * 3e-5)),
         PricingCase(
             name: "codex API fast cost matches brief gpt56 scenarios / sol",
             model: "gpt-5.6-sol",
             tokens: (100_000, 20000, 0, 20000),
             priority: true,
-            expected: 1.456,
+            expected: 2.02,
             tolerance: 1e-12),
         PricingCase(
             name: "codex API fast cost matches brief gpt56 scenarios / terra",
@@ -108,7 +108,7 @@ struct CostUsagePricingTests {
             model: "gpt-5.6-sol",
             tokens: (100, 10, 20, 5),
             priority: true,
-            expected: ((70.0 * 4e-6) + (10.0 * 4e-7) + (20.0 * 5e-6) + (5.0 * 2e-5)) * 2,
+            expected: ((70.0 * 5e-6) + (10.0 * 5e-7) + (20.0 * 6.25e-6) + (5.0 * 3e-5)) * 2,
             tolerance: 1e-12),
         PricingCase(
             name: "codex priority cost multiplies standard cache write rates / terra",
@@ -328,7 +328,7 @@ struct CostUsagePricingTests {
             name: "codex models dev falls back bundled long context rates when catalog omits them",
             model: "gpt-5.6-sol",
             tokens: (272_001, 0, 0, 10),
-            expected: (272_001.0 * 8e-6) + (10.0 * 3e-5),
+            expected: (272_001.0 * 1e-5) + (10.0 * 4.5e-5),
             catalogPrices: #"{"openai":{"gpt-5.6-sol":{"input":4,"output":20,"cache_read":0.4}}}"#),
         PricingCase(
             name: "codex models dev overrides every gpt56 long context token bucket",
@@ -683,8 +683,8 @@ struct CostUsagePricingTests {
             outputTokens: 100,
             modelsDevCacheRoot: catalogThresholdRoot)
 
-        #expect(bundledBelowThreshold == (200_000.0 * 4e-6) + (100.0 * 20e-6))
-        #expect(bundledAtThreshold == (272_000.0 * 4e-6) + (100.0 * 20e-6))
+        #expect(bundledBelowThreshold == (200_000.0 * 5e-6) + (100.0 * 30e-6))
+        #expect(bundledAtThreshold == (272_000.0 * 5e-6) + (100.0 * 30e-6))
         #expect(bundledAboveThreshold == nil)
         #expect(linear == (300_000.0 * 7.5e-7) + (100_000.0 * 7.5e-8) + (100.0 * 4.5e-6))
         #expect(catalogAtThreshold == (200_000.0 * 5e-6) + (100.0 * 30e-6))
@@ -721,7 +721,7 @@ extension CostUsagePricingTests {
             cacheWriteInputTokens: 20,
             modelsDevCacheRoot: explicitZeroRoot)
 
-        #expect(missing == (70.0 * 4e-6) + (10.0 * 4e-7) + (20.0 * 5e-6))
+        #expect(missing == (70.0 * 4e-6) + (10.0 * 5e-7) + (20.0 * 6.25e-6))
         #expect(explicitZero == 70.0 * 4e-6)
     }
 

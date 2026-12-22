@@ -3068,10 +3068,14 @@
 "dock_usage_pace_runs_out" = "按此速度，%1$@限额将在%2$@后用完，比重置早%3$@。";
 "dock_usage_pace_lasts" = "按此速度，%@限额可以用到重置。";
 "dock_usage_pace_both_last" = "按此速度，两项限额都可以用到重置。";
+"dock_usage_pace_all_last" = "按此速度，所有限额都可以用到重置。";
 "dock_usage_pace_daily" = "若要用到重置，每天大约使用 %d%%。";
 "dock_usage_today" = "今天：%@ 个令牌。";
 "dock_usage_today_cost" = "今天：%1$@ 个令牌，按 API 价格约 %2$@。";
 "dock_usage_today_partial" = "今天：至少 %@ 个令牌。";
+"dock_usage_status_minor" = "其状态页面显示部分服务中断。";
+"dock_usage_status_major" = "其状态页面显示服务严重中断。";
+"dock_usage_status_critical" = "其状态页面显示存在严重问题。";
 "dock_usage_click_hint" = "点按查看详情，右键点按查看选项";
 "dock_show_pace_title" = "显示预期进度";
 "dock_show_pace_subtitle" = "每条进度条上的细线表示均匀使用时目前应到的位置。";
@@ -3083,6 +3087,8 @@
 "dock_widget_menu_battery_health" = "电池健康";
 "dock_widget_menu_battery_capacity" = "原始容量的 %@";
 "dock_widget_menu_battery_cycles" = "电池循环次数";
+"dock_widget_menu_charger" = "充电器";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "按程序统计内存";
 "dock_widget_menu_program_memory" = "约 %1$@（%2$d）";
 "dock_widget_menu_programs_note" = "括号中为以该名称运行的进程数。它们共享的内存会被重复计算。";

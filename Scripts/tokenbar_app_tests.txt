@@ -28,6 +28,8 @@ run ClaudeCLIScreenProbeTests
 # Figures and process lists
 run CostUsageTokenSnapshotDaySelectionTests
 run QuotaWeekProjectionScaleTests
+run CodexSolHistoricalPricingTests
+run CostUsagePricingTests
 run DarwinProcessEnumeratorTests
 run AgentProcessBasenameTests
 # The fork's texts
@@ -44,3 +46,15 @@ skip HelmcodePluginTests.swift only its fixture's database schema changed
 skip TokenBarItalianCatalogKeys.swift a list for LocalizationLanguageCatalogTests, no suite
 skip TTYIntegrationTests.swift starts real terminal sessions, too slow and timing-dependent for the runner
 skip WebKitTeardownTests.swift taken from upstream; not a promise of the fork
+skip CostUsageCatchUpPerformanceTests.swift taken from upstream with its fix; not a promise of the fork
+skip CostUsageChangedSaveProofTests.swift taken from upstream with its fix; not a promise of the fork
+skip CostUsagePricingRaceTests.swift only its dates changed, for a price that ended
+skip CostUsageScannerForkSplitTests.swift only its dates changed, for a price that ended
+skip CostUsageStoreReadWorkTests.swift taken from upstream with its fix; not a promise of the fork
+skip HistoricalUsagePaceTestSupport.swift helpers, no suite
+skip HistoricalUsagePaceTests.swift taken from upstream with its fix; not a promise of the fork
+skip MemoryPressureCacheTrimTests.swift taken from upstream with its fix; not a promise of the fork
+skip OpenAIDashboardWebViewCacheTests.swift taken from upstream with its fix; not a promise of the fork
+skip PiSessionCostRefreshReliabilityTests.swift only its dates changed, for a price that ended
+skip PiSessionCostScannerTests.swift only its dates changed, for a price that ended
+skip SettingsWindowLifetimeTests.swift taken from upstream with its fix; not a promise of the fork

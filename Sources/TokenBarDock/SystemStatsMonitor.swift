@@ -316,6 +316,7 @@ final class SystemStatsReader: @unchecked Sendable {
         var gpu: () -> Double?
         var network: () -> [NetworkCounterSource.InterfaceCounters]?
         var battery: () -> SystemBatteryStatus?
+        var charger: () -> Int? = { nil }
         var disk: () -> (total: UInt64, available: UInt64)?
         /// Nil, unknown, has the full figure read at every check.
         var freeDisk: () -> UInt64? = { nil }
@@ -335,6 +336,7 @@ final class SystemStatsReader: @unchecked Sendable {
                 gpu: GPUUsageSource.read,
                 network: NetworkCounterSource.read,
                 battery: BatterySource.read,
+                charger: BatterySource.readChargerWatts,
                 disk: DiskSource.read,
                 freeDisk: DiskSource.readFree,
                 volume: OutputVolumeSource.read,
@@ -435,6 +437,9 @@ final class SystemStatsReader: @unchecked Sendable {
         }
         if sources.contains(.battery) {
             snapshot.battery = self.sensors.battery()
+            if sources.contains(.charger), snapshot.battery?.isPluggedIn == true {
+                snapshot.chargerWatts = self.sensors.charger()
+            }
         }
         if sources.contains(.disk) {
             if readsDiskAfresh || self.needsDiskReading(at: now) {

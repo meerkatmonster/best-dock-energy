@@ -28,16 +28,22 @@ two floating panels beside the macOS Dock:
   figures.
   **What the tooltip says.** One line per provider, also VoiceOver's value, in this order: the limits; a model's
   weekly limit, when it has less left than the week ("weekly (Fable) 12% left"); limits the provider does not
-  report; where the present pace leads; today's use; how old the figures are. For example: "Claude: session 64% left
+  report; where the present pace leads; today's use; an outage; how old the figures are. For example: "Claude: session 64% left
   (resets in 2 hr), weekly 41% left (resets in 3 days 12 hr). At this pace the weekly limit runs out in 2 days 10 hr,
   1 day 2 hr before it resets. To make it last, use about 11% a day. Today: 84M tokens, about $62.00 at API prices.
   Updated 2 min ago."
   - *Pace* is CodexBar's own forecast (`UsagePace`, with its learned Codex pace and work days), judged when the figures
     were fetched. The limit that runs out first is named, or that the limits last; nothing is said early in a window,
-    without a reset time, when the forecast is uncertain, or for figures that are out of date. The daily share is only
-    given for a 7-day limit that runs out early, per work day where work days are set.
+    without a reset time, when the forecast is uncertain, or for figures that are out of date. A model's weekly limit
+    named beside the week is judged too (`TokenBarModelWeek`). Nothing is said to last while the week or that model
+    limit is used up, or while the model limit has no forecast. The daily share is only given for a 7-day limit that
+    runs out early (not for a model's), per work day where work days are set.
   - *Today* needs **Track costs** and uses only what it has already read into memory; it never starts a scan. The cost
-    is left out unless every token counted has a known price, and a partial scan reads "at least".
+    is left out unless every token counted has a known price. A partial scan, or a day that leaves out a Codex
+    session forked from one whose log is gone, reads "at least".
+  - *An outage* ("Its status page reports a major outage.") is said while **Check provider status** is on and that
+    provider's own page, read within the last hour, reports a minor, major or critical one. Planned maintenance and an
+    unreadable page are not mentioned.
   - *No figures.* A provider that has never been read says what is in the way ("Install the Codex CLI to see usage",
     "Couldn't get usage. Click for details."). One that answered without any limit says so ("Codex isn't reporting
     session or weekly limits."); if it reported a credit balance and **Show credits & extra usage** is on, the row
@@ -159,6 +165,9 @@ The widget menu also shows:
 - **Battery health** and **Battery cycles** under More Readings, on Macs with a battery. They come from
   `system_profiler -json SPPowerDataType`, run in the background when the menu opens, stopped after three seconds, at
   most once a day. Only those two figures are decoded; the rest of the report, serial number included, is dropped.
+- **Charger** under More Readings: what the connected charger can deliver, in watts, as macOS reports it
+  (`IOPSCopyExternalPowerAdapterDetails`), not what it delivers now. The row is there while a Mac with a battery is
+  plugged in and the charger says. Read only for the menu.
 - **Memory by Program**: processes with the same kernel name added together, with how many there are. It uses the `ps`
   list the menu already reads. Shared memory is counted once per process, so a sum says "about".
 
@@ -243,6 +252,12 @@ the first launch), and there a warning needs two at-risk readings in a row. An i
 saved refresh interval, finished detection, an Accessibility request, or a CodexBar config file) keeps upstream's
 behaviour in full. A warning that is on only by default makes its sound with its notification, so it is silent where
 notifications are not allowed. The switch is Settings → Notifications, and using it counts as a choice.
+
+Under the same switch, every Best Dock Energy install, one that turned the switch on itself included, is also warned
+when a model's own weekly limit will run out before it resets ("Claude Fable weekly pace warning"). It is the limit the
+usage panel names (`TokenBarModelWeek`). The warning always needs two at-risk readings in a row, comes once in a quota
+week, and is left out while the regular week runs out early too. Like upstream's, what was warned of is kept in memory,
+so a relaunch can warn again.
 
 **Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
 on (the one for a long Orca wait in Settings → Dock included), or when the first alert is due
@@ -347,6 +362,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock/DockAgentsClear.swift` | The AGENTS section's Clear control: where it goes, how it is drawn, and its words. |
 | `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
+| `Sources/CodexBar/TokenBar/TokenBarModelWeek.swift` | Which model's weekly limit is tighter than the week. |
 | `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
 | `Sources/CodexBar/TokenBar/UsageStore+TokenBarAdaptiveRefresh.swift` | Adaptive's five-minute limit while the usage panel is watched. |
 | `Sources/CodexBar/TokenBar/SettingsStore+TokenBarDetection.swift` | Looking again for `codex` and `claude` at the next launch. |
@@ -433,10 +449,17 @@ Hooks in upstream files, to re-check after every upstream merge:
     `inventoryClaudeRoots`, and `isCertificateOnly` in two conditions.
   - `CostUsageStore+ReadView.swift` and `CostUsageStore.swift`: `sharedCodexReport`, dropped soon after its last use.
   - `CostUsageStore+TestHooks.swift`: `refreshPolicy`, so tests can set a policy without changing the process's.
+  - `CostUsagePricing.swift`: GPT-5.6 Sol's price after its promotion, the promotion as a dated period in
+    `codexHistoricalPricing` (now a list per model), and GPT-6 Sol's Fast rate. `codexBuiltInPricingFingerprint` still
+    lists these two as CodexBar 0.87.0 does, and `CodexParserHash` stays its value too: both apps share the saved
+    costs, and a difference would make each read all history again after the other's refresh.
   - `ModelsDevPricing.swift`: `ModelsDevCacheMemo.store` reuses an equal catalog it already holds.
   - `CodexbarApp.swift`: the last line of `applicationWillTerminate` writes the held memos.
   - Upstream's 347fc425c (lower peak memory for Claude cost refreshes) is cherry-picked ahead of the merge that will
-    bring it. Take upstream's version of those lines then.
+    bring it. Take upstream's version of those lines then. The same goes for 19c598884 (no second decode of the Codex
+    history after a changed save), f4ef8af2e (that history leaves memory 30 seconds after scans stop), e1cd9cf28
+    (Codex weeks used up before an early reset count for the learned pace) and 7e669e329 (Settings lets go of its
+    picker lists). f4ef8af2e covers the scanner's copy and `sharedCodexReport` the reports' copy, in separate stores.
 - `ScreenConfettiOverlayController.swift`: `.drawingGroup()` on the confetti, so its twelve particle systems share one
   full-screen layer. Each had its own, which took about 1 GB per display while the celebration ran.
 - `CodexBarSingleInstance.swift`: `relaunchedFrom`, the process ID a clean copy gets from the copy that started it. That
@@ -455,8 +478,9 @@ Hooks in upstream files, to re-check after every upstream merge:
   listed phrase that upstream rewords fails `TokenBarAboutTests`.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
-- `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and
-  `tokenBarPaceWarningConfirmations` (beside `predictivePaceWarningNotifiedKeys`).
+- `UsageStore.swift`: three stored properties, `tokenBarIsUsagePanelWatched` and `tokenBarStatusReadAt` (beside
+  `adaptiveRefreshScheduledAt`) and `tokenBarPaceWarningConfirmations` (beside `predictivePaceWarningNotifiedKeys`).
+- `UsageStore+ProviderStatus.swift`: one line in `refreshProviderStatus` notes when a status page was read.
 - `UsageStore+AdaptiveRefresh.swift`: `requestedDelay` comes from `tokenBarAdaptiveDelay(for:)` in
   `advanceAdaptiveTimerIfEarlier` and `nextAdaptiveTimerSleepDuration`. `normalRefreshIntervalForHeuristics` is left
   alone on purpose: a shorter answer there would refresh the OpenAI web dashboard more often.
@@ -464,7 +488,9 @@ Hooks in upstream files, to re-check after every upstream merge:
   `refreshFrequency` is written) and uses its default in `loadNotificationDefaults`; `PredictivePaceWarnings.swift`
   asks `tokenBarConfirmsPaceWarning` before `recordObservation`; that file and `UsageStore+BackgroundRefresh.swift`
   clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` asks
-  `playsSoundAtOnce` whether the sound comes with the notification instead.
+  `playsSoundAtOnce` whether the sound comes with the notification instead. For a model's weekly limit,
+  `PredictivePaceWarnings.swift` has `modelName` on the event, in its text and identifier, and one call to
+  `tokenBarWarnOfModelWeek` after the loop.
 - `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
   `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
 - `Sources/CodexBar/AppNotifications.swift`: `agentWait`, and one branch each in `handleResponse` (which also gets the

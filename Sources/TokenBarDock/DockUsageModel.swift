@@ -99,6 +99,22 @@ public struct DockUsageToday: Equatable, Sendable {
     }
 }
 
+/// An outage the provider's own status page reports.
+public struct DockServiceStatus: Equatable, Sendable {
+    public enum Level: String, Sendable {
+        case minor, major, critical
+    }
+
+    public var level: Level
+    /// When the page was read. After an hour without another reading nothing is said.
+    public var readAt: Date
+
+    public init(level: Level, readAt: Date) {
+        self.level = level
+        self.readAt = readAt
+    }
+}
+
 /// How a quota window is coloured. Unlike the widgets' ``DockUsageLevel``, a merely low window stays normal.
 enum DockQuotaState: Equatable {
     case normal
@@ -174,6 +190,7 @@ public struct DockProviderUsage: Identifiable {
     /// there are no figures.
     public var notice: String?
     public var today: DockUsageToday?
+    public var serviceStatus: DockServiceStatus?
     /// Figures at least this old count as out of date. Longer than usual where the user chose slow refreshes.
     public var outdatedAge: TimeInterval = DockUsageFormatting.outdatedAge
 
@@ -410,7 +427,7 @@ public enum DockUsageFormatting {
     }
 
     /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left, through
-    /// where that leads, to how fresh it is: limits, limits not reported, pace, today's use, age.
+    /// where that leads, to how fresh it is: limits, limits not reported, pace, today's use, an outage, age.
     public static func summary(for snapshot: DockPanelSnapshot, now: Date = Date()) -> String {
         guard !snapshot.providers.isEmpty else { return snapshot.emptyText }
         return snapshot.providers
@@ -433,9 +450,7 @@ public enum DockUsageFormatting {
             }
         }
         if let model = provider.modelWeek {
-            let name = DockUsageText.format(
-                "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
-            limits.append(self.limitText(model.window, name: name, in: snapshot, now: now))
+            limits.append(self.limitText(model.window, name: self.limitName(model), in: snapshot, now: now))
         }
         if limits.isEmpty, let credits = provider.credits {
             limits.append(DockUsageText.format("dock_usage_credits_left", credits.amount))
@@ -455,7 +470,8 @@ public enum DockUsageFormatting {
                 .map { self.noLimitDescription($0, provider: provider) }
         }
         notes += self.paceSentences(for: provider, in: snapshot, now: now)
-        if let today = self.todaySentence(for: provider, now: now) { notes.append(today) }
+        notes += [self.todaySentence(for: provider, now: now), self.statusSentence(for: provider, now: now)]
+            .compactMap(\.self)
         notes.append(self.freshness(of: provider, now: now))
         let detail = notes.filter { !$0.isEmpty }.joined(separator: " ")
         guard let reading else { return detail }
@@ -468,9 +484,11 @@ public enum DockUsageFormatting {
         let detail = provider.notice
             ?? DockUsageText.string(provider.isStale ? "dock_usage_failed_no_figures" : "dock_usage_no_data")
         let reading = DockUsageText.format("dock_usage_reading", provider.name, detail)
-        guard let today = self.todaySentence(for: provider, now: now) else { return reading }
+        let notes = [self.todaySentence(for: provider, now: now), self.statusSentence(for: provider, now: now)]
+            .compactMap(\.self).joined(separator: " ")
+        guard !notes.isEmpty else { return reading }
         let ended = detail.last.map { ".。।".contains($0) } == true
-        return ended ? "\(reading) \(today)" : DockUsageText.format("dock_usage_sentences", reading, today)
+        return ended ? "\(reading) \(notes)" : DockUsageText.format("dock_usage_sentences", reading, notes)
     }
 
     /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose
@@ -486,6 +504,12 @@ public enum DockUsageFormatting {
         }
         guard kind == .weekly, let model = provider.weeklySpokenModel else { return name }
         return DockUsageText.format("dock_usage_with_reset", name, model)
+    }
+
+    /// "weekly (Fable)".
+    private static func limitName(_ model: DockModelLimit) -> String {
+        DockUsageText.format(
+            "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
     }
 
     /// "weekly 41% left (resets in 2 days)".
@@ -507,7 +531,8 @@ public enum DockUsageFormatting {
 
     /// Whether the limits last at this pace: the one that runs out first, or that those with a forecast last. Empty
     /// when nothing is known, and for figures that are out of date. An early end of a weekly limit is followed by
-    /// what to use each day for it to last.
+    /// what to use each day for it to last. Nothing is said to last beside a weekly limit that is used up, or beside
+    /// a model limit whose own pace is not known.
     static func paceSentences(
         for provider: DockProviderUsage,
         in snapshot: DockPanelSnapshot,
@@ -515,12 +540,17 @@ public enum DockUsageFormatting {
     {
         guard !provider.isOutdated(now: now) else { return [] }
         let windows: [DockUsageWindowKind] = [.session, .weekly]
-        let forecasts = windows.compactMap { kind -> (name: String, pace: DockUsagePace, resetsAt: Date)? in
-            guard let window = provider.window(kind), let pace = window.pace,
-                  let resetsAt = window.resetsAt, resetsAt > now
-            else { return nil }
-            return (self.limitName(kind, provider: provider, in: snapshot), pace, resetsAt)
+        typealias Forecast = (name: String, pace: DockUsagePace, resetsAt: Date)
+        func forecast(_ window: DockUsageWindow, name: String) -> Forecast? {
+            guard let pace = window.pace, let resetsAt = window.resetsAt, resetsAt > now else { return nil }
+            return (name, pace, resetsAt)
         }
+        var forecasts = windows.compactMap { kind in
+            provider.window(kind)
+                .flatMap { forecast($0, name: self.limitName(kind, provider: provider, in: snapshot)) }
+        }
+        let model = provider.modelWeek.flatMap { forecast($0.window, name: self.limitName($0)) }
+        if let model { forecasts.append(model) }
         let runningOut = forecasts.filter { $0.pace.runsOutAt != nil }
             .min { ($0.pace.runsOutAt ?? .distantFuture) < ($1.pace.runsOutAt ?? .distantFuture) }
         if let runningOut, let runsOutAt = runningOut.pace.runsOutAt {
@@ -533,6 +563,15 @@ public enum DockUsageFormatting {
                 self.wordCountdown(runningOut.resetsAt.timeIntervalSince(runsOutAt)))
             let daily = runningOut.pace.dailyAllowance.map { DockUsageText.format("dock_usage_pace_daily", $0) }
             return [sentence] + (daily.map { [$0] } ?? [])
+        }
+        let weeks = [provider.weekly, provider.modelWeek?.window].compactMap(\.self)
+        guard !weeks.contains(where: { $0.shownPercent(showsUsed: false) <= 0 }) else { return [] }
+        if provider.modelWeek != nil {
+            // Named beside the week because it is the tighter one: it decides.
+            guard let model else { return [] }
+            return [forecasts.count > 2
+                ? DockUsageText.string("dock_usage_pace_all_last")
+                : DockUsageText.format("dock_usage_pace_lasts", model.name)]
         }
         switch forecasts.count {
         case 0: return []
@@ -547,6 +586,16 @@ public enum DockUsageFormatting {
         if today.isPartial { return DockUsageText.format("dock_usage_today_partial", today.tokens) }
         guard let cost = today.cost else { return DockUsageText.format("dock_usage_today", today.tokens) }
         return DockUsageText.format("dock_usage_today_cost", today.tokens, cost)
+    }
+
+    /// A status older than this may be long over.
+    static let statusAge: TimeInterval = 60 * 60
+
+    /// "Its status page reports a major outage."
+    static func statusSentence(for provider: DockProviderUsage, now: Date) -> String? {
+        guard let status = provider.serviceStatus, now.timeIntervalSince(status.readAt) < self.statusAge
+        else { return nil }
+        return DockUsageText.string("dock_usage_status_\(status.level.rawValue)")
     }
 
     /// Why a window a fresh reading left out is missing. The session and weekly sentences are only used for windows

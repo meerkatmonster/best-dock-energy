@@ -54,8 +54,11 @@ public struct SystemStatsSources: OptionSet, Hashable, Sendable {
     /// together with ``temperature``, never alone.
     public static let batteryTemperature = Self(rawValue: 1 << 8)
 
+    /// The charger's power, for the widget menu only. Read together with ``battery``, never alone.
+    public static let charger = Self(rawValue: 1 << 9)
+
     public static let all: Self = [
-        .cpu, .memory, .temperature, .batteryTemperature, .gpu, .network, .battery, .disk, .volume,
+        .cpu, .memory, .temperature, .batteryTemperature, .gpu, .network, .battery, .charger, .disk, .volume,
     ]
 
     /// What one widget draws from. Calendars and clocks need no sensor.
@@ -122,6 +125,8 @@ public struct SystemStatsSnapshot: Equatable, Sendable {
     public var isNetworkDownUnavailable: Bool
     public var isNetworkUpUnavailable: Bool
     public var battery: SystemBatteryStatus?
+    /// What the connected charger can deliver, in watts. Nil on battery, and when the charger does not say.
+    public var chargerWatts: Int?
     public var diskTotalBytes: UInt64?
     public var diskAvailableBytes: UInt64?
     /// Output volume, `0...1`.

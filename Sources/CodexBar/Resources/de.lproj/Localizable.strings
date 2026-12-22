@@ -3076,10 +3076,14 @@
 "dock_usage_pace_runs_out" = "Bei diesem Tempo ist das Limit „%1$@“ in %2$@ aufgebraucht, %3$@ vor dem Reset.";
 "dock_usage_pace_lasts" = "Bei diesem Tempo reicht das Limit „%@“ bis zum Reset.";
 "dock_usage_pace_both_last" = "Bei diesem Tempo reichen beide Limits bis zum Reset.";
+"dock_usage_pace_all_last" = "Bei diesem Tempo reichen alle Limits bis zum Reset.";
 "dock_usage_pace_daily" = "Damit es reicht, etwa %d%% pro Tag nutzen.";
 "dock_usage_today" = "Heute: %@ Tokens.";
 "dock_usage_today_cost" = "Heute: %1$@ Tokens, etwa %2$@ zu API-Preisen.";
 "dock_usage_today_partial" = "Heute: mindestens %@ Tokens.";
+"dock_usage_status_minor" = "Die Statusseite meldet einen teilweisen Ausfall.";
+"dock_usage_status_major" = "Die Statusseite meldet einen schwerwiegenden Ausfall.";
+"dock_usage_status_critical" = "Die Statusseite meldet ein kritisches Problem.";
 "dock_usage_click_hint" = "Klicken für Details, Rechtsklick für Optionen";
 "dock_show_pace_title" = "Erwartetes Tempo anzeigen";
 "dock_show_pace_subtitle" = "Eine dünne Linie auf jedem Balken zeigt, wo gleichmäßige Nutzung jetzt läge.";
@@ -3091,6 +3095,8 @@
 "dock_widget_menu_battery_health" = "Batteriezustand";
 "dock_widget_menu_battery_capacity" = "%@ der ursprünglichen Kapazität";
 "dock_widget_menu_battery_cycles" = "Batteriezyklen";
+"dock_widget_menu_charger" = "Ladegerät";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "Speicher nach Programm";
 "dock_widget_menu_program_memory" = "etwa %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "In Klammern: wie viele Prozesse unter diesem Namen laufen. Gemeinsam genutzter Speicher wird mehrfach gezählt.";

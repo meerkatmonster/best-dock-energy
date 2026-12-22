@@ -34,6 +34,7 @@ extension UsageStore {
             // A failed newer request provides no status evidence, so only a successful
             // publication retires earlier requests for this provider.
             self.providerStatusPublishedGenerations[provider.instanceID] = requestGeneration
+            self.tokenBarStatusReadAt[provider.instanceID] = Date()
             self.statuses[provider.instanceID] = status
             // A component endpoint is best-effort. Preserve the last good list when the
             // overall status succeeds but the component request or decoding fails.

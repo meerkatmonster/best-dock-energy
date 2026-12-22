@@ -11,7 +11,10 @@ struct TokenBarUsageDetails {
     var credits: DockCreditBalance?
     var sessionPace: DockUsagePace?
     var weeklyPace: DockUsagePace?
+    /// The pace of the model limit the row names (`TokenBarModelWeek`).
+    var modelWeekPace: DockUsagePace?
     var today: DockUsageToday?
+    var serviceStatus: DockServiceStatus?
     var outdatedAge = DockUsageFormatting.outdatedAge
 }
 
@@ -24,10 +27,27 @@ extension TokenBarUsageDetails {
             frequency: store.settings.refreshFrequency,
             lowPowerModeEnabled: store.settings.backgroundWorkLowPowerModeEnabled)
         self.today = Self.today(provider: provider, store: store)
+        self.serviceStatus = Self.serviceStatus(of: provider, store: store)
         guard let snapshot else { return }
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
         self.sessionPace = Self.pace(of: snapshot.primary, slot: .session, provider, snapshot, store)
         self.weeklyPace = Self.pace(of: snapshot.secondary, slot: .weekly, provider, snapshot, store)
+        let model = TokenBarModelWeek.tightest(in: snapshot, provider: provider)
+        self.modelWeekPace = Self.pace(of: model?.window, slot: .weekly, provider, snapshot, store)
+        // A daily share belongs to the week: "use about 3% a day" would not say of which limit.
+        self.modelWeekPace?.dailyAllowance = nil
+    }
+
+    // MARK: - Outages
+
+    /// What the provider's status page last said, while status checks are on. Planned maintenance and a status that
+    /// cannot be read are not outages.
+    private static func serviceStatus(of provider: UsageProvider, store: UsageStore) -> DockServiceStatus? {
+        guard let status = store.status(for: provider),
+              let level = DockServiceStatus.Level(rawValue: status.indicator.rawValue),
+              let readAt = store.tokenBarStatusReadAt[provider.instanceID]
+        else { return nil }
+        return DockServiceStatus(level: level, readAt: readAt)
     }
 
     // MARK: - Out of date
@@ -194,7 +214,9 @@ extension TokenBarUsageDetails {
         else { return nil }
         let entry = CostUsageTokenSnapshot.entry(
             in: snapshot.daily, forLocalDayContaining: snapshot.updatedAt, calendar: calendar)
+        // A Codex session forked from one whose log is gone is left out of the totals and counted as unmetered.
         let isPartial = snapshot.historyScanIsPartial || (entry?.incompleteRequestCount ?? 0) > 0
+            || (entry?.unmeteredRequestCount ?? 0) > 0
         // A subtotal that leaves out models without a known price is not today's cost.
         let isPriced = snapshot.costProvenance == .listPriceEstimate && (entry?.unpricedRequestCount ?? 0) == 0
         let cost = snapshot.sessionCostUSD.flatMap { value in

@@ -10,7 +10,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -117,7 +117,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -215,7 +215,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -273,7 +273,7 @@ struct CostUsageScannerForkSplitTests {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
 
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.4-mini"
@@ -360,7 +360,7 @@ struct CostUsageScannerForkSplitTests {
     func `source verified standard child retains pricing despite a later fast parent timestamp`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -435,7 +435,7 @@ struct CostUsageScannerForkSplitTests {
     func `zero owned fork rows use an empty suffix without hiding parent cost`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -486,7 +486,7 @@ struct CostUsageScannerForkSplitTests {
     func `exact rows price only requests with complete pricing`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -557,7 +557,7 @@ struct CostUsageScannerForkSplitTests {
     func `project primary report propagates unresolved same model ownership`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let model = "gpt-5.6-sol"
@@ -624,7 +624,7 @@ struct CostUsageScannerForkSplitTests {
     func `project primary report keeps priced models beside explicitly unpriced models`() throws {
         let environment = try CostUsageTestEnvironment()
         defer { environment.cleanup() }
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 11)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 11)
         let range = CostUsageScanner.CostUsageDayRange(since: day, until: day)
         let dayKey = range.sinceKey
         let pricedModel = "gpt-5.6-sol"

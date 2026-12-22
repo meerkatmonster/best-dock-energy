@@ -3079,10 +3079,14 @@
 "dock_usage_pace_runs_out" = "При таком темпе лимит «%1$@» закончится через %2$@, за %3$@ до сброса.";
 "dock_usage_pace_lasts" = "При таком темпе лимита «%@» хватит до сброса.";
 "dock_usage_pace_both_last" = "При таком темпе обоих лимитов хватит до сброса.";
+"dock_usage_pace_all_last" = "При таком темпе всех лимитов хватит до сброса.";
 "dock_usage_pace_daily" = "Чтобы хватило, расходуйте около %d%% в день.";
 "dock_usage_today" = "Сегодня: %@ токенов.";
 "dock_usage_today_cost" = "Сегодня: %1$@ токенов, примерно %2$@ по ценам API.";
 "dock_usage_today_partial" = "Сегодня: не менее %@ токенов.";
+"dock_usage_status_minor" = "На странице состояния сервиса сообщается о частичном сбое.";
+"dock_usage_status_major" = "На странице состояния сервиса сообщается о серьёзном сбое.";
+"dock_usage_status_critical" = "На странице состояния сервиса сообщается о критической проблеме.";
 "dock_usage_click_hint" = "Нажмите для подробностей, правой кнопкой — для параметров";
 "dock_show_pace_title" = "Показывать ожидаемый темп";
 "dock_show_pace_subtitle" = "Тонкая линия на каждой полосе показывает, где было бы сейчас равномерное использование.";
@@ -3094,6 +3098,8 @@
 "dock_widget_menu_battery_health" = "Состояние батареи";
 "dock_widget_menu_battery_capacity" = "%@ исходной ёмкости";
 "dock_widget_menu_battery_cycles" = "Циклы батареи";
+"dock_widget_menu_charger" = "Зарядное устройство";
+"dock_widget_menu_charger_watts" = "%d Вт";
 "dock_widget_menu_programs" = "Память по программам";
 "dock_widget_menu_program_memory" = "около %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "В скобках: сколько процессов работает под этим именем. Общая для них память учитывается несколько раз.";

@@ -375,6 +375,8 @@ final class UsageStore {
     @ObservationIgnored var adaptiveRefreshScheduledAt: Date?
     /// Token Bar: whether someone can see the Dock usage panel. Nil without one.
     @ObservationIgnored var tokenBarIsUsagePanelWatched: (@MainActor () -> Bool)?
+    /// Token Bar: when each provider's status page was last read; its own date is that of its last change.
+    @ObservationIgnored var tokenBarStatusReadAt: [ProviderInstanceID: Date] = [:]
     @ObservationIgnored var tokenRefreshSequenceTask: Task<Void, Never>?
     @ObservationIgnored var tokenRefreshSequenceToken: UUID?
     @ObservationIgnored var tokenRefreshSequenceProvider: ProviderInstanceID?

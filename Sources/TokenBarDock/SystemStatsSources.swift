@@ -154,6 +154,15 @@ enum BatterySource {
         }
         return nil
     }
+
+    static func readChargerWatts() -> Int? {
+        self.chargerWatts(from: IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any])
+    }
+
+    /// Nil without a charger, and for one that does not say what it can deliver.
+    static func chargerWatts(from details: [String: Any]?) -> Int? {
+        (details?[kIOPSPowerAdapterWattsKey] as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil }
+    }
 }
 
 enum DiskSource {

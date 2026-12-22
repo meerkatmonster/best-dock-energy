@@ -180,6 +180,53 @@ struct DockUsageHoverTextTests {
         #expect(Self.text(claude).contains("At this pace the weekly (Fable) limit lasts until it resets."))
     }
 
+    /// Session and week last; the model's week is what a test gives.
+    private static func claude(
+        session: Double = 80, week: Double = 85, model: DockUsageWindow?) -> DockProviderUsage
+    {
+        var claude = self.codex(
+            session: self.window(left: session, resetsIn: 7200, lasts: session > 0),
+            weekly: self.window(left: week, resetsIn: 5 * self.day, lasts: week > 0))
+        claude.modelWeek = model.map { DockModelLimit(model: "Fable", window: $0) }
+        return claude
+    }
+
+    @Test
+    func `a model limit that runs out first is the one named`() {
+        let model = Self.window(left: 5, resetsIn: 5 * Self.day, runsOutIn: 6 * Self.hour)
+        #expect(Self.text(Self.claude(model: model)) == """
+        Codex: session 80% left (resets in 2 hr), weekly 85% left (resets in 5 days), \
+        weekly (Fable) 5% left (resets in 5 days). \
+        At this pace the weekly (Fable) limit runs out in 6 hr, 4 days 18 hr before it resets. Updated 2 min ago.
+        """)
+    }
+
+    @Test
+    func `nothing is said to last beside a used-up week or model limit, or a model limit without a forecast`() {
+        for left in [0, 0.4, 5] {
+            let model = Self.window(left: left, resetsIn: 5 * Self.day)
+            #expect(!Self.text(Self.claude(model: model)).contains("pace"), "\(left)")
+        }
+        #expect(!Self.text(Self.claude(week: 0, model: nil)).contains("pace"))
+        // A used-up session comes back in hours, so what the week does still matters.
+        #expect(Self.text(Self.claude(session: 0, model: nil))
+            .contains("At this pace the weekly limit lasts until it resets."))
+        // One that runs out is said whatever else is used up.
+        var claude = Self.claude(model: Self.window(left: 0, resetsIn: 5 * Self.day))
+        claude.weekly = Self.window(left: 20, resetsIn: 5 * Self.day, runsOutIn: Self.day)
+        #expect(Self.text(claude).contains("At this pace the weekly limit runs out in 1 day,"))
+    }
+
+    @Test
+    func `a model limit that lasts is counted with the others`() {
+        let model = Self.window(left: 60, resetsIn: 5 * Self.day, lasts: true)
+        #expect(Self.text(Self.claude(model: model)).contains("At this pace all limits last until they reset."))
+        // The session has no forecast yet: the tighter of the two weeks is named.
+        var early = Self.claude(model: model)
+        early.session = Self.window(left: 100, resetsIn: 5 * Self.hour)
+        #expect(Self.text(early).contains("At this pace the weekly (Fable) limit lasts until it resets."))
+    }
+
     @Test
     func `there is no forecast from old or failed figures, or once its moment has passed`() {
         let weekly = Self.window(left: 5, resetsIn: Self.day, runsOutIn: Self.hour, daily: 2)
@@ -229,6 +276,44 @@ struct DockUsageHoverTextTests {
         missing.notice = nil
         missing.isStale = true
         #expect(Self.text(missing) == "Codex: Couldn't get usage. Click for details. Today: 84M tokens.")
+    }
+
+    // MARK: - Outages
+
+    @Test
+    func `an outage is said in one sentence, before the age of the figures`() {
+        var provider = Self.codex(session: Self.window(left: 82))
+        let expected: [(DockServiceStatus.Level, String)] = [
+            (.minor, "Its status page reports a partial outage."),
+            (.major, "Its status page reports a major outage."),
+            (.critical, "Its status page reports a critical issue."),
+        ]
+        for (level, sentence) in expected {
+            provider.serviceStatus = DockServiceStatus(level: level, readAt: Self.now.addingTimeInterval(-60))
+            #expect(Self.text(provider).hasSuffix("\(sentence) Updated 2 min ago."))
+        }
+        provider.serviceStatus = nil
+        #expect(!Self.text(provider).contains("status page"))
+    }
+
+    @Test
+    func `a status read an hour ago is no longer said`() {
+        var provider = Self.codex(session: Self.window(left: 82))
+        provider.serviceStatus = DockServiceStatus(level: .major, readAt: Self.now.addingTimeInterval(-Self.hour + 1))
+        #expect(Self.text(provider).contains("status page"))
+        provider.serviceStatus?.readAt = Self.now.addingTimeInterval(-Self.hour)
+        #expect(!Self.text(provider).contains("status page"))
+    }
+
+    @Test
+    func `an outage is also said of a provider without figures`() {
+        var missing = Self.codex(age: nil)
+        missing.isStale = true
+        missing.serviceStatus = DockServiceStatus(level: .major, readAt: Self.now)
+        #expect(Self.text(missing) ==
+            "Codex: Couldn't get usage. Click for details. Its status page reports a major outage.")
+        missing.isStale = false
+        #expect(Self.text(missing) == "Codex: no data. Its status page reports a major outage.")
     }
 
     // MARK: - Age

@@ -10,6 +10,7 @@ extension LocalizationLanguageCatalogTests {
         "dock_size_readable",
         "dock_widget_cpu_title",
         "dock_widget_gpu_title",
+        "dock_widget_menu_charger_watts",
         "dock_widget_menu_volume",
         "dock_widget_strip_cpu_line",
         "dock_widget_strip_gpu_line",

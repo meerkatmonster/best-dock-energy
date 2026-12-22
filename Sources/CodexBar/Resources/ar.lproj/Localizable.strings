@@ -3082,10 +3082,14 @@
 "dock_usage_pace_runs_out" = "بهذه الوتيرة ينفد حد «%1$@» بعد %2$@، أي قبل إعادة ضبطه بمدة %3$@.";
 "dock_usage_pace_lasts" = "بهذه الوتيرة يكفي حد «%@» حتى إعادة ضبطه.";
 "dock_usage_pace_both_last" = "بهذه الوتيرة يكفي الحدّان حتى إعادة ضبطهما.";
+"dock_usage_pace_all_last" = "بهذه الوتيرة تكفي كل الحدود حتى إعادة ضبطها.";
 "dock_usage_pace_daily" = "ليكفيك، استخدم نحو %d%% يوميًا.";
 "dock_usage_today" = "اليوم: %@ من الرموز.";
 "dock_usage_today_cost" = "اليوم: %1$@ من الرموز، أي نحو %2$@ بأسعار API.";
 "dock_usage_today_partial" = "اليوم: %@ من الرموز على الأقل.";
+"dock_usage_status_minor" = "تشير صفحة حالة الخدمة إلى انقطاع جزئي.";
+"dock_usage_status_major" = "تشير صفحة حالة الخدمة إلى انقطاع كبير.";
+"dock_usage_status_critical" = "تشير صفحة حالة الخدمة إلى مشكلة حرجة.";
 "dock_usage_click_hint" = "انقر للتفاصيل، وانقر بالزر الأيمن للخيارات";
 "dock_show_pace_title" = "إظهار الوتيرة المتوقعة";
 "dock_show_pace_subtitle" = "يوضح خط رفيع على كل شريط أين كان سيصل الاستخدام المنتظم حتى الآن.";
@@ -3097,6 +3101,8 @@
 "dock_widget_menu_battery_health" = "صحة البطارية";
 "dock_widget_menu_battery_capacity" = "%@ من السعة الأصلية";
 "dock_widget_menu_battery_cycles" = "دورات البطارية";
+"dock_widget_menu_charger" = "الشاحن";
+"dock_widget_menu_charger_watts" = "%d واط";
 "dock_widget_menu_programs" = "الذاكرة حسب البرنامج";
 "dock_widget_menu_program_memory" = "حوالي %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "بين قوسين: عدد العمليات التي تعمل بهذا الاسم. الذاكرة المشتركة بينها تُحسب أكثر من مرة.";

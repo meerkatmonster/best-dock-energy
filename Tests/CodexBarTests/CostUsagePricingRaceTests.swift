@@ -184,7 +184,7 @@ private struct PricingRaceFixture {
     init() throws {
         let environment = try CostUsageTestEnvironment()
         // After the 2026-08-21 Sol repricing, so catalog rates apply instead of historical bundled rates.
-        let day = try environment.makeLocalNoon(year: 2026, month: 9, day: 7)
+        let day = try environment.makeLocalNoon(year: 2026, month: 12, day: 7)
         let timestamp = environment.isoString(for: day)
         let entries: [[String: Any]] = [
             ["type": "turn_context", "timestamp": timestamp, "payload": ["model": "gpt-5.6-sol"]],

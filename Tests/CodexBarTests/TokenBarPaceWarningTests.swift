@@ -9,6 +9,7 @@ import Testing
 struct TokenBarPaceWarningTests {
     private final class NotifierSpy: SessionQuotaNotifying {
         var posts: [QuotaWarningWindow] = []
+        var models: [String?] = []
 
         func post(transition _: SessionQuotaTransition, provider _: UsageProvider, badge _: NSNumber?) {}
 
@@ -26,6 +27,7 @@ struct TokenBarPaceWarningTests {
             now _: Date)
         {
             self.posts.append(event.window)
+            self.models.append(event.modelName)
         }
     }
 
@@ -167,6 +169,121 @@ struct TokenBarPaceWarningTests {
                 provider: .claude, snapshot: Self.snapshot(at: Self.now, sessionUsed: 80))
             #expect(notifier.posts == [.session])
         }
+    }
+
+    // MARK: - A model's own week
+
+    private static let weekMinutes = 7 * 24 * 60
+
+    /// Five of the week's seven days gone: more than about 71% used is ahead of an even pace.
+    private static func modelSnapshot(
+        minute: Double,
+        week: Double,
+        models: [(name: String, used: Double)],
+        cycle: Double = 0) -> UsageSnapshot
+    {
+        let start = self.now.addingTimeInterval(cycle * Double(self.weekMinutes) * 60)
+        func window(_ used: Double) -> RateWindow {
+            RateWindow(
+                usedPercent: used,
+                windowMinutes: self.weekMinutes,
+                resetsAt: start.addingTimeInterval(2 * 24 * 3600),
+                resetDescription: nil)
+        }
+        return UsageSnapshot(
+            primary: nil,
+            secondary: window(week),
+            extraRateWindows: models.map {
+                NamedRateWindow(
+                    id: "claude-weekly-scoped-\($0.name.lowercased())",
+                    title: "\($0.name) only",
+                    window: window($0.used))
+            },
+            updatedAt: start.addingTimeInterval(minute * 60),
+            identity: ProviderIdentitySnapshot(
+                providerID: .claude, accountEmail: "person@example.com", accountOrganization: nil, loginMethod: nil))
+    }
+
+    /// Hands the readings over one by one and returns the models warned of, nil for the regular week.
+    private static func modelsWarned(
+        settings: SettingsStore? = nil,
+        isTokenBar: Bool = true,
+        _ readings: [UsageSnapshot]) -> [String?]
+    {
+        TokenBarBuild.withOverrideForTesting(isTokenBar) {
+            let notifier = NotifierSpy()
+            let settings = settings ?? self.settings()
+            if !isTokenBar { settings.predictivePaceWarningNotificationsEnabled = true }
+            let store = self.store(settings, notifier)
+            for reading in readings {
+                store.handlePredictivePaceWarningTransitions(provider: .claude, snapshot: reading)
+            }
+            #expect(notifier.posts.allSatisfy { $0 == .weekly })
+            return notifier.models
+        }
+    }
+
+    @Test
+    func `a model limit that runs out early is warned of at the second reading, once in its week`() {
+        func reading(_ minute: Double, _ used: Double, cycle: Double = 0) -> UsageSnapshot {
+            Self.modelSnapshot(minute: minute, week: 30, models: [("Fable", used)], cycle: cycle)
+        }
+        #expect(Self.modelsWarned([reading(0, 88), reading(0, 88)]).isEmpty)
+        #expect(Self.modelsWarned([reading(0, 88), reading(5, 60), reading(10, 88)]).isEmpty)
+        #expect(Self.modelsWarned([reading(0, 88), reading(5, 89)]) == ["Fable"])
+        // Healthy and at risk again in the same week: said already.
+        let week = [0, 5, 10, 15, 20].map { reading($0, $0 == 10 ? 60 : 88) }
+        #expect(Self.modelsWarned(week) == ["Fable"])
+        let next = [reading(0, 88, cycle: 1), reading(5, 88, cycle: 1)]
+        #expect(Self.modelsWarned(week + next) == ["Fable", "Fable"])
+    }
+
+    @Test
+    func `the model is not warned of while the week itself runs out early`() {
+        func reading(_ minute: Double, week: Double) -> UsageSnapshot {
+            Self.modelSnapshot(minute: minute, week: week, models: [("Fable", 92)])
+        }
+        #expect(Self.modelsWarned([0, 5, 10].map { reading($0, week: 85) }) == [nil])
+        // The week recovers and the model does not: now the model is the news.
+        #expect(Self.modelsWarned([reading(0, week: 85), reading(5, week: 85), reading(10, week: 40)])
+            == [nil, "Fable"])
+    }
+
+    @Test
+    func `two models that take turns are not two readings in a row`() {
+        func reading(_ minute: Double, fable: Double, opus: Double) -> UsageSnapshot {
+            Self.modelSnapshot(minute: minute, week: 30, models: [("Fable", fable), ("Opus", opus)])
+        }
+        let turns = [reading(0, fable: 90, opus: 88), reading(5, fable: 90, opus: 92), reading(10, fable: 94, opus: 92)]
+        #expect(Self.modelsWarned(turns).isEmpty)
+        #expect(Self.modelsWarned(turns + [reading(15, fable: 95, opus: 92)]) == ["Fable"])
+    }
+
+    @Test
+    func `a model limit follows the pace warnings switch and needs a Token Bar build`() {
+        let readings = [0.0, 5].map { Self.modelSnapshot(minute: $0, week: 30, models: [("Fable", 88)]) }
+        #expect(Self.modelsWarned(isTokenBar: false, readings).isEmpty)
+        let off = Self.settings { $0.set(false, forKey: Self.choiceKey) }
+        #expect(Self.modelsWarned(settings: off, readings).isEmpty)
+        // Turned on in an install in use, it still takes two readings.
+        let inUse = Self.settings {
+            $0.set("fiveMinutes", forKey: "refreshFrequency")
+            $0.set(true, forKey: Self.choiceKey)
+        }
+        #expect(Self.modelsWarned(settings: inUse, [readings[0]]).isEmpty)
+        #expect(Self.modelsWarned(settings: inUse, readings) == ["Fable"])
+    }
+
+    @Test
+    func `the warning names the model and has its own identifier`() {
+        let event = PredictivePaceWarningEvent(
+            window: .weekly, etaSeconds: 3600, accountDisplayName: nil, modelName: "Fable")
+        let week = PredictivePaceWarningEvent(window: .weekly, etaSeconds: 3600, accountDisplayName: nil)
+        let copy = PredictivePaceWarningNotificationLogic.notificationCopy(providerName: "Claude", event: event)
+        #expect(copy.title.contains("Claude"))
+        #expect(copy.title.contains(String(format: L("%@ weekly"), "Fable")))
+        #expect(PredictivePaceWarningNotificationLogic.notificationIDPrefix(provider: .claude, event: event)
+            != PredictivePaceWarningNotificationLogic.notificationIDPrefix(provider: .claude, event: week))
     }
 
     @Test
