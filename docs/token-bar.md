@@ -243,8 +243,9 @@ does not use those accounts either, but deletes none of them
 `AntigravityCredentialRetirement` (`~/.codexbar/antigravity/oauth_creds.json` and the Antigravity entry of
 `token-accounts.json`), the Antigravity descriptor's `configNormalizer` (the accounts in `config.json`, on every load
 and save), and `CodexBarConfigMigrator` (accounts still in `token-accounts.json`, which it deletes after importing the
-rest; ours imports them all). An official CodexBar 0.87.0 or later on the same Mac shares these files and still
-deletes them. To delete them yourself, remove the first file and Antigravity's `tokenAccounts` in the config file.
+rest; ours imports them all, and keeps that file when the config already had other Antigravity accounts). An official
+CodexBar 0.87.0 or later on the same Mac shares these files and still deletes them. To delete them yourself, remove the
+first file and Antigravity's `tokenAccounts` in the config file.
 
 **CPU temperature.** The reading comes from private IOKit sensor calls (see "Things that will surprise you"). A
 fresh install starts with it off; **Settings → Dock → Temperature → Show CPU temperature (uses an undocumented

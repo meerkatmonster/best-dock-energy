@@ -17,6 +17,8 @@ struct CodexBarConfigMigrator {
         let ampCookieStore: any CookieHeaderStoring
         let copilotTokenStore: any CopilotTokenStoring
         let tokenAccountStore: any ProviderTokenAccountStoring
+        /// Token Bar: injectable, so a test can check the deletion without touching the real file.
+        var legacyAccountsURL = FileTokenAccountStore.defaultURL()
     }
 
     static let legacyMigrationCompletedKey = "codexbar.legacySecretsMigrationCompleted"
@@ -25,6 +27,8 @@ struct CodexBarConfigMigrator {
         var didUpdate = false
         var sawLegacySecrets = false
         var sawLegacyAccounts = false
+        /// Token Bar: the config already had other Antigravity accounts, so the old file holds the only copy.
+        var skippedAntigravityAccounts = false
         var legacyLoadFailures: [String] = []
     }
 
@@ -93,7 +97,8 @@ struct CodexBarConfigMigrator {
         }
 
         if state.sawLegacySecrets || state.sawLegacyAccounts {
-            let cleared = self.clearLegacyStores(stores: stores, sawAccounts: state.sawLegacyAccounts, log: log)
+            let deletesAccounts = state.sawLegacyAccounts && !state.skippedAntigravityAccounts
+            let cleared = self.clearLegacyStores(stores: stores, deletesAccounts: deletesAccounts, log: log)
             if cleared {
                 userDefaults.set(true, forKey: Self.legacyMigrationCompletedKey)
             }
@@ -292,6 +297,11 @@ struct CodexBarConfigMigrator {
         // Provider-specific by design: retired Antigravity credentials must never be imported again.
         // Token Bar: moves them into the config with the others, because the old file is deleted after this.
         let keepsAntigravityAccounts = TokenBarCredentialPolicy.keepsRetiredAntigravityCredentials
+        if keepsAntigravityAccounts, let legacy = accounts[.antigravity]?.accounts,
+           let saved = config.providerConfig(for: .antigravity)?.tokenAccounts?.accounts
+        {
+            state.skippedAntigravityAccounts = !Set(legacy.map(\.token)).isSubset(of: saved.map(\.token))
+        }
         for (provider, data) in accounts
             where (keepsAntigravityAccounts || provider != .antigravity) && !data.accounts.isEmpty
         {
@@ -368,7 +378,7 @@ struct CodexBarConfigMigrator {
     @discardableResult
     private static func clearLegacyStores(
         stores: LegacyStores,
-        sawAccounts: Bool,
+        deletesAccounts: Bool,
         log: CodexBarLogger) -> Bool
     {
         var success = true
@@ -391,8 +401,8 @@ struct CodexBarConfigMigrator {
             success = false
         }
 
-        if sawAccounts {
-            let legacyURL = FileTokenAccountStore.defaultURL()
+        if deletesAccounts {
+            let legacyURL = stores.legacyAccountsURL
             if FileManager.default.fileExists(atPath: legacyURL.path) {
                 try? FileManager.default.removeItem(at: legacyURL)
             }
