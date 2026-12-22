@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import TokenBarDock
 
-/// What the usage panel draws for a credit balance.
+/// What the usage panel draws for a credit balance and an out-of-date official logo.
 @MainActor
 struct DockUsageDrawingTests {
     private static let now = DockUsagePanelLayoutTests.now
@@ -98,5 +98,36 @@ struct DockUsageDrawingTests {
             tileSize: tileSize,
             providers: [DockProviderUsage(id: "a", name: "a", tint: .systemTeal, updatedAt: Self.now)])
         #expect(try drawn.tiffRepresentation != Self.render(dash).tiffRepresentation)
+    }
+
+    // MARK: - Logos
+
+    @Test(arguments: [1, 2])
+    func `an out-of-date row keeps its official logo at full strength`(tiles: Int) throws {
+        // Opaque artwork that nothing else on the panel is coloured like.
+        let logo = NSImage(size: CGSize(width: 20, height: 20), flipped: false) { rect in
+            NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1).setFill()
+            rect.fill()
+            return true
+        }
+        func logoPixels(age: TimeInterval, isTemplate: Bool = false) throws -> Int {
+            logo.isTemplate = isTemplate
+            var provider = DockUsagePanelLayoutTests.provider("a")
+            provider.icon = logo
+            provider.updatedAt = Self.now.addingTimeInterval(-age)
+            let rep = try Self.render(DockUsagePanelLayoutTests.view(tiles: tiles, providers: [provider]))
+            var count = 0
+            for x in 0..<rep.pixelsWide {
+                for y in 0..<rep.pixelsHigh {
+                    guard let color = rep.colorAt(x: x, y: y) else { continue }
+                    if color.alphaComponent > 0.95, color.redComponent > 0.8, color.greenComponent < 0.3,
+                       color.blueComponent > 0.8 { count += 1 }
+                }
+            }
+            return count
+        }
+        let fresh = try logoPixels(age: 0)
+        #expect(fresh > 20)
+        #expect(try logoPixels(age: 3600) == fresh)
     }
 }

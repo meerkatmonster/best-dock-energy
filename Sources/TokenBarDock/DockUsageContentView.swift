@@ -471,14 +471,11 @@ final class DockUsageContentView: DockPanelContentView {
 
             context.saveGState()
             let iconSide = min(iconColumn, textArea.height)
-            if provider.isOutdated(now: now) {
-                context.setAlpha(0.45)
-            }
-            self.drawIcon(for: provider, in: CGRect(
-                x: content.minX,
-                y: textArea.midY - iconSide / 2,
-                width: iconSide,
-                height: iconSide))
+            self.drawIconAndFade(
+                for: provider,
+                in: CGRect(x: content.minX, y: textArea.midY - iconSide / 2, width: iconSide, height: iconSide),
+                context: context,
+                now: now)
 
             let span = CGRect(
                 x: columns[0].minX, y: rowMinY, width: content.maxX - columns[0].minX, height: rowHeight)
