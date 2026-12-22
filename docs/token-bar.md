@@ -39,7 +39,8 @@ two floating panels beside the macOS Dock:
     limit is used up, or while the model limit has no forecast. The daily share is only given for a 7-day limit that
     runs out early (not for a model's), per work day where work days are set.
   - *Today* needs **Track costs** and uses only what it has already read into memory; it never starts a scan. The cost
-    is left out unless every token counted has a known price, and a partial scan reads "at least".
+    is left out unless every token counted has a known price. A partial scan, or a day that leaves out a Codex
+    session forked from one whose log is gone, reads "at least".
   - *No figures.* A provider that has never been read says what is in the way ("Install the Codex CLI to see usage",
     "Couldn't get usage. Click for details."). One that answered without any limit says so ("Codex isn't reporting
     session or weekly limits."); if it reported a credit balance and **Show credits & extra usage** is on, the row

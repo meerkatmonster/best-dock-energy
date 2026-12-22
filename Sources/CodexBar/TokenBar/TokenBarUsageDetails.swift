@@ -200,7 +200,9 @@ extension TokenBarUsageDetails {
         else { return nil }
         let entry = CostUsageTokenSnapshot.entry(
             in: snapshot.daily, forLocalDayContaining: snapshot.updatedAt, calendar: calendar)
+        // A Codex session forked from one whose log is gone is left out of the totals and counted as unmetered.
         let isPartial = snapshot.historyScanIsPartial || (entry?.incompleteRequestCount ?? 0) > 0
+            || (entry?.unmeteredRequestCount ?? 0) > 0
         // A subtotal that leaves out models without a known price is not today's cost.
         let isPriced = snapshot.costProvenance == .listPriceEstimate && (entry?.unpricedRequestCount ?? 0) == 0
         let cost = snapshot.sessionCostUSD.flatMap { value in

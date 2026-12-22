@@ -304,7 +304,8 @@ struct TokenBarUsageDetailsTests {
         _ tokens: Int? = 84_000_000,
         cost: Double? = 62,
         partial: Bool = false,
-        provenance: CostProvenance = .listPriceEstimate) -> CostUsageTokenSnapshot
+        provenance: CostProvenance = .listPriceEstimate,
+        daily: [CostUsageDailyReport.Entry] = []) -> CostUsageTokenSnapshot
     {
         CostUsageTokenSnapshot(
             sessionTokens: tokens,
@@ -313,7 +314,7 @@ struct TokenBarUsageDetailsTests {
             last30DaysCostUSD: nil,
             historyScanIsPartial: partial,
             costProvenance: provenance,
-            daily: [],
+            daily: daily,
             updatedAt: self.now)
     }
 
@@ -337,6 +338,33 @@ struct TokenBarUsageDetailsTests {
         #expect(partial?.cost == nil)
         #expect(Self.today(Self.tokens(0)) == nil)
         #expect(Self.today(Self.tokens(nil)) == nil)
+    }
+
+    @Test
+    func `a day that left out a forked session is a lower bound, whatever day is left out elsewhere`() {
+        func entry(_ date: String, unmetered: Int?) -> CostUsageDailyReport.Entry {
+            CostUsageDailyReport.Entry(
+                date: date,
+                inputTokens: 84_000_000,
+                outputTokens: 0,
+                totalTokens: 84_000_000,
+                costUSD: 62,
+                modelsUsed: nil,
+                modelBreakdowns: nil,
+                unmeteredRequestCount: unmetered)
+        }
+        // `now` in the UTC calendar.
+        let day = "2026-05-28"
+        let yesterday = "2026-05-27"
+        let partial = Self.today(Self.tokens(daily: [entry(day, unmetered: 1)]))
+        #expect(partial?.isPartial == true)
+        #expect(partial?.tokens == "84M")
+        #expect(partial?.cost == nil)
+        for unmetered in [nil, 0] {
+            #expect(Self.today(Self.tokens(daily: [entry(day, unmetered: unmetered)]))?.cost == "$62.00")
+        }
+        let whole = Self.today(Self.tokens(daily: [entry(yesterday, unmetered: 1), entry(day, unmetered: nil)]))
+        #expect(whole?.isPartial == false)
     }
 
     @Test
