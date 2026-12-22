@@ -36,19 +36,19 @@ extension TokenBarUsageDetails {
     /// after which no session figure can still hold.
     static let manualOutdatedAge: TimeInterval = 5 * 60 * 60
 
-    /// Where the user chose a refresh every 15 or 30 minutes, or none, healthy figures are not called out of date
-    /// before their own schedule is well past. A failed refresh still counts at once.
+    /// Healthy figures are not called out of date before their own schedule is well past: a refresh every 15 or 30
+    /// minutes, or none, or any fixed interval that low-power mode stretches. A failed refresh still counts at once.
     static func outdatedAge(frequency: RefreshFrequency, lowPowerModeEnabled: Bool) -> TimeInterval {
         let usual = DockUsageFormatting.outdatedAge
         switch frequency {
         case .manual:
             return self.manualOutdatedAge
-        case .fifteenMinutes, .thirtyMinutes:
+        case .adaptive, .adaptiveAgentAware:
+            return usual
+        default:
             let interval = UsageStore.effectiveAutomaticRefreshInterval(
                 frequency.seconds, lowPowerModeEnabled: lowPowerModeEnabled)
             return max(usual, 1.5 * (interval ?? 0))
-        default:
-            return usual
         }
     }
 
