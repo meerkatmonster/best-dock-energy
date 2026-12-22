@@ -103,6 +103,8 @@ class PackagedAppLaunchTests(unittest.TestCase):
                 CODEXBAR_RESOURCE_SMOKE="1",
                 CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS="1",
                 CODEXBAR_TEST_CODEX_FILE_FIXTURES="ambient-fixture-grant",
+                # Xcode's python3 otherwise caches bytecode in the home folder this test checks stays empty.
+                PYTHONDONTWRITEBYTECODE="1",
             )
             # Keep the normal smoke window so a busy host does not kill the stub before Python starts.
             result = subprocess.run(
