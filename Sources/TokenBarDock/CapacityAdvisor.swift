@@ -351,6 +351,18 @@ public struct CapacityHistory: Codable, Equatable, Sendable {
     }
 }
 
+/// The advice's sentences, from ``DockWidgetText`` under one prefix. They are chosen when the advice is computed, which
+/// is at every reading and whenever the widget menu opens.
+private enum CapacityAdviceText {
+    static func string(_ key: String) -> String {
+        DockWidgetText.string("dock_capacity_advice_" + key)
+    }
+
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: self.string(key), arguments: arguments)
+    }
+}
+
 /// How one resource is holding up.
 public enum CapacityVerdict: String, Equatable, Sendable {
     /// Not enough history yet to say anything responsible.
@@ -416,34 +428,33 @@ public struct CapacityAdvice: Equatable, Sendable {
     /// The overall answer to "would a more capable Mac help?".
     public var summary: String {
         if self.hasNoAdviceWhileOff {
-            return "Recording is off. Turn it on in Settings to get advice about this Mac."
+            return CapacityAdviceText.string("summary_off")
         }
         if !self.isRecording {
-            return "Recording is off, so this advice uses only history recorded earlier and is not being updated."
+            return CapacityAdviceText.string("summary_stale")
         }
         // An upgrade finding without a size means no larger size covers the shortage: say so, not "more would help".
         let memoryHelps = self.memory.recommendedGigabytes != nil
         let diskHelps = self.disk.recommendedGigabytes != nil
         return switch (self.memory.verdict, self.disk.verdict) {
         case (.upgrade, .upgrade) where memoryHelps && diskHelps:
-            "This Mac is regularly short on both memory and disk space. A model with more of each would help."
+            CapacityAdviceText.string("summary_both")
         case (.upgrade, .upgrade):
-            "This Mac is regularly short on both memory and disk space, and the largest sizes available would not "
-                + "cover all of it."
+            CapacityAdviceText.string("summary_both_beyond")
         case (.upgrade, _) where memoryHelps:
-            "This Mac is regularly short on memory. A model with more memory would help."
+            CapacityAdviceText.string("summary_memory")
         case (.upgrade, _):
-            "This Mac is regularly short on memory, and no larger memory size would cover it."
+            CapacityAdviceText.string("summary_memory_beyond")
         case (_, .upgrade) where diskHelps:
-            "This Mac is running out of disk space. More storage would help."
+            CapacityAdviceText.string("summary_disk")
         case (_, .upgrade):
-            "This Mac is running out of disk space, and no larger built-in storage size is available."
+            CapacityAdviceText.string("summary_disk_beyond")
         case (.collecting, _), (_, .collecting):
-            "Still learning how you use this Mac. Advice appears after about a week of use."
+            CapacityAdviceText.string("summary_learning")
         case (.tight, _), (_, .tight):
-            "This Mac is keeping up, with occasional strain. No upgrade needed yet."
+            CapacityAdviceText.string("summary_strain")
         default:
-            "This Mac has comfortable headroom for how you use it."
+            CapacityAdviceText.string("summary_comfortable")
         }
     }
 }
@@ -503,11 +514,11 @@ public enum CapacityAdvisor {
 
         let collecting = CapacityFinding(
             verdict: .collecting,
-            headline: "Collecting data",
-            details: ["\(days) of \(self.minimumDays) days recorded so far."])
+            headline: CapacityAdviceText.string("collecting"),
+            details: [CapacityAdviceText.format("days_recorded", days, self.minimumDays)])
         func offWhenNotRecording(_ finding: CapacityFinding) -> CapacityFinding {
             guard !isRecording, finding.verdict == .collecting else { return finding }
-            return CapacityFinding(verdict: .off, headline: "Recording is off")
+            return CapacityFinding(verdict: .off, headline: CapacityAdviceText.string("off"))
         }
         return CapacityAdvice(
             memory: offWhenNotRecording(
@@ -525,7 +536,7 @@ public enum CapacityAdvisor {
         // Summed as Double: stored counts cannot overflow, however large.
         let samples = buckets.reduce(0.0) { $0 + Double($1.sampleCount) }
         guard samples > 0, let total = buckets.last?.memoryTotal, total > 0 else {
-            return CapacityFinding(verdict: .collecting, headline: "Collecting data")
+            return CapacityFinding(verdict: .collecting, headline: CapacityAdviceText.string("collecting"))
         }
         let elevatedShare = buckets.reduce(0.0) { $0 + Double($1.pressureElevatedSamples) } / samples
         let criticalShare = buckets.reduce(0.0) { $0 + Double($1.pressureCriticalSamples) } / samples
@@ -539,14 +550,14 @@ public enum CapacityAdvisor {
         let totalGigabytes = Int((Double(total) / self.gigabyte).rounded())
 
         var details = [
-            "Typical use: \(self.gigabytes(typicalUse)) of \(totalGigabytes) GB.",
-            "Busiest hours needed about \(self.gigabytes(demand)), counting swap.",
-            "Memory pressure was elevated \(self.percent(elevatedShare)) of the time.",
+            CapacityAdviceText.format("typical", self.gigabytes(typicalUse), totalGigabytes),
+            CapacityAdviceText.format("busiest", self.gigabytes(demand)),
+            CapacityAdviceText.format("pressure", self.percent(elevatedShare)),
         ]
         if heavySwapDays > 0 {
-            details.append("Heavy swapping on \(heavySwapDays) of \(swapDays) days.")
+            details.append(CapacityAdviceText.format("swapping", heavySwapDays, swapDays))
         }
-        details.append("Based on \(days) days of use.")
+        details.append(CapacityAdviceText.format("based_on", days))
 
         let needsUpgrade = elevatedShare >= self.upgradePressureShare
             || criticalShare >= self.upgradeCriticalShare
@@ -557,32 +568,34 @@ public enum CapacityAdvisor {
             else {
                 let largest = self.memoryTiers.last ?? totalGigabytes
                 let headline = totalGigabytes >= largest
-                    ? "Short on memory, and \(totalGigabytes) GB is already the largest size"
-                    : "Short on memory, beyond the largest size (\(largest) GB)"
+                    ? CapacityAdviceText.format("memory_largest", totalGigabytes)
+                    : CapacityAdviceText.format("memory_beyond", largest)
                 return CapacityFinding(
                     verdict: .upgrade,
                     headline: headline,
-                    details: details + ["No larger memory size covers the busiest hours."])
+                    details: details + [CapacityAdviceText.string("memory_none")])
             }
             if Double(recommended) < needed {
-                details.append("\(recommended) GB is the largest size: it covers the busiest hours, with less "
-                    + "headroom than the \(self.gigabytes(needed * self.gigabyte)) suggested.")
+                details.append(CapacityAdviceText.format(
+                    "memory_less_headroom",
+                    recommended,
+                    self.gigabytes(needed * self.gigabyte)))
             }
             return CapacityFinding(
                 verdict: .upgrade,
-                headline: "Consider \(recommended) GB of memory (this Mac has \(totalGigabytes) GB)",
+                headline: CapacityAdviceText.format("memory_consider", recommended, totalGigabytes),
                 details: details,
                 recommendedGigabytes: recommended)
         }
         if elevatedShare >= self.tightPressureShare || heavySwapDays > 0 || demand >= Double(total) * 0.95 {
             return CapacityFinding(
                 verdict: .tight,
-                headline: "\(totalGigabytes) GB is enough, with occasional strain",
+                headline: CapacityAdviceText.format("memory_tight", totalGigabytes),
                 details: details)
         }
         return CapacityFinding(
             verdict: .comfortable,
-            headline: "\(totalGigabytes) GB is comfortable for how you use this Mac",
+            headline: CapacityAdviceText.format("memory_comfortable", totalGigabytes),
             details: details)
     }
 
@@ -637,8 +650,8 @@ public enum CapacityAdvisor {
         else {
             return CapacityFinding(
                 verdict: .collecting,
-                headline: "Collecting data",
-                details: ["\(days) of \(self.minimumDays) days of disk readings recorded so far."])
+                headline: CapacityAdviceText.string("collecting"),
+                details: [CapacityAdviceText.format("disk_days_recorded", days, self.minimumDays)])
         }
         let total = Double(latest.diskTotal)
         let used = Double(latest.diskUsed)
@@ -648,8 +661,11 @@ public enum CapacityAdvisor {
         // "Used" is the capacity less what macOS would make available for new files, which counts space it can
         // reclaim (caches, purgeable files), so it can read lower than the disk's own figure.
         var details = [
-            "\(self.decimalGigabytes(used)) of \(self.decimalGigabytes(total)) used (\(self.percent(usedShare))), "
-                + "not counting space macOS can free up.",
+            CapacityAdviceText.format(
+                "disk_used",
+                self.decimalGigabytes(used),
+                self.decimalGigabytes(total),
+                self.percent(usedShare)),
         ]
 
         // Growth per day across the window, and how long the free space lasts at that rate.
@@ -658,47 +674,50 @@ public enum CapacityAdvisor {
         if span >= Double(self.minimumDays) {
             let growthPerDay = (used - Double(earliest.diskUsed)) / span
             if growthPerDay > 50_000_000 {
-                details.append("Growing by about \(self.decimalGigabytes(growthPerDay * 30)) a month.")
+                details.append(CapacityAdviceText.format("disk_growing", self.decimalGigabytes(growthPerDay * 30)))
                 daysUntilFull = (total - used) / growthPerDay
                 if let daysUntilFull, daysUntilFull < 365 {
-                    details.append("At that rate it fills in about \(self.duration(days: daysUntilFull)).")
+                    details.append(CapacityAdviceText.format("disk_fills", self.duration(days: daysUntilFull)))
                 }
             } else {
-                details.append("Usage has been steady.")
+                details.append(CapacityAdviceText.string("disk_steady"))
             }
         }
-        details.append("Based on \(days) days of use.")
+        details.append(CapacityAdviceText.format("based_on", days))
 
         let fillsSoon = (daysUntilFull ?? .infinity) < 90
         if usedShare >= self.diskUpgradeShare || (usedShare >= self.diskTightShare && fillsSoon) {
             guard let recommended = self.recommendedDisk(usedBytes: used, currentGigabytes: totalGigabytes) else {
                 return CapacityFinding(
                     verdict: .upgrade,
-                    headline: "Short on storage, and \(self.diskSize(totalGigabytes)) is already the largest size",
-                    details: details + ["No larger built-in storage is available: free up space or add external "
-                        + "storage."])
+                    headline: CapacityAdviceText.format("disk_largest", self.diskSize(totalGigabytes)),
+                    details: details + [CapacityAdviceText.string("disk_none")])
             }
             let recommendedBytes = Double(recommended) * self.decimalGigabyte
             if used * self.diskHeadroom > recommendedBytes {
-                details.append("\(self.diskSize(recommended)) is the largest size: it would be about "
-                    + "\(self.percent(used / recommendedBytes)) full.")
+                details.append(CapacityAdviceText.format(
+                    "disk_full",
+                    self.diskSize(recommended),
+                    self.percent(used / recommendedBytes)))
             }
             return CapacityFinding(
                 verdict: .upgrade,
-                headline: "Consider \(self.diskSize(recommended)) of storage "
-                    + "(this Mac has \(self.diskSize(totalGigabytes)))",
+                headline: CapacityAdviceText.format(
+                    "disk_consider",
+                    self.diskSize(recommended),
+                    self.diskSize(totalGigabytes)),
                 details: details,
                 recommendedGigabytes: recommended)
         }
         if usedShare >= self.diskTightShare || fillsSoon {
             return CapacityFinding(
                 verdict: .tight,
-                headline: "Disk space is getting tight",
+                headline: CapacityAdviceText.string("disk_tight"),
                 details: details)
         }
         return CapacityFinding(
             verdict: .comfortable,
-            headline: "\(self.diskSize(totalGigabytes)) of storage is plenty",
+            headline: CapacityAdviceText.format("disk_plenty", self.diskSize(totalGigabytes)),
             details: details)
     }
 
@@ -743,10 +762,12 @@ public enum CapacityAdvisor {
 
     private static func percent(_ share: Double) -> String {
         let value = (share.isFinite ? min(1, max(0, share)) : 0) * 100
-        return value > 0 && value < 1 ? "under 1%" : "\(Int(value.rounded()))%"
+        return value > 0 && value < 1 ? CapacityAdviceText.string("under_one_percent") : "\(Int(value.rounded()))%"
     }
 
     private static func duration(days: Double) -> String {
-        days < 60 ? "\(Int(days.rounded())) days" : "\(Int((days / 30).rounded())) months"
+        days < 60
+            ? CapacityAdviceText.format("days", Int(days.rounded()))
+            : CapacityAdviceText.format("months", Int((days / 30).rounded()))
     }
 }

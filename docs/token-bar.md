@@ -255,7 +255,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar/TokenBarDockReaderHelper.swift` | Runs this executable as the Dock reader helper when started with `--tokenbar-dock-reader`, and names it as the helper the panels may start. |
 | `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
 | `Sources/TokenBarDock/DockAttention.swift` | The attention highlight: which summaries trigger it, what it draws for each display setting, its one fade, and its VoiceOver sentence. |
-| `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, with its catalog key. |
+| `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
@@ -332,7 +332,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   `DockAccessibilityNotice.catalog` for the `dock_accessibility_*` ones, `DockTemperatureText` for `dock_temp_*`,
   `DockUsageText.catalog` for the panel's `dock_usage_*` ones (the Settings pane's `dock_usage_width*`,
   `dock_usage_side*` and `dock_usage_panel_footer` are not in it) and `DockWidgetText.catalog` for
-  `dock_widget_strip_*` and `dock_widget_menu_*`; `TokenBarAgentsTextTests`, `TokenBarAccessibilityTextTests`,
+  `dock_widget_strip_*`, `dock_widget_menu_*` and `dock_capacity_advice_*` (the "Is this Mac enough?" sentences,
+  chosen when the advice is computed); `TokenBarAgentsTextTests`, `TokenBarAccessibilityTextTests`,
   `TokenBarTemperatureTextTests`, `TokenBarUsageTextTests` and `TokenBarWidgetTextTests` keep the tables equal to
   them. These are the files
   most likely to conflict in an upstream merge; keep both sides' keys. The non-English values are unreviewed machine
