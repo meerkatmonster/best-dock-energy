@@ -515,7 +515,7 @@ struct OrcaLineReaderTests {
     /// The lines read, or nil when none was complete before the short deadline.
     private static func read(_ reader: inout OrcaRuntimeClient.LineReader, from wire: Wire) -> [String]? {
         let lines = try? reader.read(from: wire.reading, deadline: OrcaRuntimeClient.Deadline(seconds: 0.05))
-        return lines?.map { String(decoding: $0, as: UTF8.self) }
+        return lines?.map { String(bytes: $0, encoding: .utf8) ?? "" }
     }
 
     @Test

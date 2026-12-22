@@ -3322,3 +3322,5 @@
 "dock_agents_wait_longest" = "Am längsten wartet einer seit %@.";
 "dock_orca_wait_alert_title" = "Benachrichtigen, wenn ein Agent 5 Minuten gewartet hat";
 "dock_orca_wait_alert_subtitle" = "Eine Mitteilung pro Frage oder Freigabe, ohne Namen von Arbeitsbereichen. Keine, solange Agenten pausiert sind.";
+"dock_orca_awake_title" = "Nur wach bleiben, solange Agenten arbeiten";
+"dock_orca_awake_subtitle" = "Hält diesen Mac wach, solange Orca arbeitende Agenten meldet, und lässt ihn schlafen, sobald keiner mehr arbeitet, im Stromsparmodus oder bei unter 20 %% Batterie. Der Bildschirm darf sich ausschalten. „%1$@“ in den Einstellungen unter „%2$@“ bleibt aktiv, solange ein Agent geöffnet ist, auch wenn er nichts tut.";

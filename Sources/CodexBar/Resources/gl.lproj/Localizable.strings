@@ -3323,3 +3323,5 @@
 "dock_agents_wait_longest" = "O que máis espera leva %@.";
 "dock_orca_wait_alert_title" = "Avisarme cando un axente leve 5 minutos á espera";
 "dock_orca_wait_alert_subtitle" = "Unha notificación por pregunta ou aprobación, sen nomes de espazos de traballo. Ningunha mentres os axentes están en pausa.";
+"dock_orca_awake_title" = "Evitar o repouso só mentres os axentes traballan";
+"dock_orca_awake_subtitle" = "Mantén activo este Mac mentres Orca indica axentes traballando, e déixao repousar en canto ningún traballa, en modo de baixo consumo ou coa batería por debaixo do 20 %%. A pantalla pode apagarse. «%1$@», nos axustes de %2$@, segue activo mentres haxa un axente aberto, aínda que estea inactivo.";

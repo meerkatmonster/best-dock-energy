@@ -3323,3 +3323,5 @@
 "dock_agents_wait_longest" = "Den som väntat längst har väntat %@.";
 "dock_orca_wait_alert_title" = "Meddela mig när en agent har väntat i 5 minuter";
 "dock_orca_wait_alert_subtitle" = "En notis per fråga eller godkännande, utan namn på arbetsytor. Inga medan agenter är pausade.";
+"dock_orca_awake_title" = "Håll vaken bara medan agenter arbetar";
+"dock_orca_awake_subtitle" = "Håller den här Mac-datorn vaken så länge Orca rapporterar arbetande agenter och låter den sova så snart ingen arbetar, i lågströmsläge eller med batteri under 20 %%. Skärmen kan fortfarande släckas. ”%1$@” i inställningarna för %2$@ är aktivt så länge en agent är öppen, även när den är inaktiv.";

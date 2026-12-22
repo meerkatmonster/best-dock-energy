@@ -18,10 +18,17 @@ struct OrcaWaitAlertsTests {
         kind: OrcaAgentKind = .claude) -> OrcaAgent
     {
         OrcaAgent(
-            id: id, kind: kind, state: state, since: since.map(self.at), unread: true, surface: .chat,
+            id: id,
+            kind: kind,
+            state: state,
+            since: since.map(self.at),
+            unread: true,
+            surface: .chat,
             isOrchestrationWorker: false,
             workspace: OrcaWorkspaceRef(
-                displayName: "harbor-fix", projectName: "Lighthouse", activationSelector: nil,
+                displayName: "harbor-fix",
+                projectName: "Lighthouse",
+                activationSelector: nil,
                 isFolderWorkspace: false))
     }
 

@@ -248,6 +248,8 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
+| `Sources/TokenBarDock/OrcaWaitAlerts.swift` | When an agent's wait for you is worth a notification, and its words. |
+| `Sources/CodexBar/TokenBar/TokenBarAgentsAwake.swift`, `Sources/TokenBarDock/SystemPowerState.swift` | "Stay awake only while agents work": when the Mac is kept awake, and the battery and Low Power Mode it depends on. |
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
 | `Tests/CodexBarTests/TokenBarAppGlueTests.swift` | The feature gate, the update-feed check, the usage-menu choice and the app name. |
 | `Tests/CodexBarTests/TokenBarAboutTests.swift` | About's links and strings, the notices, documentation links, and the Homebrew and CLI gates. |
@@ -293,8 +295,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   exits when `TokenBarCleanLaunch.relaunchIfNeeded()` has started a clean copy (it does nothing unless
   `TokenBarFeatures.isEnabled`), followed by one line, `TokenBarRenameLaunch.migrateIfNeeded()`, that runs the
   one-time rename migration (see "The name, and what keeps the old one"); `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
-  in `applicationShouldTerminate`, a call to `tokenBarTerminationReply` (which asks
-  `tokenBarDockCoordinator?.terminationReply(whenSettled:)`) before upstream's quit work, now in
+  in `applicationShouldTerminate`, a call to
+  `tokenBarDockCoordinator?.terminationReply(whenSettled:)` (tests replace it through `tokenBarTerminationReply`) before upstream's quit work, now in
   `finishBeforeTermination`, so a deliberate quit while Orca agents are paused can ask to resume them. Nil, the
   default, runs that work at once; when the quit is held open (`.terminateLater`), it runs once the choice has been
   carried out, and the app replies to AppKit exactly once; and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`
@@ -996,8 +998,8 @@ When Orca (`com.stablyai.orca`) is installed, the usage panel gains an AGENTS se
 Code and Codex agents are active now, today's peak, and which ones need you. **Settings → Dock → Orca Agents** has
 these switches: **Show Orca agents** (on by default when Orca is installed; saved only once you change it, so
 installing Orca later turns it on), **Include failed and stopped agents** (on by default), **Highlight the panel
-when agents need you** (on by default; see "The attention highlight" below) and **Notify me when an agent has waited 5
-minutes** (off by default; see "Notifying about a long wait"). The section, its hover previews,
+when agents need you** (on by default; see "The attention highlight" below), **Notify me when an agent has waited 5
+minutes** and **Stay awake only while agents work** (both off by default; see their sections below). The section, its hover previews,
 VoiceOver text and both menus follow the app's language.
 
 ### What the section shows
@@ -1104,6 +1106,21 @@ the first reading that showed it. Held-over readings and paused agents are never
 agent was answered before delivery is dropped. Polling stops while the display sleeps or the screen is locked, so an
 agent that crosses the limit then is announced once you are back; this does not reach you when you are away. Orca can
 send notifications of its own, so the two may overlap.
+
+### Staying awake while agents work
+
+**Stay awake only while agents work** holds one `PreventUserIdleSystemSleep` assertion ("Best Dock Energy: Orca agents
+are working" in `pmset -g assertions`) while Orca reports an agent working or waiting on its own job. It lets go as soon
+as none is, when agents are paused, when Orca cannot be read, in Low Power Mode, on a battery below 20% (or one that
+cannot be read), when switched off, and when the app quits. The display still sleeps, and closing the lid still sleeps
+the Mac.
+
+It differs from upstream's **Stay Awake** (Settings → Menu), which holds for as long as a local agent process exists,
+even an idle one, and at any battery level. The two are independent; with both on, the Mac stays awake if either says so.
+
+Orca's feed normally stops polling while the display sleeps or the screen is locked. While the assertion is held,
+`TokenBarAgentsAwake` asks for a reading every 30 seconds, or it would never learn that the work had ended, and it lets
+go after three minutes without any. With the option on, a Mac on battery uses more of it while agents work.
 
 ### Pause All Agents
 

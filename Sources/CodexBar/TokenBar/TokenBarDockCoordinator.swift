@@ -179,6 +179,7 @@ final class TokenBarDockCoordinator {
             _ = self.dockSettings.showsOrcaAgents
             _ = self.dockSettings.includesEndedOrcaAgents
             _ = self.dockSettings.highlightsOrcaAttention
+            _ = self.dockSettings.staysAwakeWhileOrcaAgentsWork
             _ = self.dockSettings.notifiesLongOrcaWaits
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
@@ -556,7 +557,8 @@ final class TokenBarDockCoordinator {
                 TokenBarAgentsSettings(
                     showsAgents: dockSettings.showsOrcaAgents,
                     includesEnded: dockSettings.includesEndedOrcaAgents,
-                    notifiesLongWaits: dockSettings.notifiesLongOrcaWaits)
+                    notifiesLongWaits: dockSettings.notifiesLongOrcaWaits,
+                    staysAwakeWhileWorking: dockSettings.staysAwakeWhileOrcaAgentsWork)
             },
             setShowsAgents: { [dockSettings] in dockSettings.showsOrcaAgents = $0 },
             openSettings: { [weak self] in self?.openSettings() },

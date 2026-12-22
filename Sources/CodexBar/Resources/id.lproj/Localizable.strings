@@ -3326,3 +3326,5 @@
 "dock_agents_wait_longest" = "Yang terlama sudah menunggu %@.";
 "dock_orca_wait_alert_title" = "Beri tahu saya jika agen sudah menunggu 5 menit";
 "dock_orca_wait_alert_subtitle" = "Satu notifikasi per pertanyaan atau persetujuan, tanpa nama ruang kerja. Tidak ada selama agen dijeda.";
+"dock_orca_awake_title" = "Tetap terjaga hanya saat agen bekerja";
+"dock_orca_awake_subtitle" = "Menjaga Mac ini tetap terjaga selama Orca melaporkan agen yang bekerja, dan membiarkannya tidur begitu tidak ada yang bekerja, dalam Mode Daya Rendah, atau saat baterai di bawah 20%%. Layar tetap bisa tidur. “%1$@” di pengaturan %2$@ tetap aktif selama ada agen yang terbuka, meskipun menganggur.";

@@ -3328,3 +3328,5 @@
 "dock_agents_wait_longest" = "Najdłuższe oczekiwanie: %@.";
 "dock_orca_wait_alert_title" = "Powiadom, gdy agent czeka 5 minut";
 "dock_orca_wait_alert_subtitle" = "Jedno powiadomienie na pytanie lub prośbę o zgodę, bez nazw obszarów roboczych. Brak powiadomień, gdy agenci są wstrzymani.";
+"dock_orca_awake_title" = "Nie usypiaj tylko wtedy, gdy agenci pracują";
+"dock_orca_awake_subtitle" = "Nie pozwala temu Macowi zasnąć, dopóki Orca zgłasza pracujących agentów, i pozwala mu zasnąć, gdy tylko żaden nie pracuje, w trybie niskiego zużycia energii lub przy baterii poniżej 20%%. Ekran nadal może się wygasić. „%1$@” w ustawieniach %2$@ działa tak długo, jak agent jest otwarty, nawet gdy jest bezczynny.";

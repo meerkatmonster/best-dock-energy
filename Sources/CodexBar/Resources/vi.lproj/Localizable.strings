@@ -3325,3 +3325,5 @@
 "dock_agents_wait_longest" = "Lâu nhất đã chờ %@.";
 "dock_orca_wait_alert_title" = "Báo cho tôi khi một tác tử đã chờ 5 phút";
 "dock_orca_wait_alert_subtitle" = "Một thông báo cho mỗi câu hỏi hoặc yêu cầu phê duyệt, không kèm tên không gian làm việc. Không thông báo khi các tác tử đang tạm dừng.";
+"dock_orca_awake_title" = "Chỉ giữ máy thức khi tác tử làm việc";
+"dock_orca_awake_subtitle" = "Giữ máy Mac này thức khi Orca báo có tác tử đang làm việc, và cho máy ngủ ngay khi không còn tác tử nào làm việc, ở Chế độ nguồn điện thấp hoặc khi pin dưới 20%%. Màn hình vẫn có thể tắt. “%1$@” trong cài đặt %2$@ vẫn bật chừng nào còn tác tử đang mở, kể cả khi nó không hoạt động.";

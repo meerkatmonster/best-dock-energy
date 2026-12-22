@@ -67,6 +67,8 @@ struct TokenBarAgentsSettings: Equatable {
     var includesEnded: Bool
     /// Notify when an agent has waited for the user for five minutes.
     var notifiesLongWaits = false
+    /// Keep the Mac from idle sleep while agents work.
+    var staysAwakeWhileWorking = false
 }
 
 // MARK: - Controller
@@ -99,6 +101,7 @@ final class TokenBarAgentsController {
     /// Posts a notification: the alert, whether it still holds just before delivery, and what became of it.
     private let postWaitAlert: WaitAlertPoster
     private var waitAlerts = OrcaWaitAlerts()
+    private let awake: TokenBarAgentsAwake
     /// Runs work after menus close: the run loop in the app, a task in tests.
     private let scheduleAfterMenus: @MainActor (@escaping @MainActor () -> Void) -> Void
 
@@ -174,7 +177,8 @@ final class TokenBarAgentsController {
             .performOnRunLoop,
         showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert,
         askAboutLostHelper: @escaping @MainActor () -> Bool = TokenBarAgentsController.runLostHelperAlert,
-        postWaitAlert: @escaping WaitAlertPoster = TokenBarAgentsController.postWaitNotification)
+        postWaitAlert: @escaping WaitAlertPoster = TokenBarAgentsController.postWaitNotification,
+        awake: TokenBarAgentsAwake.Environment = TokenBarAgentsAwake.Environment())
     {
         self.feed = feed
         self.engine = engine
@@ -183,6 +187,7 @@ final class TokenBarAgentsController {
         self.showPauseError = showPauseError
         self.askAboutLostHelper = askAboutLostHelper
         self.postWaitAlert = postWaitAlert
+        self.awake = TokenBarAgentsAwake(environment: awake, refresh: { [weak feed] in feed?.refreshNow() }, now: now)
         self.orca = orca
         self.panel = panel
         self.settings = settings
@@ -226,6 +231,7 @@ final class TokenBarAgentsController {
     /// Stops polling. Never resumes agents: the quit prompt or the crash helper decides that.
     func stop() {
         self.isStarted = false
+        self.awake.update(agentsWork: false)
         self.generation += 1
         self.operationInFlight = false
         self.stopFeed()
@@ -263,6 +269,7 @@ final class TokenBarAgentsController {
             self.stopFeed()
             self.snapshot = nil
         }
+        self.updateAwake()
         self.onChange()
     }
 
@@ -290,6 +297,8 @@ final class TokenBarAgentsController {
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
         self.checkLongWaits()
+        self.awake.noteReading()
+        self.updateAwake()
         // Orca is read every few seconds and mostly says the same: redrawing the panel for that is wasted work.
         if self.summary.map(Self.withoutHiddenAge) != shown {
             self.onChange()
@@ -328,6 +337,17 @@ final class TokenBarAgentsController {
             self.waitAlerts.withdraw(alert)
             return false
         }
+    }
+
+    /// Keeps the Mac awake while agents work, when the user asked for that. Paused agents do not work, whatever Orca
+    /// still says about them.
+    private func updateAwake() {
+        let settings = self.settings()
+        let wanted = settings.staysAwakeWhileWorking && settings.showsAgents && self.isFeedRunning
+            && self.pauseState == .running
+        self.awake.update(agentsWork: wanted && self.snapshot?.agents.contains {
+            $0.state == .working || $0.state == .monitoring
+        } == true)
     }
 
     /// `summary` without the reading's time where the panel does not show it: a fresh, complete answer. Every other
@@ -858,7 +878,8 @@ final class TokenBarAgentsController {
         case keepPausedNotSaved
     }
 
-    /// Called from the app's `applicationShouldTerminate`. Nil lets the quit go on at once; otherwise the reply to give.
+    /// Called from the app's `applicationShouldTerminate`. Nil lets the quit go on at once; otherwise the reply to
+    /// give.
     ///
     /// While a pause may hold agents, asks first. "Resume and Quit" resumes the agents; "Keep Paused and Quit" tells
     /// the engine the quit is deliberate, so its crash helper leaves them paused. Either way the reply is
@@ -929,23 +950,27 @@ final class TokenBarAgentsController {
     private func resumeForQuit(_ done: @escaping @MainActor (AgentPauseState?) -> Void) {
         let generation = self.beginOperation(.resuming)
         let engine = self.engine
-        self.whileQuitting({ await engine.resume() }, then: { [weak self] state in
+        self.whileQuitting {
+            await engine.resume()
+        } then: { [weak self] state in
             if let state {
                 self?.finishOperation(generation, state: state)
             }
             done(state)
-        })
+        }
     }
 
     private func keepPausedThenQuit() {
         let handler = self.engine as? AgentPauseQuitHandling
-        self.whileQuitting({ await handler?.keepPausedForQuit() ?? false }, then: { [weak self] saved in
+        self.whileQuitting {
+            await handler?.keepPausedForQuit() ?? false
+        } then: { [weak self] saved in
             if saved == true {
                 self?.settleQuit(true)
             } else {
                 self?.quitHitProblem(.keepPausedNotSaved)
             }
-        })
+        }
     }
 
     /// Runs `work` off the main actor and hands its result, or nil after `resumeBeforeQuitTimeout`, to `done`.
@@ -1000,7 +1025,11 @@ final class TokenBarAgentsController {
             }
         }
     }
+}
 
+// MARK: - Alerts, notifications and announcements
+
+extension TokenBarAgentsController {
     static func runQuitAlert(_ state: AgentPauseState) -> AgentQuitPrompt.Choice {
         let alert = NSAlert()
         alert.alertStyle = .warning

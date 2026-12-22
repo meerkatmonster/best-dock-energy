@@ -3327,3 +3327,5 @@
 "dock_agents_wait_longest" = "En uzun bekleyen: %@.";
 "dock_orca_wait_alert_title" = "Bir ajan 5 dakika beklediğinde bildir";
 "dock_orca_wait_alert_subtitle" = "Her soru veya onay için tek bildirim, çalışma alanı adı olmadan. Ajanlar duraklatılmışken bildirim gelmez.";
+"dock_orca_awake_title" = "Yalnızca ajanlar çalışırken uyanık kal";
+"dock_orca_awake_subtitle" = "Orca çalışan ajan bildirdiği sürece bu Mac’i uyanık tutar; hiçbiri çalışmadığında, Düşük Güç Modu’nda veya pil %%20’nin altındayken hemen uyumasına izin verir. Ekran yine de kapanabilir. %2$@ ayarlarındaki “%1$@” ise bir ajan boşta olsa bile açık olduğu sürece etkin kalır.";

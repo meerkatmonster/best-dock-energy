@@ -520,6 +520,11 @@ private struct TokenBarOrcaAgentsSection: View {
     @Bindable var model: TokenBarDockSettings
     @State private var isOrcaInstalled = OrcaActions.isInstalled
 
+    /// Says how this differs from upstream's Stay Awake, by that switch's own name and place.
+    private var awakeSubtitle: String {
+        L("dock_orca_awake_subtitle", L("Stay Awake"), L("tab_menu"))
+    }
+
     var body: some View {
         Section {
             Toggle(isOn: self.$model.showsOrcaAgents) {
@@ -548,6 +553,13 @@ private struct TokenBarOrcaAgentsSection: View {
                     subtitle: L("dock_orca_wait_alert_subtitle"))
             }
             .tokenBarAccessibilityName(L("dock_orca_wait_alert_title"), help: L("dock_orca_wait_alert_subtitle"))
+            .disabled(!self.model.showsOrcaAgents)
+            Toggle(isOn: self.$model.staysAwakeWhileOrcaAgentsWork) {
+                SettingsRowLabel(
+                    L("dock_orca_awake_title"),
+                    subtitle: self.awakeSubtitle)
+            }
+            .tokenBarAccessibilityName(L("dock_orca_awake_title"), help: self.awakeSubtitle)
             .disabled(!self.model.showsOrcaAgents)
             if !self.isOrcaInstalled {
                 Label(L("dock_orca_not_installed"), systemImage: "info.circle")

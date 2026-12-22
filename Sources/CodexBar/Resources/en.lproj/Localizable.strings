@@ -3329,3 +3329,5 @@
 "dock_agents_wait_longest" = "The longest has waited %@.";
 "dock_orca_wait_alert_title" = "Notify me when an agent has waited 5 minutes";
 "dock_orca_wait_alert_subtitle" = "One notification per question or approval, without workspace names. None while agents are paused.";
+"dock_orca_awake_title" = "Stay awake only while agents work";
+"dock_orca_awake_subtitle" = "Keeps this Mac awake while Orca reports working agents, and lets it sleep as soon as none work, in Low Power Mode, or on battery below 20%%. The display can still sleep. “%1$@” in %2$@ settings stays on for as long as an agent is open, even when it is idle.";

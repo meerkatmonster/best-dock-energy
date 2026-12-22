@@ -383,8 +383,13 @@ extension OrcaAgentsMenuTests {
         #expect(snapshot.attention.isEmpty)
         #expect(snapshot.activeCount == 0)
         let summary = DockAgentsSummary(
-            status: .ready, activeCount: 0, peakToday: 0, peakAt: nil, attention: snapshot.attention,
-            pause: .running, takenAt: Self.now)
+            status: .ready,
+            activeCount: 0,
+            peakToday: 0,
+            peakAt: nil,
+            attention: snapshot.attention,
+            pause: .running,
+            takenAt: Self.now)
         #expect(DockAttentionLevel(summary: summary) == .none)
     }
 }
@@ -445,8 +450,13 @@ extension OrcaAgentsMenuTests {
         AgentPausePlan(
             targets: targets.map { name, cpu in
                 AgentPauseTarget(
-                    id: name, kind: .claude, workspaceName: name, isTerminalAgent: false, processCount: 2,
-                    cpuPercent: cpu, residentBytes: 1_073_741_824)
+                    id: name,
+                    kind: .claude,
+                    workspaceName: name,
+                    isTerminalAgent: false,
+                    processCount: 2,
+                    cpuPercent: cpu,
+                    residentBytes: 1_073_741_824)
             },
             takenAt: self.now)
     }

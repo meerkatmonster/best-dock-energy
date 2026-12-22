@@ -77,7 +77,8 @@ public enum DockAgentsText {
 
     /// `state` with a failure message in the app's language. A message the engine does not know is shown as it is.
     public static func localized(_ state: AgentPauseState) -> AgentPauseState {
-        guard case let .failed(message) = state, let failure = AgentPauseFailure(rawValue: message) else { return state }
+        guard case let .failed(message) = state,
+              let failure = AgentPauseFailure(rawValue: message) else { return state }
         return .failed(message: self.string(failure.stringKey))
     }
 
