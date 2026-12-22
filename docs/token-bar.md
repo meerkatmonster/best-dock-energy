@@ -1679,7 +1679,9 @@ and keep upstream's behaviour. Reports are the same either way.
   after a wake.
 - **Calendar access** is never requested at launch, although the Calendar widget is on by default. The system
   prompt appears when the user turns the widget on, or chooses "Allow Calendar Access…" in the widget menu. Calendar
-  data is read only while the widget is on screen.
+  data is read only while the widget is on screen. It is read again when the calendars, the time zone, the clock or
+  the day change, and every 15 minutes in case such a notice was missed. In between, each minute only checks the access
+  and drops events that have ended, because reading holds up the main thread for some 50 ms.
 - **Capacity history** is stored at `~/Library/Application Support/Best Dock Energy/capacity-history.json` (folder 0700,
   file 0600, tightened at launch). The first reading after launch is saved within seconds, then every ten
   readings, on quit, and on SIGTERM; `SIGKILL` or a crash can lose up to ten minutes. Memory is read every minute; free
