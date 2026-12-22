@@ -163,6 +163,26 @@ struct TokenBarCostRefreshTests {
         }
     }
 
+    @Test
+    func `quitting leaves the memo of an app that has changed the cache since`() throws {
+        let fixture = try ClaudeFixture()
+        defer { fixture.env.cleanup() }
+        let log = try fixture.write(path: "a/log.jsonl", day: fixture.now, id: "first", input: 10)
+        let cacheURL = CostUsageClaudeCacheIO.cacheFileURL(provider: .claude, cacheRoot: fixture.env.cacheRoot)
+        let memoURL = CostUsageClaudeReportMemo.reportMemoFileURL(cacheFileURL: cacheURL)
+        try Self.withPolicy(CostUsageRefreshPolicy(memoWriteInterval: 1800)) {
+            _ = try fixture.load(context: .regular, days: 30)
+            try Self.append(fixture.event(day: fixture.now, id: "held", input: 1), to: log)
+            _ = try fixture.load(context: .regular, days: 30)
+            // Official CodexBar, sharing the folder, saves both files.
+            try Data(contentsOf: cacheURL).write(to: cacheURL, options: .atomic)
+            let newer = Data("newer".utf8)
+            try newer.write(to: memoURL, options: .atomic)
+            CostUsageRefreshPolicy.saveHeldReportMemos()
+            #expect(try Data(contentsOf: memoURL) == newer)
+        }
+    }
+
     @Test(arguments: [false, true])
     func `a stale memo after an unclean exit is rejected without parsing transcripts again`(changed: Bool) throws {
         let fixture = try ClaudeFixture()

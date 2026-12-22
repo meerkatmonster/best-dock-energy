@@ -338,12 +338,16 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
         return shared
     }
 
-    /// Writes what `CostUsageRefreshPolicy.memoWriteInterval` held back; called once on a normal quit.
+    /// Writes what `CostUsageRefreshPolicy.memoWriteInterval` held back; called once on a normal quit. Official
+    /// CodexBar shares the folder: once it has changed the transcript cache, the held report is out of date, and
+    /// would replace its newer one.
     func writeHeldEntries() {
         self.lock.withLock {
             for index in self.entries.indices where self.entries[index].entry.isWriteHeld {
                 let (key, entry) = self.entries[index]
                 let path = String(key.drop { $0 != "|" }.dropFirst())
+                guard entry.reportKey.cacheArtifactStamp
+                    == CostUsageClaudeFileStamp.read(at: URL(fileURLWithPath: path)) else { continue }
                 guard let stamp = self.persistUnlocked(entry, key: key, canonicalCachePath: path) else { continue }
                 self.entries[index].entry.persistedStamp = stamp
                 self.entries[index].entry.isWriteHeld = false
