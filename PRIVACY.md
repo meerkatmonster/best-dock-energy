@@ -78,7 +78,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | What | Where |
 | --- | --- |
 | Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist` |
-| Which failed or stopped Orca agents you cleared: a hash of each agent's ID, its state and when that began, never a name | The same settings file |
+| Which failed or stopped Orca agents you cleared: hashes of each agent's ID and pane, its state, when that began and roughly when Orca last listed it, never a name. Forgotten when the agent runs again, or about a week after Orca stops listing it | The same settings file |
 | Memory and swap history, temperature history, agent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
 | Diagnostic logs | `~/Library/Logs/Best Dock Energy/` and the macOS unified log |
 | Shared with CodexBar: provider settings, usage history, cost caches | `~/.config/codexbar/`, `~/Library/Application Support/CodexBar/`, `~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/` |

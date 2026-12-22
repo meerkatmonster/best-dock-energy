@@ -1033,20 +1033,30 @@ those agents as looked at in its copy of each reading, so the highlight, rows, "
 text and the menu all leave them out together; active counts and the peak are untouched, and an agent waiting for you
 is never cleared. There are three ways, each clearing exactly the agents it was showing, with no confirmation:
 
-- **Clear** in the section's header, beside the pause glyph, while failed or stopped agents show. The header's active
-  count gives way to it. A mouse press clears what was drawn when the button went down, so an agent that fails in
-  between is not cleared unseen. It shows only on a bottom Dock, 4 icons or wider, while agents run, and only where the
-  word fits beside the section's title: at a 48 pt Dock that is English and ten other languages. Elsewhere the menu
-  has it.
+- **Clear** in the AGENTS section, while failed or stopped agents show and agents run. In a full section it sits in the
+  header beside the pause glyph where the word fits there, and the header's active count gives way to it. Everywhere
+  else it takes the section's first row: the active count moves to the second row, or stays in the header while an
+  agent that needs you has the second row (then "+40" beside Clear counts the rest), and the peak is left to the hover
+  text and menu. A narrow section keeps its attention dot. The word is not scaled down with the panel: at 33 pt icons
+  "Clear" is 8 pt. Where a language's word does not fit even at 5.5 pt (German and Indonesian at 33 pt), a cross
+  stands in, with the words in its tooltip. It is there in every language at every panel width of 3 icons or more,
+  from 21 pt icons on a bottom Dock and 27 pt on a side Dock; smaller Docks and badges (1 or 2 icons) have the menu.
+  A mouse press clears what was drawn when the button went down, so an agent that fails in between is not cleared
+  unseen, and releasing the mouse off the control cancels it. Its fills are Resume's, so the word stays readable over a
+  light wallpaper; Increase Contrast adds an outline.
 - **Clear All Failed (7)** in the Agents menu, under "Failed or Stopped" ("Clear All Failed and Stopped (7)" or "Clear
   All Stopped (2)" as they apply). Choosing it closes the menu, like any command.
 - The same command as a VoiceOver action on the panel, at every size. Every way announces "Cleared 7 agents".
 
-What is remembered is the agent, its state and when that state began, so the same agent failing again alerts again.
-Without a time from Orca it stays cleared until it is seen in another state or gone. Entries are forgotten only when a
-complete reading from the current poll shows the agent gone or changed, never on a partial, held-over or failed one.
-They are saved as JSON in the app's defaults under `tokenBarDockClearedOrcaAgents`: a truncated SHA-256 of Orca's
-agent ID, the state and the time, never a name, at most 1000, oldest dropped first. Damaged data counts as nothing
+What is remembered is the agent, its state and when that state began, so the same agent failing again (a later time)
+alerts again. An earlier time is the same run listed from another pane, and stays cleared; so does a terminal agent
+without a session ID whose pane is parked, because its pane key is remembered too. Without a time from Orca an agent
+stays cleared until it is seen in another state. Entries are forgotten only on a complete reading from the current
+poll, never on a partial, held-over or failed one: at once when the agent is there and has moved on, and 7 to 8 days
+after it was last seen when it is missing, because Orca can leave agents out for a moment while it restarts. The
+last-seen time is brought up to date once a day, so polls do not write to defaults. Entries are saved as JSON in the
+app's defaults under `tokenBarDockClearedOrcaAgents`: truncated SHA-256 hashes of Orca's agent ID and pane key, the
+state and the two times, never a name, at most 1000, oldest dropped first. Damaged data counts as nothing
 cleared. To see everything again, quit the app and run
 `defaults delete io.github.meerkatmonster.BestDockEnergy tokenBarDockClearedOrcaAgents`.
 
