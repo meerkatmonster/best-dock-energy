@@ -140,6 +140,8 @@ struct AboutPane: View {
             }
             if let homebrewUpdater = self.homebrewUpdater {
                 AboutHomebrewUpdateStatusView(updater: homebrewUpdater)
+            } else if !self.updater.isAvailable, TokenBarFeatures.isEnabled {
+                TokenBarAboutUpdateRows()
             } else if !self.updater.isAvailable {
                 AboutUpdatesUnavailableView(
                     reason: self.updater.unavailableReason ?? L("updates_unavailable"))

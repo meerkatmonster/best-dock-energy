@@ -40,7 +40,7 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 3. Open Best Dock Energy from Applications. macOS asks whether to open an app downloaded from the Internet; choose
    **Open**. Best Dock Energy lives in the menu bar and beside the Dock; it has no Dock icon of its own.
 
-Best Dock Energy does not update itself. To update, quit it, download the new version and replace the app in Applications.
+Best Dock Energy does not update itself or look for new versions. **Settings → About → See the latest version** opens the releases page in your browser. To hear about new versions, choose **Watch → Custom → Releases** at the top of this repository on GitHub. To update, quit the app, download the new version and replace the app in Applications.
 
 ### First steps
 

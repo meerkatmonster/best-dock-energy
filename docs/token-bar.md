@@ -411,6 +411,9 @@ for cost scanner inspiration (pinned in `Resources/TokenBar/Licences/ccusage.txt
 third-party components (`Sources/CodexBarCore/Resources/Acknowledgements.json`).
 The same texts are one plain file, `Sources/CodexBar/Resources/TokenBar/THIRD_PARTY_NOTICES.txt`, which upstream's
 resources copy puts in `Contents/Resources/TokenBar/`; packaging refuses a bundle without the current one. The final ZIP
+Under **Updates** it says that Best Dock Energy does not update itself or look for new versions, and **See the latest
+version** opens <https://github.com/meerkatmonster/best-dock-energy/releases/latest> in the browser; the app itself asks
+nothing. The two strings, `tokenbar_about_no_self_update` and `tokenbar_about_latest_version`, are in all 23 locales.
 and DMG also carry that file and the repository `LICENSE` as `LICENSE.txt` beside the stapled app.
 Keep the fork copyright line in `LICENSE` in sync with `APP_NAME` when renaming.
 

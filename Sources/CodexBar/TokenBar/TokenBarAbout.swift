@@ -41,6 +41,18 @@ enum TokenBarAbout {
         ]
     }
 
+    /// Shown while the build has no update feed of its own: the app makes no request to find out, so it says so.
+    static func noSelfUpdate(appName: String = AppBrand.name) -> String {
+        L("tokenbar_about_no_self_update", appName)
+    }
+
+    static func latestVersionLink() -> Link {
+        Link(
+            icon: "arrow.down.circle",
+            title: L("tokenbar_about_latest_version"),
+            url: ProjectLinks.tokenBarLatestRelease)
+    }
+
     /// "Token Bar changes © 2026 the Token Bar contributors", also at the top of Acknowledgements.
     static func changesCopyright(appName: String = AppBrand.name) -> String {
         L("tokenbar_about_changes_copyright", appName)
@@ -62,6 +74,17 @@ struct TokenBarAboutLinkRows: View {
         ForEach(TokenBarAbout.links(), id: \.url) { link in
             AboutLinkRow(icon: link.icon, title: link.title, url: link.url)
         }
+    }
+}
+
+/// Settings → About → Updates in a Token Bar build that does not update itself.
+@MainActor
+struct TokenBarAboutUpdateRows: View {
+    var body: some View {
+        Text(TokenBarAbout.noSelfUpdate())
+            .foregroundStyle(.secondary)
+        let link = TokenBarAbout.latestVersionLink()
+        AboutLinkRow(icon: link.icon, title: link.title, url: link.url)
     }
 }
 

@@ -3312,3 +3312,5 @@
 "tokenbar_codex_install_detail" = "Codex CLI غير مثبّت. ثبّته من https://github.com/openai/codex، وشغّل codex مرة واحدة لتسجيل الدخول، ثم حدّث.";
 "dock_temp_show_title" = "إظهار حرارة المعالج (يستخدم واجهة macOS غير موثّقة)";
 "dock_temp_show_subtitle" = "عند إيقاف هذا الخيار لا تُقرأ حساسات الحرارة.";
+"tokenbar_about_no_self_update" = "لا يحدّث %@ نفسه ولا يبحث عن إصدارات جديدة.";
+"tokenbar_about_latest_version" = "عرض أحدث إصدار";
