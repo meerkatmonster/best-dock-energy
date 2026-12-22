@@ -250,14 +250,29 @@ public final class DockPanelController {
     private var animationID = 0
     /// Set while the window animates to ``requestedFrame``: when it counts as over even if AppKit never says so.
     private var animationDeadline: TimeInterval?
+    /// The clock ``animationDeadline`` is read against. Tests replace it.
+    var uptime: @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// Moves the window to a frame over ``animationDuration`` and says when it is there. Tests replace it to end an
+    /// animation when they choose.
+    var animate: @MainActor (NSWindow, CGRect, @escaping @MainActor () -> Void) -> Void = DockPanelController
+        .animateWithAppKit
     /// Where the window stayed when it was last put back and macOS did not allow it, so that is not tried forever.
     private var refusedFrame: CGRect?
     /// Creation order, which settles which of two freely placed panels steps aside.
     private let order: Int
 
-    /// Every panel, in creation order, so a freely placed one can keep clear of the others.
-    private static var panels: [WeakPanel] = []
-    private static var createdCount = 0
+    /// The panels this one keeps clear of, and that keep clear of it.
+    private let group: Group
+
+    /// Every panel, in creation order, so a freely placed one can keep clear of the others. The app has one group;
+    /// a test uses its own, or a panel of another test running at the same time would make its panel lay out again.
+    @MainActor
+    final class Group {
+        static let shared = Group()
+
+        fileprivate var panels: [WeakPanel] = []
+        fileprivate var createdCount = 0
+    }
 
     private var availableWidgetKinds: [DockWidgetKind] {
         self.configuration.widgetKinds.filter { $0.isAvailable(in: self.systemStats) }
@@ -265,17 +280,27 @@ public final class DockPanelController {
 
     private static let countdownInterval: TimeInterval = 30
 
-    public init(
+    public convenience init(
         content: DockPanelContent = .usage,
         configuration: DockPanelConfiguration = DockPanelConfiguration(),
         geometryMonitor: DockGeometryMonitor = .shared)
     {
+        self.init(content: content, configuration: configuration, geometryMonitor: geometryMonitor, group: .shared)
+    }
+
+    init(
+        content: DockPanelContent,
+        configuration: DockPanelConfiguration,
+        geometryMonitor: DockGeometryMonitor,
+        group: Group)
+    {
+        self.group = group
         self.content = content
         self.configuration = configuration
         self.geometryMonitor = geometryMonitor
         self.geometryProvider = { geometryMonitor.geometry }
-        Self.createdCount += 1
-        self.order = Self.createdCount
+        group.createdCount += 1
+        self.order = group.createdCount
         self.contentView = switch content {
         case .usage: DockUsageContentView(frame: .zero)
         case .widgets: DockWidgetsContentView(frame: .zero)
@@ -290,8 +315,8 @@ public final class DockPanelController {
         self.installBackground()
         self.wireInteractions()
         self.applyWorldClockTimeZone()
-        Self.panels.removeAll { $0.controller == nil }
-        Self.panels.append(WeakPanel(self))
+        group.panels.removeAll { $0.controller == nil }
+        group.panels.append(WeakPanel(self))
     }
 
     // MARK: - Lifecycle
@@ -732,7 +757,7 @@ public final class DockPanelController {
 
     private var isAnimating: Bool {
         guard let animationDeadline else { return false }
-        return ProcessInfo.processInfo.systemUptime < animationDeadline
+        return self.uptime() < animationDeadline
     }
 
     private static func isSame(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
@@ -753,18 +778,26 @@ public final class DockPanelController {
         }
         self.animationID += 1
         let id = self.animationID
-        self.animationDeadline = ProcessInfo.processInfo.systemUptime + Self.animationDuration + 1
+        self.animationDeadline = self.uptime() + Self.animationDuration + 1
+        self.animate(self.panel, target) { [weak self] in
+            guard let self, self.animationID == id else { return }
+            self.animationDeadline = nil
+        }
+    }
+
+    private static func animateWithAppKit(
+        _ window: NSWindow,
+        to target: CGRect,
+        completion: @escaping @MainActor () -> Void)
+    {
         NSAnimationContext.runAnimationGroup { context in
             // Set before the animation it belongs to.
-            context.completionHandler = { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self, self.animationID == id else { return }
-                    self.animationDeadline = nil
-                }
+            context.completionHandler = {
+                MainActor.assumeIsolated { completion() }
             }
-            context.duration = Self.animationDuration
+            context.duration = self.animationDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            self.panel.animator().setFrame(target, display: true)
+            window.animator().setFrame(target, display: true)
         }
     }
 
@@ -878,7 +911,7 @@ public final class DockPanelController {
     }
 
     private func obstacles() -> [CGRect] {
-        Self.panels.compactMap { entry in
+        self.group.panels.compactMap { entry in
             guard let other = entry.controller, self.yields(to: other) else { return nil }
             return other.target
         }
@@ -888,14 +921,14 @@ public final class DockPanelController {
     private func publishTarget(_ target: CGRect?) {
         guard target != self.target else { return }
         self.target = target
-        for entry in Self.panels {
+        for entry in self.group.panels {
             guard let other = entry.controller, other.isVisible, other.yields(to: self) else { continue }
             other.relayout(animated: true)
         }
     }
 
     private func relayoutOtherPanels() {
-        for entry in Self.panels {
+        for entry in self.group.panels {
             guard let other = entry.controller, other !== self, other.isVisible else { continue }
             other.relayout(animated: true)
         }

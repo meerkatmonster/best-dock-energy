@@ -65,10 +65,13 @@ public final class DockGeometryMonitor {
     /// Watching for observers; the poll itself also stops while suspended.
     private(set) var isWatching = false
     private let now: @MainActor () -> TimeInterval
+    private let pollInterval: TimeInterval
+    private let centers: NotificationCenters
     /// Told how long reading was suspended, once it resumes.
     private let resumed: @MainActor (TimeInterval) -> Void
     private var suspendedAt: TimeInterval?
-    private var isReading = false
+    /// A read is running or its result is on its way here.
+    private(set) var isReading = false
     private var needsAnotherRead = false
     private var burstGeneration = 0
 
@@ -77,6 +80,13 @@ public final class DockGeometryMonitor {
         .milliseconds(0), .milliseconds(120), .milliseconds(350), .milliseconds(700), .milliseconds(1300),
     ]
     static let pollInterval: TimeInterval = 2
+
+    /// Where the notices that call for a read come from. Tests pass their own, so nothing else on the Mac sets one off.
+    struct NotificationCenters {
+        var app = NotificationCenter.default
+        var workspace = NSWorkspace.shared.notificationCenter
+        var distributed: NotificationCenter = DistributedNotificationCenter.default()
+    }
 
     public convenience init() {
         self.init(reader: DockBarReader())
@@ -103,13 +113,17 @@ public final class DockGeometryMonitor {
         resolve: @escaping @MainActor (Reading) -> DockGeometry?,
         stopReading: @escaping @Sendable () -> Void = {},
         resumed: @escaping @MainActor (TimeInterval) -> Void = { _ in },
-        now: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime })
+        now: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        pollInterval: TimeInterval = DockGeometryMonitor.pollInterval,
+        centers: NotificationCenters = NotificationCenters())
     {
         self.read = read
         self.resolve = resolve
         self.stopReading = stopReading
         self.resumed = resumed
         self.now = now
+        self.pollInterval = pollInterval
+        self.centers = centers
     }
 
     /// Set while the displays sleep, the screen is locked or the session is switched away: the Dock is not read,
@@ -217,6 +231,11 @@ public final class DockGeometryMonitor {
             }
             return
         }
+        // Begun before the suspension, it may have seen a Dock that was going away. Resuming reads again.
+        guard !self.isSuspended else {
+            self.needsAnotherRead = false
+            return
+        }
         self.stopWatchingIfUnobserved()
         let updated = self.resolve(reading)
         if updated != self.geometry {
@@ -275,8 +294,8 @@ public final class DockGeometryMonitor {
             }
             self.notificationTokens.append((center, token))
         }
-        observe(.default, NSApplication.didChangeScreenParametersNotification)
-        let workspace = NSWorkspace.shared.notificationCenter
+        observe(self.centers.app, NSApplication.didChangeScreenParametersNotification)
+        let workspace = self.centers.workspace
         // Launching or quitting an app changes the Dock's length. The Dock relaunching is one of these
         // launches, so a restarted Dock is read again at once.
         observe(workspace, NSWorkspace.didLaunchApplicationNotification)
@@ -286,14 +305,14 @@ public final class DockGeometryMonitor {
         observe(workspace, NSWorkspace.didWakeNotification)
         observe(workspace, NSWorkspace.screensDidWakeNotification)
         observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification)
-        observe(DistributedNotificationCenter.default(), DockPreferences.changedNotification)
+        observe(self.centers.distributed, DockPreferences.changedNotification)
         self.session &+= 1
         self.startPolling()
     }
 
     private func startPolling() {
         guard self.pollTimer == nil, !self.isSuspended else { return }
-        let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] timer in
+        let timer = Timer(timeInterval: self.pollInterval, repeats: true) { [weak self] timer in
             guard self != nil else {
                 timer.invalidate()
                 return

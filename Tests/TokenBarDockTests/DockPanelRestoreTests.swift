@@ -27,6 +27,25 @@ struct DockPanelRestoreTests {
         }
     }
 
+    /// Holds each animation until the test ends it. The window moves only then, as if AppKit had not begun yet.
+    @MainActor
+    private final class HeldAnimations {
+        private(set) var targets: [CGRect] = []
+        private var ends: [@MainActor () -> Void] = []
+
+        func hold(_ window: NSWindow, _ target: CGRect, _ completion: @escaping @MainActor () -> Void) {
+            self.targets.append(target)
+            self.ends.append {
+                window.setFrame(target, display: false)
+                completion()
+            }
+        }
+
+        func end(_ index: Int) {
+            self.ends[index]()
+        }
+    }
+
     private let dock = FakeDock()
     private let monitor: DockGeometryMonitor
     private let controller: DockPanelController
@@ -43,15 +62,21 @@ struct DockPanelRestoreTests {
                     visibleFrame: CGRect(x: 0, y: 59, width: 1710, height: 1015),
                     preferences: reading.preferences,
                     dockBarFrame: reading.topLeftBar)
-            })
+            },
+            pollInterval: 3600,
+            centers: DockGeometryMonitor.NotificationCenters(
+                app: NotificationCenter(), workspace: NotificationCenter(), distributed: NotificationCenter()))
         self.controller = DockPanelController(
             content: .usage,
             configuration: DockPanelConfiguration(minimumTileSize: 0),
-            geometryMonitor: self.monitor)
+            geometryMonitor: self.monitor,
+            group: DockPanelController.Group())
     }
 
     private static func waitUntil(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<600 where !condition() {
+        // The limit only ends a wait that would never end; a slow Mac takes as long as it needs.
+        let deadline = ContinuousClock.now + .seconds(60)
+        while !condition(), ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(5))
         }
     }
@@ -59,16 +84,14 @@ struct DockPanelRestoreTests {
     /// Shows the panel, waits for its first layout to settle and returns its frame.
     private func settledFrame() async -> CGRect {
         self.controller.show()
-        await Self.waitUntil { self.monitor.geometry != nil && !self.controller.isAnimatingForTesting }
+        await Self.waitUntil { !self.monitor.isReading && !self.controller.isAnimatingForTesting }
         return self.controller.frame
     }
 
     /// One more read of the same Dock, delivered.
     private func readAgain() async {
-        let before = self.dock.count
         self.monitor.refresh()
-        await Self.waitUntil { self.dock.count > before }
-        try? await Task.sleep(for: .milliseconds(40))
+        await Self.waitUntil { !self.monitor.isReading }
     }
 
     @Test
@@ -170,11 +193,20 @@ struct DockPanelRestoreTests {
     func `a change and back within one animation ends where it started`() async {
         let home = await self.settledFrame()
         defer { self.controller.hide() }
+        let animations = HeldAnimations()
+        self.controller.animate = animations.hold
+        self.controller.uptime = { 0 }
         self.controller.configuration.widthInTiles = 4
         #expect(self.controller.isAnimatingForTesting)
-        // The window has hardly moved yet, so comparing with its live frame would skip this.
+        // The window has not moved yet, so comparing with its live frame would skip this.
         self.controller.configuration.widthInTiles = 2
-        await Self.waitUntil { !self.controller.isAnimatingForTesting }
+        #expect(animations.targets.count == 2)
+        #expect(animations.targets.last == home)
+        // The end of the animation that was replaced is not the end of the one that replaced it.
+        animations.end(0)
+        #expect(self.controller.isAnimatingForTesting)
+        animations.end(1)
+        #expect(!self.controller.isAnimatingForTesting)
         #expect(self.controller.frame == home)
     }
 
@@ -182,13 +214,37 @@ struct DockPanelRestoreTests {
     func `a read during the panel's own animation does not cut it short`() async {
         let home = await self.settledFrame()
         defer { self.controller.hide() }
+        let animations = HeldAnimations()
+        self.controller.animate = animations.hold
+        self.controller.uptime = { 0 }
         self.controller.configuration.widthInTiles = 4
-        let before = self.dock.count
-        self.monitor.refresh()
-        await Self.waitUntil { self.dock.count > before }
-        await Self.waitUntil { !self.controller.isAnimatingForTesting }
+        await self.readAgain()
+        #expect(self.controller.isAnimatingForTesting)
+        #expect(self.controller.frame == home)
+        animations.end(0)
+        #expect(!self.controller.isAnimatingForTesting)
         #expect(self.controller.frame.width > home.width)
         #expect(self.controller.frame.minX == home.minX)
+        await self.readAgain()
+        #expect(self.controller.frame == animations.targets.first)
+    }
+
+    @Test
+    func `an animation that never ends counts as over in time, and the next read puts the panel in place`() async {
+        let home = await self.settledFrame()
+        defer { self.controller.hide() }
+        let animations = HeldAnimations()
+        var uptime: TimeInterval = 0
+        self.controller.animate = animations.hold
+        self.controller.uptime = { uptime }
+        self.controller.configuration.widthInTiles = 4
+        uptime = 1
+        await self.readAgain()
+        #expect(self.controller.frame == home)
+        uptime = 2
+        await self.readAgain()
+        #expect(self.controller.frame == animations.targets.first)
+        #expect(self.controller.frame.width > home.width)
     }
 
     // MARK: - Where a menu opens from

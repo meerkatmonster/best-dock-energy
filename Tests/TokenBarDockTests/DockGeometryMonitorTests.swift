@@ -32,7 +32,12 @@ struct DockGeometryMonitorTests {
         }
     }
 
-    private static func makeMonitor(log: ReadLog, gate: DispatchSemaphore? = nil) -> DockGeometryMonitor {
+    /// Nothing but the test sets off a read: the poll is an hour away, and the notices come from centers of its own.
+    private static func makeMonitor(
+        log: ReadLog,
+        gate: DispatchSemaphore? = nil,
+        workspace: NotificationCenter = NotificationCenter()) -> DockGeometryMonitor
+    {
         DockGeometryMonitor(
             read: {
                 gate?.wait()
@@ -46,11 +51,22 @@ struct DockGeometryMonitorTests {
                     visibleFrame: CGRect(x: 0, y: 80, width: 1000, height: 695),
                     preferences: reading.preferences,
                     dockBarFrame: reading.topLeftBar)
-            })
+            },
+            pollInterval: 3600,
+            centers: self.quietCenters(workspace: workspace))
+    }
+
+    private static func quietCenters(
+        workspace: NotificationCenter = NotificationCenter()) -> DockGeometryMonitor.NotificationCenters
+    {
+        DockGeometryMonitor.NotificationCenters(
+            app: NotificationCenter(), workspace: workspace, distributed: NotificationCenter())
     }
 
     private static func waitUntil(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<400 where !condition() {
+        // The limit only ends a wait that would never end; a slow Mac takes as long as it needs.
+        let deadline = ContinuousClock.now + .seconds(60)
+        while !condition(), ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(5))
         }
     }
@@ -90,8 +106,7 @@ struct DockGeometryMonitorTests {
         gate.signal()
         gate.signal()
 
-        await Self.waitUntil { log.count == 2 && first == 1 }
-        try? await Task.sleep(for: .milliseconds(50))
+        await Self.waitUntil { !monitor.isReading }
         #expect(log.count == 2)
         #expect(first == 1)
         #expect(second == 1)
@@ -109,8 +124,7 @@ struct DockGeometryMonitorTests {
         }
         gate.signal()
         gate.signal()
-        await Self.waitUntil { log.count == 2 }
-        try? await Task.sleep(for: .milliseconds(50))
+        await Self.waitUntil { !monitor.isReading }
         #expect(log.count == 2)
     }
 
@@ -124,8 +138,8 @@ struct DockGeometryMonitorTests {
         await Self.waitUntil { deliveries == 1 }
 
         monitor.refresh()
-        await Self.waitUntil { log.count == 2 }
-        try? await Task.sleep(for: .milliseconds(20))
+        await Self.waitUntil { !monitor.isReading }
+        #expect(log.count == 2)
         #expect(deliveries == 1)
 
         log.setBar(CGRect(x: 60, y: 5, width: 880, height: 72))
@@ -159,8 +173,7 @@ struct DockGeometryMonitorTests {
         gate.signal()
         gate.signal()
 
-        await Self.waitUntil { log.count == 1 }
-        try? await Task.sleep(for: .milliseconds(50))
+        await Self.waitUntil { !monitor.isReading }
         #expect(log.count == 1)
         #expect(deliveries == 0)
         #expect(monitor.geometry == nil)
@@ -201,7 +214,9 @@ struct DockGeometryMonitorTests {
                     visibleFrame: CGRect(x: 0, y: 80, width: 1000, height: 695),
                     preferences: reading.preferences,
                     dockBarFrame: reading.topLeftBar)
-            })
+            },
+            pollInterval: 3600,
+            centers: Self.quietCenters())
         let old = monitor.addObserver {}
         monitor.removeObserver(old)
         var seen: [CGFloat] = []
@@ -210,8 +225,7 @@ struct DockGeometryMonitorTests {
         gate.signal()
         gate.signal()
 
-        await Self.waitUntil { !seen.isEmpty }
-        try? await Task.sleep(for: .milliseconds(50))
+        await Self.waitUntil { !monitor.isReading }
         #expect(bars.count == 2)
         #expect(seen == [880])
     }
@@ -240,7 +254,7 @@ struct DockGeometryMonitorTests {
         #expect(!monitor.isWatching)
         // The read started by `show()` finishes for nobody.
         gate.signal()
-        try? await Task.sleep(for: .milliseconds(50))
+        await Self.waitUntil { !monitor.isReading }
         #expect(monitor.geometry == nil)
     }
 
@@ -249,11 +263,13 @@ struct DockGeometryMonitorTests {
     @Test
     func `nothing is read while suspended, and resuming reads at once`() async {
         let log = ReadLog()
-        let monitor = Self.makeMonitor(log: log)
+        let workspace = NotificationCenter()
+        let monitor = Self.makeMonitor(log: log, workspace: workspace)
         var deliveries = 0
         let token = monitor.addObserver { deliveries += 1 }
         defer { monitor.removeObserver(token) }
-        await Self.waitUntil { deliveries == 1 }
+        await Self.waitUntil { !monitor.isReading }
+        #expect(deliveries == 1)
 
         monitor.isSuspended = true
         #expect(monitor.isWatching)
@@ -261,19 +277,43 @@ struct DockGeometryMonitorTests {
         let before = log.count
         log.setBar(CGRect(x: 60, y: 5, width: 880, height: 72))
         monitor.refresh()
+        #expect(!monitor.isReading)
         // An app launching behind the lock screen asks for a burst of reads.
-        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        workspace.post(name: NSWorkspace.didLaunchApplicationNotification, object: nil)
         try? await Task.sleep(for: .milliseconds(200))
         #expect(log.count == before)
         #expect(deliveries == 1)
 
-        let start = ContinuousClock.now
+        // The poll is an hour away, so resuming itself reads.
         monitor.isSuspended = false
         #expect(monitor.isPolling)
         await Self.waitUntil { deliveries == 2 }
-        // Well before the poll's first turn.
-        #expect(ContinuousClock.now - start < .seconds(DockGeometryMonitor.pollInterval))
+        #expect(deliveries == 2)
         #expect(monitor.geometry?.dockBarFrame?.width == 880)
+    }
+
+    @Test
+    func `a read still running when suspension starts is dropped, and resuming reads again`() async {
+        let log = ReadLog()
+        let gate = DispatchSemaphore(value: 0)
+        let monitor = Self.makeMonitor(log: log, gate: gate)
+        var deliveries = 0
+        let token = monitor.addObserver { deliveries += 1 }
+        defer { monitor.removeObserver(token) }
+        monitor.isSuspended = true
+        gate.signal()
+        await Self.waitUntil { !monitor.isReading }
+        #expect(log.count == 1)
+        #expect(deliveries == 0)
+        #expect(monitor.geometry == nil)
+
+        // Enough for every read the resume asks for.
+        for _ in 0..<10 {
+            gate.signal()
+        }
+        monitor.isSuspended = false
+        await Self.waitUntil { deliveries == 1 }
+        #expect(deliveries == 1)
     }
 
     @Test
@@ -285,9 +325,8 @@ struct DockGeometryMonitorTests {
         let token = monitor.addObserver { deliveries += 1 }
         #expect(monitor.isWatching)
         #expect(!monitor.isPolling)
-        let before = log.count
-        try? await Task.sleep(for: .milliseconds(30))
-        #expect(log.count == before && monitor.geometry == nil)
+        #expect(!monitor.isReading)
+        #expect(monitor.geometry == nil)
         monitor.isSuspended = false
         await Self.waitUntil { deliveries == 1 }
         #expect(deliveries == 1)
@@ -350,7 +389,9 @@ struct DockGeometryMonitorTests {
                     now: clock.now)
             },
             resumed: { tracker.skipTime($0) },
-            now: { clock.now })
+            now: { clock.now },
+            pollInterval: 3600,
+            centers: Self.quietCenters())
         let token = monitor.addObserver {}
         defer { monitor.removeObserver(token) }
         await Self.waitUntil { monitor.geometry != nil }
