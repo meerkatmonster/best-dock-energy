@@ -380,6 +380,18 @@ struct UnpausableAgentsTests {
     }
 
     @Test
+    func `an agent the user stopped is not one that keeps running`() {
+        var plan = Self.plan(chats: 1)
+        plan.alreadyStoppedCount = 1
+        // Orca may list it as idle or as working.
+        #expect(plan.unpausable(in: Self.list(Self.agents(1, .claude, .working) + Self.agents(1, .claude, .finished)))
+            ?? UnpausableAgents(count: 0) == UnpausableAgents(count: 0))
+        #expect(plan.unpausable(in: Self.list(Self.agents(2, .claude, .working))) == nil)
+        #expect(plan.unpausable(in: Self.list(Self.agents(3, .claude, .working))) == Self.atLeast(1))
+        #expect(plan.unpausable(in: Self.list([], .notRunning)) == UnpausableAgents(count: 0))
+    }
+
+    @Test
     func `without a usable list only the records count, and zero is not known to be zero`() {
         let recorded = Self.plan(chats: 2, leftOut: 1)
         for snapshot in [nil, Self.list([], .unreachable), Self.list([], .formatChanged)] {

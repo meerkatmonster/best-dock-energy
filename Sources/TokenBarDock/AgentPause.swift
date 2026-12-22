@@ -67,11 +67,20 @@ public struct AgentPausePlan: Sendable, Equatable {
     public var takenAt: Date
     /// Live agents Orca keeps a record of that no target covers, because something about them could not be verified.
     public var leftOutCount: Int
+    /// Live agents Orca keeps a record of that were stopped before, by the user or by job control. A pause leaves them
+    /// as they are, and they are not running.
+    public var alreadyStoppedCount: Int
 
-    public init(targets: [AgentPauseTarget], takenAt: Date, leftOutCount: Int = 0) {
+    public init(
+        targets: [AgentPauseTarget],
+        takenAt: Date,
+        leftOutCount: Int = 0,
+        alreadyStoppedCount: Int = 0)
+    {
         self.targets = targets
         self.takenAt = takenAt
         self.leftOutCount = leftOutCount
+        self.alreadyStoppedCount = alreadyStoppedCount
     }
 
     public var totalCPUPercent: Double {
@@ -119,7 +128,7 @@ public struct AgentPausePlan: Sendable, Equatable {
         var isDoubtful = !isComplete
         var missingChats = 0
         var missingTerminals = 0
-        var unmatchedRecords = self.leftOutCount
+        var unmatchedRecords = self.leftOutCount + self.alreadyStoppedCount
         for kind in Set(snapshot.agents.map(\.kind)) {
             let chats = Coverage(self, snapshot, kind: kind, isTerminal: false)
             let terminals = Coverage(self, snapshot, kind: kind, isTerminal: true)
@@ -130,6 +139,9 @@ public struct AgentPausePlan: Sendable, Equatable {
             unmatchedRecords -= max(0, chats.listed - chats.targets)
             isDoubtful = isDoubtful || chats.isDoubtful || terminals.isDoubtful
         }
+        // Orca may still call a stopped agent active.
+        isDoubtful = isDoubtful || (self.alreadyStoppedCount > 0 && missingChats > 0)
+        missingChats = max(0, missingChats - self.alreadyStoppedCount)
         // Orca keeps records of chats, so these overlap with the missing chats and are not added to them.
         if unmatchedRecords > 0 {
             missingTerminals = max(0, missingTerminals - unmatchedRecords)

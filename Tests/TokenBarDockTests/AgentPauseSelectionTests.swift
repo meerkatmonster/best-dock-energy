@@ -390,10 +390,14 @@ struct AgentPauseInstallLocationTests {
             change(&fixture)
             let store = PauseJournalStore(directory: pauseTestDirectory("left-out"))
             let engine = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table))
-            return await engine.plan().leftOutCount
+            let plan = await engine.plan()
+            #expect(plan.alreadyStoppedCount == (fixture.table.process(201)?.isStopped == true ? 1 : 0))
+            return plan.leftOutCount
         }
         #expect(await leftOut { _ in } == 0)
         #expect(await leftOut { $0.trusted[201] = nil } == 1)
+        // Stopped by the user: it is not running, so nothing is said about it.
+        #expect(await leftOut { $0.table.setStopped(201, true) } == 0)
         // Not running any more, or a record from before the last restart.
         #expect(await leftOut { $0.table.remove(201) } == 0)
         #expect(await leftOut { $0.trusted[201] = nil

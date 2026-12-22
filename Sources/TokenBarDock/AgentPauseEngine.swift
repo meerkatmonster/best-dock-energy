@@ -240,7 +240,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     // MARK: AgentPausing
 
     public func plan() async -> AgentPausePlan {
-        let (trees, leftOut) = self.currentSelection()
+        let selection = self.currentSelection()
+        let trees = selection.trees
         let members = trees.flatMap(\.members).map(\.process)
         var before: [ProcessIdentity: AgentProcessUsage] = [:]
         for process in members {
@@ -281,7 +282,11 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         .sorted { lhs, rhs in
             lhs.cpuPercent != rhs.cpuPercent ? lhs.cpuPercent > rhs.cpuPercent : lhs.id < rhs.id
         }
-        return AgentPausePlan(targets: targets, takenAt: self.clock.now(), leftOutCount: leftOut)
+        return AgentPausePlan(
+            targets: targets,
+            takenAt: self.clock.now(),
+            leftOutCount: selection.leftOut,
+            alreadyStoppedCount: selection.alreadyStopped)
     }
 
     public func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
@@ -820,8 +825,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         self.currentSelection().trees
     }
 
-    /// What a pause would freeze now, and how many agents Orca has on record that no tree covers.
-    private func currentSelection() -> (trees: [AgentTree], leftOut: Int) {
+    /// What a pause would freeze now, and how many agents Orca has on record that no tree covers: those that run, and
+    /// those that are stopped already.
+    private func currentSelection() -> (trees: [AgentTree], leftOut: Int, alreadyStopped: Int) {
         let snapshot = AgentProcessSnapshot(self.inspector.processes() ?? [])
         let leaders = self.finder.leaders(in: snapshot, inspector: self.inspector)
         let trees = AgentTreeBuilder.trees(
@@ -830,7 +836,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
             inspector: self.inspector,
             guard: AgentPauseGuard.current(snapshot: snapshot, selfPID: self.selfPID))
         let covered = Set(trees.flatMap(\.members).map(\.process.identity))
-        return (trees, self.finder.recordedAgents(in: snapshot).subtracting(covered).count)
+        let uncovered = self.finder.recordedAgents(in: snapshot).subtracting(covered)
+        let stopped = uncovered.count { snapshot.process($0.pid)?.isStopped == true }
+        return (trees, uncovered.count - stopped, stopped)
     }
 
     /// Restores the state from the journal at the first call after launch, and takes the pause over. Retried on the
