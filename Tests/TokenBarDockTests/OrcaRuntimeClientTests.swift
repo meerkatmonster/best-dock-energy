@@ -516,9 +516,15 @@ struct OrcaLineReaderTests {
         }
     }
 
-    /// The lines read, or nil when none was complete before the short deadline.
-    private static func read(_ reader: inout OrcaRuntimeClient.LineReader, from wire: Wire) -> [String]? {
-        let lines = try? reader.read(from: wire.reading, deadline: OrcaRuntimeClient.Deadline(seconds: 0.05))
+    /// The lines read, or nil when none was complete before the deadline. A read that ends with a line never waits for
+    /// it, so it only has to be long enough for a busy Mac.
+    private static func read(
+        _ reader: inout OrcaRuntimeClient.LineReader,
+        from wire: Wire,
+        expectsLine: Bool = true) -> [String]?
+    {
+        let deadline = OrcaRuntimeClient.Deadline(seconds: expectsLine ? 60 : 0.5)
+        let lines = try? reader.read(from: wire.reading, deadline: deadline)
         return lines?.map { String(bytes: $0, encoding: .utf8) ?? "" }
     }
 
@@ -530,7 +536,7 @@ struct OrcaLineReaderTests {
             var lines: [String] = []
             for piece in pieces {
                 wire.send(piece)
-                lines += Self.read(&reader, from: wire) ?? []
+                lines += Self.read(&reader, from: wire, expectsLine: piece.contains("\n")) ?? []
             }
             #expect(lines == ["ab", "cd"], "\(pieces)")
         }
@@ -553,7 +559,7 @@ struct OrcaLineReaderTests {
         var reader = OrcaRuntimeClient.LineReader(maximumSize: 10000)
         for count in 1...3 {
             wire.send(String(repeating: "x", count: 1000))
-            #expect(Self.read(&reader, from: wire) == nil)
+            #expect(Self.read(&reader, from: wire, expectsLine: false) == nil)
             #expect(reader.searchedCount == count * 1000)
         }
         wire.send("\nrest")

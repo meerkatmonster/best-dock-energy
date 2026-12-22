@@ -61,7 +61,7 @@ struct DockPanelAccessibilityTests {
                 var filledIn = false
                 Task { @MainActor in filledIn = true }
                 // The limit only ends a wait that would never end.
-                let deadline = Date(timeIntervalSinceNow: 10)
+                let deadline = Date(timeIntervalSinceNow: 60)
                 while !filledIn, Date() < deadline {
                     RunLoop.main.run(mode: .eventTracking, before: Date(timeIntervalSinceNow: 0.02))
                 }

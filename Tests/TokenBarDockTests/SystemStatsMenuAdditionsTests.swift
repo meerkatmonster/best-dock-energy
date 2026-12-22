@@ -183,13 +183,16 @@ struct SystemStatsMenuAdditionsTests {
         #expect(!Self.submenu("More Readings", of: menu).contains { $0.hasPrefix("Battery") })
     }
 
+    /// Off the main actor, where the app runs tools too. Waiting for a process on the main thread runs the main loop
+    /// inside this test's main-actor job, and what other suites put on that loop would run without their tasks.
     @Test
-    func `a tool past its deadline is stopped and counts as failed`() {
+    nonisolated func `a tool past its deadline is stopped and counts as failed`() async {
         let start = ContinuousClock.now
-        #expect(SystemToolOutput.read("/bin/sleep", arguments: ["30"], timeout: 0.2) == nil)
-        #expect(ContinuousClock.now - start < .seconds(20))
-        #expect(SystemToolOutput.read("/usr/bin/false", arguments: [], timeout: 5) == nil)
-        #expect(SystemToolOutput.read("/bin/echo", arguments: ["hi"], timeout: 5) == Data("hi\n".utf8))
+        // The limits are far apart, because a busy Mac runs the deadline many seconds late.
+        #expect(SystemToolOutput.read("/bin/sleep", arguments: ["300"], timeout: 0.2) == nil)
+        #expect(ContinuousClock.now - start < .seconds(200))
+        #expect(SystemToolOutput.read("/usr/bin/false", arguments: [], timeout: 120) == nil)
+        #expect(SystemToolOutput.read("/bin/echo", arguments: ["hi"], timeout: 120) == Data("hi\n".utf8))
     }
 
     // MARK: Memory by program

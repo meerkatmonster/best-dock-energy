@@ -264,9 +264,9 @@ struct DockBarHelperProcessTests {
 
     @Test
     func `a helper that is slow to start gets longer for its first answer only`() throws {
-        // Starts after 0.4 s, then answers each request after 0.3 s.
-        let url = try Self.script("sleep 0.4; while read request; do sleep 0.3; echo \"fail noList\"; done")
-        let helper = try DockBarHelperProcess(executable: url, firstAnswerTimeout: 2, answerTimeout: 0.1)
+        // Answers the first request well after the ordinary limit, and the second one never.
+        let url = try Self.script("sleep 0.7; read request; echo \"fail noList\"; exec sleep 30")
+        let helper = try DockBarHelperProcess(executable: url, firstAnswerTimeout: 60, answerTimeout: 0.1)
         defer { helper.terminate() }
         #expect(helper.read(dockPID: 698) == .failed(.noDockList))
         #expect(helper.read(dockPID: 698) == nil)
