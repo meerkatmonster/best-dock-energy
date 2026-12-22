@@ -3318,3 +3318,6 @@
 "dock_usage_click_for_credits" = "Fes clic per veure els crèdits.";
 "dock_usage_credits_left" = "%@ crèdits disponibles";
 "dock_usage_credits" = "crèdits";
+"dock_usage_pace_runs_out" = "A aquest ritme, el límit «%1$@» s’esgota d’aquí a %2$@, %3$@ abans de reiniciar-se.";
+"dock_usage_pace_lasts" = "A aquest ritme, el límit «%@» dura fins que es reinicia.";
+"dock_usage_pace_both_last" = "A aquest ritme, tots dos límits duren fins que es reinicien.";

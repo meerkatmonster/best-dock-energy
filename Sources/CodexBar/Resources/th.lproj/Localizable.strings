@@ -3318,3 +3318,6 @@
 "dock_usage_click_for_credits" = "คลิกเพื่อดูเครดิต";
 "dock_usage_credits_left" = "เหลือ %@ เครดิต";
 "dock_usage_credits" = "เครดิต";
+"dock_usage_pace_runs_out" = "ด้วยอัตรานี้ ขีดจำกัด%1$@จะหมดในอีก %2$@ ก่อนรีเซ็ต %3$@";
+"dock_usage_pace_lasts" = "ด้วยอัตรานี้ ขีดจำกัด%@จะพอจนถึงเวลารีเซ็ต";
+"dock_usage_pace_both_last" = "ด้วยอัตรานี้ ขีดจำกัดทั้งสองจะพอจนถึงเวลารีเซ็ต";

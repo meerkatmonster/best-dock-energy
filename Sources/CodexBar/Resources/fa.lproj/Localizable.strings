@@ -3320,3 +3320,6 @@
 "dock_usage_click_for_credits" = "برای دیدن اعتبار کلیک کنید.";
 "dock_usage_credits_left" = "%@ اعتبار مانده";
 "dock_usage_credits" = "اعتبار";
+"dock_usage_pace_runs_out" = "با این روند، سقف «%1$@» تا %2$@ دیگر تمام می‌شود، %3$@ پیش از بازنشانی.";
+"dock_usage_pace_lasts" = "با این روند، سقف «%@» تا بازنشانی کافی است.";
+"dock_usage_pace_both_last" = "با این روند، هر دو سقف تا بازنشانی کافی‌اند.";

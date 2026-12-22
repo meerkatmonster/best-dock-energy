@@ -3320,3 +3320,6 @@
 "dock_usage_click_for_credits" = "Kliknij, aby zobaczyć kredyty.";
 "dock_usage_credits_left" = "pozostałe kredyty: %@";
 "dock_usage_credits" = "kredyty";
+"dock_usage_pace_runs_out" = "W tym tempie limit „%1$@” skończy się za %2$@, %3$@ przed resetem.";
+"dock_usage_pace_lasts" = "W tym tempie limit „%@” wystarczy do resetu.";
+"dock_usage_pace_both_last" = "W tym tempie oba limity wystarczą do resetu.";

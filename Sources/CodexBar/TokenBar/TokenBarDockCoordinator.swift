@@ -653,6 +653,11 @@ struct TokenBarUsageRow {
             sessionSpokenName: self.sessionLabel == sessionTitle ? nil : self.sessionLabel,
             weeklySpokenName: self.weeklyLabel == weeklyTitle ? nil : self.weeklyLabel,
             weeklySpokenModel: weeklyModel)
+        usage.session?.pace = self.details.sessionPace
+        // The pace is the regular week's; a model's week standing in for it has none.
+        if weeklyModel == nil {
+            usage.weekly?.pace = self.details.weeklyPace
+        }
         usage.credits = self.details.credits
         usage.reportsNoLimits = self.details.reportsNoLimits
         usage.notice = self.details.notice

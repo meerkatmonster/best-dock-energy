@@ -3316,3 +3316,6 @@
 "dock_usage_click_for_credits" = "クリックしてクレジットを表示。";
 "dock_usage_credits_left" = "残り%@クレジット";
 "dock_usage_credits" = "クレジット";
+"dock_usage_pace_runs_out" = "このペースでは「%1$@」の制限を%2$@後に使い切ります（リセットの%3$@前）。";
+"dock_usage_pace_lasts" = "このペースなら「%@」の制限はリセットまで持ちます。";
+"dock_usage_pace_both_last" = "このペースなら両方の制限がリセットまで持ちます。";

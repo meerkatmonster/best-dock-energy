@@ -3315,3 +3315,6 @@
 "dock_usage_click_for_credits" = "Klicka för krediter.";
 "dock_usage_credits_left" = "%@ krediter kvar";
 "dock_usage_credits" = "krediter";
+"dock_usage_pace_runs_out" = "I den här takten tar gränsen ”%1$@” slut om %2$@, %3$@ innan den nollställs.";
+"dock_usage_pace_lasts" = "I den här takten räcker gränsen ”%@” tills den nollställs.";
+"dock_usage_pace_both_last" = "I den här takten räcker båda gränserna tills de nollställs.";

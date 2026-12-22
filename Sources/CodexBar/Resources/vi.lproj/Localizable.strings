@@ -3317,3 +3317,6 @@
 "dock_usage_click_for_credits" = "Bấm để xem tín dụng.";
 "dock_usage_credits_left" = "còn %@ tín dụng";
 "dock_usage_credits" = "tín dụng";
+"dock_usage_pace_runs_out" = "Với tốc độ này, giới hạn %1$@ sẽ hết sau %2$@, trước khi đặt lại %3$@.";
+"dock_usage_pace_lasts" = "Với tốc độ này, giới hạn %@ đủ dùng đến khi đặt lại.";
+"dock_usage_pace_both_last" = "Với tốc độ này, cả hai giới hạn đủ dùng đến khi đặt lại.";

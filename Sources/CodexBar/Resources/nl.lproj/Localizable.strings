@@ -3313,3 +3313,6 @@
 "dock_usage_click_for_credits" = "Klik voor tegoed.";
 "dock_usage_credits_left" = "nog %@ credits";
 "dock_usage_credits" = "tegoed";
+"dock_usage_pace_runs_out" = "In dit tempo is de limiet ‘%1$@’ over %2$@ op, %3$@ voor de reset.";
+"dock_usage_pace_lasts" = "In dit tempo is de limiet ‘%@’ genoeg tot de reset.";
+"dock_usage_pace_both_last" = "In dit tempo zijn beide limieten genoeg tot de reset.";

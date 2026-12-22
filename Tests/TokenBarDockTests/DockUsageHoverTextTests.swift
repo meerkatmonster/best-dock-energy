@@ -3,8 +3,8 @@ import Foundation
 import Testing
 @testable import TokenBarDock
 
-/// What the usage panel's hover text and VoiceOver value say beyond the figures: missing limits and
-/// missing figures.
+/// What the usage panel's hover text and VoiceOver value say beyond the figures: missing limits, missing figures,
+/// and the pace.
 @MainActor
 struct DockUsageHoverTextTests {
     static let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -13,11 +13,17 @@ struct DockUsageHoverTextTests {
 
     static func window(
         left: Double,
-        resetsIn: TimeInterval? = nil) -> DockUsageWindow
+        resetsIn: TimeInterval? = nil,
+        runsOutIn: TimeInterval? = nil,
+        lasts: Bool = false) -> DockUsageWindow
     {
-        DockUsageWindow(
+        let hasPace = lasts || runsOutIn != nil
+        return DockUsageWindow(
             percentLeft: left,
-            resetsAt: resetsIn.map { self.now.addingTimeInterval($0) })
+            resetsAt: resetsIn.map { self.now.addingTimeInterval($0) },
+            pace: hasPace ? DockUsagePace(
+                runsOutAt: runsOutIn.map { self.now.addingTimeInterval($0) },
+                expectedPercentUsed: 50) : nil)
     }
 
     static func codex(
@@ -105,5 +111,54 @@ struct DockUsageHoverTextTests {
         #expect(message([], tiles: 1) == "No usage yet")
         codex.credits = DockCreditBalance(amount: "12", shortAmount: "12")
         #expect(message([codex], tiles: 2) == nil)
+    }
+
+    // MARK: - Pace
+
+    @Test
+    func `the limit that runs out first is named with how long before its reset`() {
+        let weekly = Self.window(
+            left: 38, resetsIn: 3 * Self.day + 9 * Self.hour, runsOutIn: Self.day + 6 * Self.hour)
+        #expect(Self
+            .text(Self.codex(session: Self.window(left: 82, resetsIn: 7200, lasts: true), weekly: weekly)) == """
+            Codex: session 82% left (resets in 2 hr), weekly 38% left (resets in 3 days 9 hr). \
+            At this pace the weekly limit runs out in 1 day 6 hr, 2 days 3 hr before it resets. \
+            Updated 2 min ago.
+            """)
+        // Both run out: the sooner one.
+        let session = Self.window(left: 10, resetsIn: 7200, runsOutIn: 1800)
+        let both = Self.text(Self.codex(session: session, weekly: weekly))
+        #expect(both.contains("At this pace the session limit runs out in 30 min, 1 hr 30 min before it resets."))
+        #expect(!both.contains("weekly limit runs out"))
+    }
+
+    @Test
+    func `limits that last are said to, for the windows with a forecast`() {
+        let session = Self.window(left: 82, resetsIn: 7200, lasts: true)
+        let weekly = Self.window(left: 60, resetsIn: Self.day, lasts: true)
+        #expect(Self.text(Self.codex(session: session, weekly: weekly))
+            .contains("At this pace both limits last until they reset."))
+        #expect(Self.text(Self.codex(session: Self.window(left: 100, resetsIn: 9000), weekly: weekly))
+            .contains("At this pace the weekly limit lasts until it resets."))
+        #expect(!Self.text(Self.codex(session: Self.window(left: 82, resetsIn: 7200))).contains("pace"))
+        // The week that stands in is a model's own, and named so.
+        var claude = Self.codex(weekly: weekly)
+        claude.weeklySpokenModel = "Fable"
+        #expect(Self.text(claude).contains("At this pace the weekly (Fable) limit lasts until it resets."))
+    }
+
+    @Test
+    func `there is no forecast from old or failed figures, or once its moment has passed`() {
+        let weekly = Self.window(left: 5, resetsIn: Self.day, runsOutIn: Self.hour)
+        var provider = Self.codex(weekly: weekly)
+        #expect(Self.text(provider).contains("pace"))
+        provider.updatedAt = Self.now.addingTimeInterval(-11 * 60)
+        #expect(!Self.text(provider).contains("pace"))
+        provider.updatedAt = Self.now
+        provider.isStale = true
+        #expect(!Self.text(provider).contains("pace"))
+        #expect(!Self.text(Self.codex(weekly: Self.window(left: 5, resetsIn: Self.day, runsOutIn: -60)))
+            .contains("pace"))
+        #expect(!Self.text(Self.codex(weekly: Self.window(left: 5, resetsIn: -60, lasts: true))).contains("pace"))
     }
 }

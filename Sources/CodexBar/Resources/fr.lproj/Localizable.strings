@@ -3316,3 +3316,6 @@
 "dock_usage_click_for_credits" = "Cliquez pour voir les crédits.";
 "dock_usage_credits_left" = "%@ crédits restants";
 "dock_usage_credits" = "crédits";
+"dock_usage_pace_runs_out" = "À ce rythme, la limite « %1$@ » est épuisée dans %2$@, %3$@ avant sa réinitialisation.";
+"dock_usage_pace_lasts" = "À ce rythme, la limite « %@ » tient jusqu’à sa réinitialisation.";
+"dock_usage_pace_both_last" = "À ce rythme, les deux limites tiennent jusqu’à leur réinitialisation.";

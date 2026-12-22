@@ -2,13 +2,15 @@ import CodexBarCore
 import Foundation
 import TokenBarDock
 
-/// What a row of the usage panel says beyond its two figures: a credit balance and why there are no figures. Everything
-/// comes from what the store already holds in memory.
+/// What a row of the usage panel says beyond its two figures: a credit balance, why there are no figures, and where
+/// the present pace leads. Everything comes from what the store already holds in memory.
 @MainActor
 struct TokenBarUsageDetails {
     var reportsNoLimits = false
     var notice: String?
     var credits: DockCreditBalance?
+    var sessionPace: DockUsagePace?
+    var weeklyPace: DockUsagePace?
 }
 
 extension TokenBarUsageDetails {
@@ -18,6 +20,8 @@ extension TokenBarUsageDetails {
         self.notice = store.tokenBarMissingCLINotice(for: provider)?.title
         guard let snapshot else { return }
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
+        self.sessionPace = Self.pace(of: snapshot.primary, slot: .session, provider, snapshot, store)
+        self.weeklyPace = Self.pace(of: snapshot.secondary, slot: .weekly, provider, snapshot, store)
     }
 
     // MARK: - Credits
@@ -52,5 +56,62 @@ extension TokenBarUsageDetails {
         }
         let amount = remaining < 0.01 ? "<0.01" : UsageFormatter.creditsNumberString(from: remaining)
         return DockCreditBalance(amount: amount, shortAmount: short)
+    }
+
+    // MARK: - Pace
+
+    /// The forecast upstream's menu and pace warnings make, judged when the figures were fetched.
+    private static func pace(
+        of window: RateWindow?,
+        slot: DockUsageWindowKind,
+        _ provider: UsageProvider,
+        _ snapshot: UsageSnapshot,
+        _ store: UsageStore) -> DockUsagePace?
+    {
+        guard let window = window?.measured else { return nil }
+        let now = snapshot.updatedAt
+        let kind = self.paceKind(of: window, slot: slot, provider, snapshot, store)
+        let pace: UsagePace? = switch kind {
+        case .session:
+            window.isSyntheticPlaceholder
+                ? nil : UsagePaceText.sessionPace(provider: provider, window: window, now: now)
+        case .weekly:
+            store.weeklyPace(
+                provider: provider, window: window, dataConfidence: snapshot.dataConfidence, now: now)
+        }
+        return pace.flatMap {
+            self.dockPace($0, window: window, now: now)
+        }
+    }
+
+    /// Whether a window is judged as a session or as a week.
+    private static func paceKind(
+        of window: RateWindow,
+        slot: DockUsageWindowKind,
+        _ provider: UsageProvider,
+        _ snapshot: UsageSnapshot,
+        _ store: UsageStore) -> DockUsageWindowKind
+    {
+        // Provider-specific by design: a Codex plan without a session limit reports its week in the first position,
+        // and only upstream's Codex projection says which window is which.
+        guard provider == .codex else { return slot }
+        let projection = store.codexConsumerProjection(
+            surface: .liveCard, snapshotOverride: snapshot, now: snapshot.updatedAt)
+        if projection.sourceRateWindow(for: .session) == window { return .session }
+        return projection.sourceRateWindow(for: .weekly) == window ? .weekly : slot
+    }
+
+    /// Nil when the pace says nothing definite: it neither lasts nor clearly runs out before the reset.
+    static func dockPace(_ pace: UsagePace, window: RateWindow, now: Date) -> DockUsagePace? {
+        guard let resetsAt = window.resetsAt, resetsAt > now else { return nil }
+        if pace.willLastToReset { return DockUsagePace(expectedPercentUsed: pace.expectedUsedPercent) }
+        // The same test as the pace warnings, so the panel and a warning never disagree.
+        guard PredictivePaceWarningNotificationLogic.shouldNotify(pace: pace), let eta = pace.etaSeconds
+        else { return nil }
+        let runsOutAt = now.addingTimeInterval(eta)
+        guard resetsAt.timeIntervalSince(runsOutAt) >= 60 else { return nil }
+        return DockUsagePace(
+            runsOutAt: runsOutAt,
+            expectedPercentUsed: pace.expectedUsedPercent)
     }
 }

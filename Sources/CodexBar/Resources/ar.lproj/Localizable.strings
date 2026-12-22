@@ -3320,3 +3320,6 @@
 "dock_usage_click_for_credits" = "انقر لعرض الرصيد.";
 "dock_usage_credits_left" = "الرصيد المتبقي: %@";
 "dock_usage_credits" = "رصيد";
+"dock_usage_pace_runs_out" = "بهذه الوتيرة ينفد حد «%1$@» بعد %2$@، أي قبل إعادة ضبطه بمدة %3$@.";
+"dock_usage_pace_lasts" = "بهذه الوتيرة يكفي حد «%@» حتى إعادة ضبطه.";
+"dock_usage_pace_both_last" = "بهذه الوتيرة يكفي الحدّان حتى إعادة ضبطهما.";

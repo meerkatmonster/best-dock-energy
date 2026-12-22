@@ -3314,3 +3314,6 @@
 "dock_usage_click_for_credits" = "Für Guthaben klicken.";
 "dock_usage_credits_left" = "%@ Credits übrig";
 "dock_usage_credits" = "Guthaben";
+"dock_usage_pace_runs_out" = "Bei diesem Tempo ist das Limit „%1$@“ in %2$@ aufgebraucht, %3$@ vor dem Reset.";
+"dock_usage_pace_lasts" = "Bei diesem Tempo reicht das Limit „%@“ bis zum Reset.";
+"dock_usage_pace_both_last" = "Bei diesem Tempo reichen beide Limits bis zum Reset.";

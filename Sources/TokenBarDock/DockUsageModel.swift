@@ -5,10 +5,13 @@ public struct DockUsageWindow: Equatable, Sendable {
     /// Remaining quota, clamped to `0...100`.
     public var percentLeft: Double
     public var resetsAt: Date?
+    /// Where the present pace leads. Nil when it is too early to say, or nothing is known.
+    public var pace: DockUsagePace?
 
-    public init(percentLeft: Double, resetsAt: Date? = nil) {
+    public init(percentLeft: Double, resetsAt: Date? = nil, pace: DockUsagePace? = nil) {
         self.percentLeft = min(100, max(0, percentLeft.isFinite ? percentLeft : 0))
         self.resetsAt = resetsAt
+        self.pace = pace
     }
 
     public var percentUsed: Double {
@@ -34,6 +37,19 @@ public struct DockUsageWindow: Equatable, Sendable {
         let left = Double(showsUsed ? 100 - shown : shown)
         if left <= 0 { return .exhausted }
         return left <= DockUsageLevel.criticalThreshold ? .critical : .normal
+    }
+}
+
+/// Whether a quota window lasts until it resets if use goes on as it has, judged when the figures were fetched.
+public struct DockUsagePace: Equatable, Sendable {
+    /// When the quota runs out, before its reset. Nil when it lasts. A date, so the sentence stays right as it ages.
+    public var runsOutAt: Date?
+    /// How much of the quota an even pace would have used by now, `0...100`.
+    public var expectedPercentUsed: Double
+
+    public init(runsOutAt: Date? = nil, expectedPercentUsed: Double) {
+        self.runsOutAt = runsOutAt
+        self.expectedPercentUsed = min(100, max(0, expectedPercentUsed.isFinite ? expectedPercentUsed : 0))
     }
 }
 
@@ -352,8 +368,8 @@ public enum DockUsageFormatting {
         }
     }
 
-    /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left to how
-    /// fresh it is: limits, limits not reported, age.
+    /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left, through
+    /// where that leads, to how fresh it is: limits, limits not reported, pace, age.
     public static func summary(for snapshot: DockPanelSnapshot, now: Date = Date()) -> String {
         guard !snapshot.providers.isEmpty else { return snapshot.emptyText }
         return snapshot.providers
@@ -392,6 +408,7 @@ public enum DockUsageFormatting {
             notes += windows.filter { provider.omitsWindow($0, now: now) }
                 .map { self.noLimitDescription($0, provider: provider) }
         }
+        notes += self.paceSentences(for: provider, in: snapshot, now: now)
         notes.append(self.freshness(of: provider, now: now))
         let detail = notes.filter { !$0.isEmpty }.joined(separator: " ")
         guard let reading else { return detail }
@@ -434,6 +451,41 @@ public enum DockUsageFormatting {
             window.shownPercent(showsUsed: snapshot.showsUsed))
         guard let resetsAt = window.resetsAt else { return text }
         return DockUsageText.format("dock_usage_with_reset", text, self.resetDescription(at: resetsAt, now: now))
+    }
+
+    // MARK: - Pace
+
+    /// Whether the limits last at this pace: the one that runs out first, or that those with a forecast last. Empty
+    /// when nothing is known, and for figures that are out of date.
+    static func paceSentences(
+        for provider: DockProviderUsage,
+        in snapshot: DockPanelSnapshot,
+        now: Date) -> [String]
+    {
+        guard !provider.isOutdated(now: now) else { return [] }
+        let windows: [DockUsageWindowKind] = [.session, .weekly]
+        let forecasts = windows.compactMap { kind -> (name: String, pace: DockUsagePace, resetsAt: Date)? in
+            guard let window = provider.window(kind), let pace = window.pace,
+                  let resetsAt = window.resetsAt, resetsAt > now
+            else { return nil }
+            return (self.limitName(kind, provider: provider, in: snapshot), pace, resetsAt)
+        }
+        let runningOut = forecasts.filter { $0.pace.runsOutAt != nil }
+            .min { ($0.pace.runsOutAt ?? .distantFuture) < ($1.pace.runsOutAt ?? .distantFuture) }
+        if let runningOut, let runsOutAt = runningOut.pace.runsOutAt {
+            // Already past: the figures predate it, and only the next refresh can say more.
+            guard runsOutAt > now else { return [] }
+            return [DockUsageText.format(
+                "dock_usage_pace_runs_out",
+                runningOut.name,
+                self.wordCountdown(runsOutAt.timeIntervalSince(now)),
+                self.wordCountdown(runningOut.resetsAt.timeIntervalSince(runsOutAt)))]
+        }
+        switch forecasts.count {
+        case 0: return []
+        case 1: return [DockUsageText.format("dock_usage_pace_lasts", forecasts[0].name)]
+        default: return [DockUsageText.string("dock_usage_pace_both_last")]
+        }
     }
 
     /// Why a window a fresh reading left out is missing. The session and weekly sentences are only used for windows

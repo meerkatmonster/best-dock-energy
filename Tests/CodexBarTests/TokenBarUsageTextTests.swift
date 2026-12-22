@@ -47,7 +47,7 @@ struct TokenBarUsageTextTests {
                 if !Self.punctuationOnly.contains(key), !Self.sameWord.contains("\(language) \(key)") {
                     #expect(text != english, "\(language) \(key)")
                 }
-                for placeholder in ["%@", "%1$@", "%2$@", "%2$d"] {
+                for placeholder in ["%@", "%1$@", "%2$@", "%3$@", "%2$d", "%d"] {
                     #expect(text.contains(placeholder) == english.contains(placeholder), "\(language) \(key)")
                 }
             }

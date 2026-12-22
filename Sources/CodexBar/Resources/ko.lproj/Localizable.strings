@@ -3284,3 +3284,6 @@
 "dock_usage_click_for_credits" = "클릭하여 크레딧을 확인하세요.";
 "dock_usage_credits_left" = "크레딧 %@ 남음";
 "dock_usage_credits" = "크레딧";
+"dock_usage_pace_runs_out" = "이 속도라면 %1$@ 한도가 %2$@ 후, 초기화 %3$@ 전에 소진됩니다.";
+"dock_usage_pace_lasts" = "이 속도라면 %@ 한도가 초기화될 때까지 충분합니다.";
+"dock_usage_pace_both_last" = "이 속도라면 두 한도 모두 초기화될 때까지 충분합니다.";

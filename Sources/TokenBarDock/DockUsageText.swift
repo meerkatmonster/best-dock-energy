@@ -43,6 +43,10 @@ public enum DockUsageText {
         "dock_usage_credits_left": "%@ credits left",
         // Drawn beside a balance.
         "dock_usage_credits": "credits",
+        // Where the present pace leads. The first argument is a window's name, such as "weekly".
+        "dock_usage_pace_runs_out": "At this pace the %1$@ limit runs out in %2$@, %3$@ before it resets.",
+        "dock_usage_pace_lasts": "At this pace the %@ limit lasts until it resets.",
+        "dock_usage_pace_both_last": "At this pace both limits last until they reset.",
     ]
 
     /// Count phrases in English, singular and general. The app's plural table holds each language's forms.

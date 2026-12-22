@@ -148,4 +148,64 @@ struct TokenBarUsageDetailsTests {
             #expect(text == "Codex: Install the Codex CLI to see usage", "\(text)")
         }
     }
+
+    // MARK: - Pace
+
+    @Test
+    func `a session that runs out early says when, and a week that lasts does not add to it`() throws {
+        let snapshot = Self.snapshot(
+            Self.window(used: 80, minutes: 300, resetsIn: 150 * 60),
+            Self.window(used: 20, minutes: 10080, resetsIn: 3.5 * Self.day))
+        let row = Self.row(.claude, snapshot, store: Self.store())
+        let session = try #require(row.details.sessionPace)
+        #expect(session.runsOutAt == Self.now.addingTimeInterval(37.5 * 60))
+        #expect(session.expectedPercentUsed == 50)
+        #expect(row.details.weeklyPace == DockUsagePace(expectedPercentUsed: 50))
+        let text = Self.text(row)
+        #expect(
+            text.contains("At this pace the session limit runs out in 37 min, 1 hr 52 min before it resets."),
+            "\(text)")
+    }
+
+    @Test
+    func `a Codex week reported in the first position is judged as a week`() throws {
+        let snapshot = Self.snapshot(Self.window(used: 62, minutes: 10080, resetsIn: 3.5 * Self.day))
+        let pace = try #require(Self.row(.codex, snapshot, store: Self.store()).details.sessionPace)
+        #expect(pace.runsOutAt != nil)
+    }
+
+    @Test
+    func `too early, exhausted, placeholder and undated windows have no pace`() {
+        let store = Self.store()
+        let windows = [
+            Self.window(used: 5, minutes: 300, resetsIn: 295 * 60),
+            Self.window(used: 100, minutes: 300, resetsIn: 150 * 60),
+            Self.window(used: 0, minutes: 300, resetsIn: 150 * 60, placeholder: true),
+            Self.window(used: 50, minutes: 300, resetsIn: nil),
+        ]
+        for window in windows {
+            #expect(Self.row(.claude, Self.snapshot(window), store: store).details.sessionPace == nil)
+        }
+    }
+
+    @Test
+    func `an uncertain forecast and a near tie with the reset say nothing`() {
+        let window = Self.window(used: 70, minutes: 300, resetsIn: 3600)
+        func pace(eta: TimeInterval, probability: Double?) -> DockUsagePace? {
+            TokenBarUsageDetails.dockPace(
+                UsagePace(
+                    stage: .ahead,
+                    deltaPercent: 10,
+                    expectedUsedPercent: 60,
+                    actualUsedPercent: 70,
+                    etaSeconds: eta,
+                    willLastToReset: false,
+                    runOutProbability: probability),
+                window: window,
+                now: Self.now)
+        }
+        #expect(pace(eta: 1800, probability: 0.8) != nil)
+        #expect(pace(eta: 1800, probability: 0.3) == nil)
+        #expect(pace(eta: 3570, probability: nil) == nil)
+    }
 }

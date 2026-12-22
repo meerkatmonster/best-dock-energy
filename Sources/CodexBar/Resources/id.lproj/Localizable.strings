@@ -3318,3 +3318,6 @@
 "dock_usage_click_for_credits" = "Klik untuk melihat kredit.";
 "dock_usage_credits_left" = "sisa %@ kredit";
 "dock_usage_credits" = "kredit";
+"dock_usage_pace_runs_out" = "Dengan laju ini, batas %1$@ habis dalam %2$@, %3$@ sebelum direset.";
+"dock_usage_pace_lasts" = "Dengan laju ini, batas %@ cukup sampai direset.";
+"dock_usage_pace_both_last" = "Dengan laju ini, kedua batas cukup sampai direset.";

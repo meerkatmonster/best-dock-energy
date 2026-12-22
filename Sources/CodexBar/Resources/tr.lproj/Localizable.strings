@@ -3319,3 +3319,6 @@
 "dock_usage_click_for_credits" = "Krediler için tıklayın.";
 "dock_usage_credits_left" = "%@ kredi kaldı";
 "dock_usage_credits" = "kredi";
+"dock_usage_pace_runs_out" = "Bu hızla %1$@ sınırı %2$@ sonra, sıfırlanmasından %3$@ önce biter.";
+"dock_usage_pace_lasts" = "Bu hızla %@ sınırı sıfırlanana kadar yeter.";
+"dock_usage_pace_both_last" = "Bu hızla iki sınır da sıfırlanana kadar yeter.";

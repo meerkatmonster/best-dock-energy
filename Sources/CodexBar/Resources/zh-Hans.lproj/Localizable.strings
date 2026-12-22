@@ -3308,3 +3308,6 @@
 "dock_usage_click_for_credits" = "点按查看额度。";
 "dock_usage_credits_left" = "剩余 %@ 额度";
 "dock_usage_credits" = "额度";
+"dock_usage_pace_runs_out" = "按此速度，%1$@限额将在%2$@后用完，比重置早%3$@。";
+"dock_usage_pace_lasts" = "按此速度，%@限额可以用到重置。";
+"dock_usage_pace_both_last" = "按此速度，两项限额都可以用到重置。";

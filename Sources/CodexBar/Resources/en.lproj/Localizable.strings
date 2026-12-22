@@ -3321,3 +3321,6 @@
 "dock_usage_click_for_credits" = "Click for credits.";
 "dock_usage_credits_left" = "%@ credits left";
 "dock_usage_credits" = "credits";
+"dock_usage_pace_runs_out" = "At this pace the %1$@ limit runs out in %2$@, %3$@ before it resets.";
+"dock_usage_pace_lasts" = "At this pace the %@ limit lasts until it resets.";
+"dock_usage_pace_both_last" = "At this pace both limits last until they reset.";

@@ -3294,3 +3294,6 @@
 "dock_usage_click_for_credits" = "按一下以檢視點數。";
 "dock_usage_credits_left" = "剩餘 %@ 點數";
 "dock_usage_credits" = "點數";
+"dock_usage_pace_runs_out" = "依此速度，%1$@限額將在%2$@後用完，比重置早%3$@。";
+"dock_usage_pace_lasts" = "依此速度，%@限額可以用到重置。";
+"dock_usage_pace_both_last" = "依此速度，兩項限額都可以用到重置。";
