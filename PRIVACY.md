@@ -3,6 +3,9 @@
 Last updated: 21 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
 [this repository's Releases](https://github.com/meerkatmonster/best-dock-energy/releases).
 
+> **This page describes the next version.** For 1.0.3, the version you can download now, read
+> [the statement of 1.0.3](https://github.com/meerkatmonster/best-dock-energy/blob/bde-v1.0.3/PRIVACY.md).
+
 Best Dock Energy is a free, open-source Mac app. This statement says, in plain language, what it reads, where it connects
 and what it keeps. Its [source code](https://github.com/meerkatmonster/best-dock-energy) is the final word.
 

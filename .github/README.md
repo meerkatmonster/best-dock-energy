@@ -32,6 +32,9 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 
 ## Install
 
+> **This page describes the next version.** For 1.0.3, the version you can download now, read
+> [the README of 1.0.3](https://github.com/meerkatmonster/best-dock-energy/blob/bde-v1.0.3/.github/README.md).
+
 1. Download the latest `.dmg` from [Releases](https://github.com/meerkatmonster/best-dock-energy/releases/latest).
    To check that the download is complete, put `SHA256SUMS.txt` from the same page in the same folder and run
    `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there. To check who made it, see
