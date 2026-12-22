@@ -467,29 +467,27 @@ final class DockUsageContentView: DockPanelContentView {
             self.drawCompactGrid(in: layout.usage, now: now)
         } else if let session = layout.session, let weekly = layout.weekly {
             self.drawSeparators(layout)
-            let countdowns = self.countdownPlacement(now: now)
             // From the badge's left edge to the half's right: the badge itself keeps clear of the notice.
             let badgeHalfMaxX = (layout.badgeHalf == .session ? session : weekly).maxX
             let reserve = layout.badge.map { badgeHalfMaxX - $0.minX + 3 * self.metrics.scale }
-            let headerStyle = self.headerStyle(in: layout)
+            let style = DockUsageHalfStyle(
+                reservesHeader: layout.badge != nil,
+                header: self.headerStyle(in: layout),
+                countdowns: self.countdownPlacement(now: now))
             self.drawHalf(
                 .session,
                 title: self.snapshot.sessionTitle,
                 in: session,
                 trailingReserve: layout.badgeHalf == .session ? reserve : nil,
-                reservesHeader: layout.badge != nil,
-                headerStyle: headerStyle,
-                countdowns: countdowns,
+                style: style,
                 now: now)
             self.drawHalf(
                 .weekly,
                 title: self.snapshot.weeklyTitle,
                 in: weekly,
                 trailingReserve: layout.badgeHalf == .weekly ? reserve : nil,
-                reservesHeader: layout.badge != nil,
-                headerStyle: headerStyle,
+                style: style,
                 hiddenCount: self.hiddenProviderCount,
-                countdowns: countdowns,
                 now: now)
         }
         if let agents {
@@ -776,20 +774,18 @@ final class DockUsageContentView: DockPanelContentView {
         title: String,
         in rect: CGRect,
         trailingReserve: CGFloat? = nil,
-        reservesHeader: Bool = false,
-        headerStyle: DockUsageHeaderStyle,
+        style: DockUsageHalfStyle,
         hiddenCount: Int = 0,
-        countdowns: DockCountdownPlacement,
         now: Date)
     {
-        let half = self.halfLayout(in: rect, reservesHeader: reservesHeader)
+        let half = self.halfLayout(in: rect, reservesHeader: style.reservesHeader)
         if let headerRect = half.header {
             var available = min(rect.width - (trailingReserve ?? 0), self.clearingNotice(headerRect).width)
             if let more = self.hiddenCountText(hiddenCount) {
                 more.draw(at: CGPoint(x: rect.minX + available - more.size().width, y: headerRect.minY))
                 available -= more.size().width + 3 * self.metrics.scale
             }
-            let header = self.usageHeaderText(title, style: headerStyle)
+            let header = self.usageHeaderText(title, style: style.header)
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(rect: CGRect(x: rect.minX, y: rect.minY, width: max(0, available), height: rect.height))
                 .addClip()
@@ -797,14 +793,14 @@ final class DockUsageContentView: DockPanelContentView {
             NSGraphicsContext.restoreGraphicsState()
         }
 
-        let style = DockUsageRowStyle(
-            isLarge: half.isLarge, numberSize: self.halvesNumberSize(half), countdowns: countdowns)
+        let rowStyle = DockUsageRowStyle(
+            isLarge: half.isLarge, numberSize: self.halvesNumberSize(half), countdowns: style.countdowns)
         for (provider, row) in zip(self.snapshot.providers, half.rows) {
             self.drawRow(
                 provider: provider,
                 kind: kind,
                 in: row,
-                style: style,
+                style: rowStyle,
                 now: now)
         }
     }
@@ -948,53 +944,6 @@ final class DockUsageContentView: DockPanelContentView {
         let baseline = textArea.midY - DockPanelContentView.roundedDigitFont(ofSize: numberSize, weight: .bold)
             .capHeight / 2
         label.draw(at: CGPoint(x: textArea.maxX - label.size().width, y: baseline + font.descender))
-    }
-
-    private func drawIcon(for provider: DockProviderUsage, in rect: CGRect) {
-        // The panel is always dark (every background style sets darkAqua), whatever the system appearance, so icons
-        // that pick a variant by appearance, and the template tint below, must draw as on dark.
-        guard let dark = NSAppearance(named: .darkAqua) else {
-            self.drawIconInCurrentAppearance(for: provider, in: rect)
-            return
-        }
-        dark.performAsCurrentDrawingAppearance {
-            self.drawIconInCurrentAppearance(for: provider, in: rect)
-        }
-    }
-
-    private func drawIconInCurrentAppearance(for provider: DockProviderUsage, in rect: CGRect) {
-        guard let image = provider.icon, image.size.width > 0, image.size.height > 0 else {
-            // No artwork: a dot in the provider's colour still tells the rows apart.
-            let side = rect.width * 0.62
-            provider.tint.setFill()
-            NSBezierPath(ovalIn: CGRect(
-                x: rect.midX - side / 2,
-                y: rect.midY - side / 2,
-                width: side,
-                height: side)).fill()
-            return
-        }
-
-        let fit = min(rect.width / image.size.width, rect.height / image.size.height)
-        let size = CGSize(width: image.size.width * fit, height: image.size.height * fit)
-        let target = CGRect(
-            x: rect.midX - size.width / 2,
-            y: rect.midY - size.height / 2,
-            width: size.width,
-            height: size.height)
-
-        guard image.isTemplate, let context = NSGraphicsContext.current?.cgContext else {
-            image.draw(in: target, from: .zero, operation: .sourceOver, fraction: 1)
-            return
-        }
-        // Tint the template inside its own layer so the fill only lands on the glyph's pixels.
-        context.saveGState()
-        context.beginTransparencyLayer(in: target, auxiliaryInfo: nil)
-        image.draw(in: target, from: .zero, operation: .sourceOver, fraction: 1)
-        NSColor.labelColor.withAlphaComponent(0.9).setFill()
-        target.fill(using: .sourceAtop)
-        context.endTransparencyLayer()
-        context.restoreGState()
     }
 }
 
@@ -1150,6 +1099,13 @@ struct DockHalfLayout: Equatable {
     var header: CGRect?
     var rows: [CGRect]
     var isLarge: Bool
+}
+
+/// What both halves of a panel share.
+struct DockUsageHalfStyle {
+    var reservesHeader: Bool
+    var header: DockUsageHeaderStyle
+    var countdowns: DockCountdownPlacement
 }
 
 /// What all rows of a half share.
