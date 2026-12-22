@@ -1308,6 +1308,8 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   - The copy that exits has not started its panels or touched the pause journal. If agents are paused, the clean
     copy takes the journal over at launch, within the crash helper's 60-second window.
 
+  A child process that exits at the very moment of the signal makes macOS hand over the child's pid instead of the
+  sender's; the log then says the sender is unknown rather than naming the child.
   Every unexpected SIGTERM is logged with its sender's pid, name and path (`TerminationSignalSender`), because Token
   Bar re-sends SIGTERM to itself after saving and launchd then names Best Dock Energy as the sender. Both kinds of line are
   logged at error level, so the unified log keeps them:

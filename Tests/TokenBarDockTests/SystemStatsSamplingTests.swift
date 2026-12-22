@@ -285,12 +285,18 @@ struct SystemStatsMonitorTests {
     @Test
     func `the menu gets a full reading even when the strip samples nothing`() async throws {
         let fake = FakeSensors()
-        let monitor = SystemStatsMonitor(interval: 1000, reader: SystemStatsReader(sensors: fake.sensors))
+        var sensors = fake.sensors
+        // Each sample reads the clock once, first. Advancing it there, on the sampling queue, puts two seconds
+        // between the samples whenever they run; advancing it from the main actor raced the second one.
+        sensors.uptime = {
+            fake.advance()
+            return fake.uptime
+        }
+        let monitor = SystemStatsMonitor(interval: 1000, reader: SystemStatsReader(sensors: sensors))
         let readings = try await withCheckedThrowingContinuation { continuation in
             var collected: [SystemStatsSnapshot] = []
             monitor.sampleForMenu { snapshot in
                 collected.append(snapshot)
-                fake.advance()
                 // The first has no CPU baseline, so a second follows.
                 if collected.count == 2 {
                     continuation.resume(returning: collected)
