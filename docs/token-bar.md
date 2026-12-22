@@ -137,7 +137,8 @@ meanwhile.
 **Dragging.** Either panel stays where it is dropped, through setting changes, a Dock that changes and a relaunch.
 Dropped near an end of the Dock it attaches there, and if the other panel is at that end the two swap. Side does the
 same. What was done last wins, and the other panel moves only when its place is needed: once swapped, it stays
-(`DockPanelPreferences.placeUsage(at:)`, `placeWidgets(at:)`). The widget strip takes the end the usage panel leaves,
+(`DockPanelPreferences.placeUsage(at:)`, `placeWidgets(at:)`). A panel wider than the room at that end narrows to fit it;
+an end without room for one icon, or for the full width when the panels must not narrow, takes none. The widget strip takes the end the usage panel leaves,
 and gets a place of its own, stored in `tokenBarDockWidgetsPlacement`, only when it is moved itself or would otherwise
 follow the usage panel. The panels never cover each other: one dragged along the edge steps aside for one attached to
 the Dock, and of two dragged ones the strip steps aside. Its stored place is kept, so it returns once there is room. A

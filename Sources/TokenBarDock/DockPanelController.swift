@@ -763,6 +763,13 @@ public final class DockPanelController {
         return DockWidgetLayout.length(for: [first], metrics: geometry.metrics, edge: geometry.preferences.edge)
     }
 
+    /// The shortest the panel may become to fit at an end of the Dock it is dropped at; nil when it needs all of its
+    /// length there.
+    private func shortestLength(geometry: DockGeometry) -> CGFloat? {
+        guard self.content == .usage else { return self.shortestWidgetLength(geometry: geometry) }
+        return self.configuration.shrinksWhenCrowded ? geometry.metrics.length(tiles: 1) : nil
+    }
+
     private static let animationDuration: TimeInterval = 0.2
 
     private var isAnimating: Bool {
@@ -965,7 +972,7 @@ public final class DockPanelController {
         let placement = DockPanelPlacementResolver.placement(
             forDraggedFrame: self.panel.frame,
             length: self.currentLength,
-            shortensTo: self.shortestWidgetLength(geometry: geometry),
+            shortensTo: self.shortestLength(geometry: geometry),
             geometry: geometry)
         if placement == self.configuration.placement {
             self.relayout(animated: true)

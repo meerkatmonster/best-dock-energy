@@ -346,6 +346,60 @@ struct DockPanelPairTests {
         #expect(relaunched.widgets.frame == strip)
     }
 
+    @Test(arguments: [1000, 1200, 1300, 1400] as [CGFloat])
+    func `beside a long Dock a usage panel dragged off its end can be dropped back there`(length: CGFloat) async {
+        let (world, pair) = await DockPanelPair.shown(length: length)
+        defer { pair.hide() }
+        let attached = pair.usage.frame
+        let strip = pair.widgets.frame
+        for end in [DockPanelPlacement.dockTrailing, .dockLeading] {
+            // Off the end, into the space above the Dock: wide again.
+            pair.drop(pair.usage, at: 700)
+            #expect(pair.preferences.usagePlacement.isFree)
+            #expect(pair.usage.frame.width > attached.width || length <= 1200)
+            pair.drop(pair.usage, at: end)
+            #expect(pair.preferences.usagePlacement == end)
+            #expect(pair.usage.frame.width == attached.width)
+            #expect(pair.usage.frame.minY == attached.minY)
+            #expect(world.bar.map(pair.usage.frame.intersects) == false)
+            #expect(!pair.overlaps)
+        }
+        // At the strip's end the two swapped, and swap back.
+        pair.drop(pair.usage, at: DockPanelPlacement.dockTrailing)
+        #expect(pair.usage.frame == attached)
+        #expect(pair.widgets.frame == strip)
+    }
+
+    @Test
+    func `beside a long Dock a usage panel attaches only near its end`() async {
+        let (_, pair) = await DockPanelPair.shown(length: 1300)
+        defer { pair.hide() }
+        pair.drop(pair.usage, at: 700)
+        let corner = DockPanelPair.builtIn.frame.maxX - DockPanelPlacementResolver.screenMargin - pair.usage.frame.width
+        pair.drop(pair.usage, at: corner - DockPanelPlacementResolver.snapDistance - 5)
+        #expect(pair.preferences.usagePlacement.isFree)
+        pair.drop(pair.usage, at: corner - DockPanelPlacementResolver.snapDistance + 5)
+        #expect(pair.preferences.usagePlacement == .dockTrailing)
+    }
+
+    @Test
+    func `an end of the Dock with no room for the usage panel still refuses it`() async {
+        // Fourteen points beside the Dock: not one icon fits.
+        let (_, crowded) = await DockPanelPair.shown(length: 1650)
+        defer { crowded.hide() }
+        crowded.drop(crowded.usage, at: 700)
+        crowded.drop(crowded.usage, at: 1710)
+        #expect(crowded.preferences.usagePlacement.isFree)
+
+        // Room for some of it, but the user chose that it keeps its width.
+        let (_, wide) = await DockPanelPair.shown(length: 1300)
+        defer { wide.hide() }
+        wide.preferences.shrinksWhenCrowded = false
+        wide.drop(wide.usage, at: 700)
+        wide.drop(wide.usage, at: 1710)
+        #expect(wide.preferences.usagePlacement.isFree)
+    }
+
     @Test
     func `the panel moved last wins an end, and the other moves only when its place is needed`() {
         var preferences = DockPanelPreferences(usagePlacement: .free(fraction: 0.1))
