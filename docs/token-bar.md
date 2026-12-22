@@ -260,6 +260,10 @@ quota week. It is left out while the regular week's warning says about the same,
 too and lasts less than twice as long as the model: 44 and 40 hours are one warning, 44 and 2 hours are two. Like
 upstream's, what was warned of is kept in memory, so a relaunch can warn again.
 
+While Claude's account file cannot be read cleanly, its account goes by another name (unknown, or that of its OAuth
+sign-in). A pace warning already given moves with it (`tokenBarCarryPaceWarning`), for the session, the week and a model,
+so it does not come twice. The limit must reset at the same time, within a minute, as another account may have signed in.
+
 **Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
 on (the one for a long Orca wait in Settings → Dock included), or when the first alert is due
 (`TokenBarNotificationRequest`; `AppNotifications.post` asks, then shows that alert once allowed). The cost: the first
@@ -493,7 +497,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` asks
   `playsSoundAtOnce` whether the sound comes with the notification instead. For a model's weekly limit,
   `PredictivePaceWarnings.swift` has `modelName` on the event, in its text and identifier, and one call to
-  `tokenBarWarnOfModelWeek` after the loop.
+  `tokenBarWarnOfModelWeek` after the loop. One line in the loop calls `tokenBarCarryPaceWarning` before
+  `reconcileSiblingWindowKeys`.
 - `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
   `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
 - `Sources/CodexBar/AppNotifications.swift`: `agentWait`, and one branch each in `handleResponse` (which also gets the
