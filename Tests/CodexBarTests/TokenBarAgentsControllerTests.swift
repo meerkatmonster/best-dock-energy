@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 import TokenBarDock
 @testable import CodexBar
@@ -16,6 +17,7 @@ struct TokenBarAgentsControllerTests {
         var starts = 0
         var stops = 0
         var refreshes = 0
+        var signsOfUser = 0
         var onUpdate: (@MainActor (OrcaAgentsSnapshot, OrcaAgentsPeak) -> Void)?
 
         func start(onUpdate: @escaping @MainActor (OrcaAgentsSnapshot, OrcaAgentsPeak) -> Void) {
@@ -34,6 +36,110 @@ struct TokenBarAgentsControllerTests {
 
         func send(_ snapshot: OrcaAgentsSnapshot, peak: OrcaAgentsPeak = .none) {
             self.onUpdate?(snapshot, peak)
+        }
+    }
+
+    class FakeEngine: AgentPausing, @unchecked Sendable {
+        private let lock = NSLock()
+        private var _calls: [String] = []
+        private var _state: AgentPauseState
+        private var _plan: AgentPausePlan
+        let pauseFails: Bool
+        /// Thrown by `pause(_:duration:)`, after moving to `stateAfterFailure` when set.
+        var pauseError: (any Error)?
+        var stateAfterFailure: AgentPauseState?
+        /// What `resume()` ends in, and how long it takes.
+        var resumeResult: AgentPauseState = .running
+        var resumeDelay: Duration?
+        /// Keeps `resume()` from ending until the test clears it.
+        let resumeHold = OSAllocatedUnfairLock(initialState: false)
+
+        init(
+            state: AgentPauseState = .running,
+            plan: AgentPausePlan = FakeEngine.samplePlan,
+            pauseFails: Bool = false)
+        {
+            self._state = state
+            self._plan = plan
+            self.pauseFails = pauseFails
+        }
+
+        static let samplePlan = AgentPausePlan(
+            targets: [AgentPauseTarget(
+                id: "1-1",
+                kind: .claude,
+                workspaceName: "harbor-fix",
+                isTerminalAgent: false,
+                processCount: 3,
+                cpuPercent: 120,
+                residentBytes: 1_073_741_824)],
+            takenAt: Date(timeIntervalSince1970: 1_800_000_000))
+
+        var calls: [String] {
+            self.lock.withLock { self._calls }
+        }
+
+        var state: AgentPauseState {
+            get { self.lock.withLock { self._state } }
+            set { self.lock.withLock { self._state = newValue } }
+        }
+
+        var planToReturn: AgentPausePlan {
+            get { self.lock.withLock { self._plan } }
+            set { self.lock.withLock { self._plan = newValue } }
+        }
+
+        func record(_ call: String) {
+            self.lock.withLock { self._calls.append(call) }
+        }
+
+        func count(_ call: String) -> Int {
+            self.calls.count { $0 == call }
+        }
+
+        func plan() async -> AgentPausePlan {
+            self.record("plan")
+            return self.planToReturn
+        }
+
+        func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
+            self.record("pause \(duration) \(plan.targets.map(\.id).joined(separator: ","))")
+            if self.pauseFails { throw CancellationError() }
+            if let error = self.pauseError {
+                if let failed = self.stateAfterFailure { self.state = failed }
+                throw error
+            }
+            let state = AgentPauseState.paused(
+                since: Date(timeIntervalSince1970: 1_800_000_000),
+                resumesAt: nil,
+                agentCount: plan.targets.count)
+            self.state = state
+            return state
+        }
+
+        func resume() async -> AgentPauseState {
+            self.record("resume")
+            if let delay = self.resumeDelay {
+                try? await Task.sleep(for: delay)
+            }
+            await self.waitWhileHeld()
+            let result = self.resumeResult
+            self.state = result
+            return result
+        }
+
+        func currentState() async -> AgentPauseState {
+            self.record("currentState")
+            return self.state
+        }
+    }
+
+    final class QuitAwareEngine: FakeEngine, AgentPauseQuitHandling, @unchecked Sendable {
+        var keepFails = false
+
+        func keepPausedForQuit() async -> Bool {
+            self.record("keepPausedForQuit")
+            return !self.keepFails
         }
     }
 
@@ -199,10 +305,8 @@ struct TokenBarAgentsControllerTests {
 
     /// Lets the controller's engine tasks finish.
     static func settle(until condition: @MainActor () -> Bool) async {
-        // Ends as soon as the condition holds. The limit is long, because a busy machine can hold a task back for
-        // seconds.
-        let limit = ContinuousClock.now + .seconds(60)
-        while !condition(), ContinuousClock.now < limit {
+        // Ends as soon as the condition holds; a busy machine can hold a task back for seconds.
+        for _ in 0..<12000 where !condition() {
             try? await Task.sleep(for: .milliseconds(5))
         }
     }
@@ -767,15 +871,15 @@ struct TokenBarAgentsControllerTests {
     func `resume and quit that takes too long asks instead of quitting silently`() async {
         let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
         let harness = Harness(engine: FakeEngine(state: paused))
-        harness.engine.holdsResume = true
+        harness.engine.resumeHold.withLock { $0 = true }
         harness.controller.resumeBeforeQuitTimeout = 0.05
         harness.controller.start()
         await Self.settle { harness.controller.pauseState == paused }
 
         harness.quitChoice = .resumeAndQuit
-        harness.quitAnyway = true
         #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
+        harness.engine.resumeHold.withLock { $0 = false }
         #expect(harness.problems == [.resumeIncomplete])
         #expect(harness.terminations == 1)
     }
@@ -1049,7 +1153,7 @@ extension TokenBarAgentsControllerTests {
     {
         let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
         let harness = Harness(engine: FakeEngine(state: paused))
-        harness.engine.holdsResume = true
+        harness.engine.resumeHold.withLock { $0 = true }
         harness.engine.resumeResult = result
         harness.controller.resumeBeforeQuitTimeout = 0.05
         harness.controller.start()
@@ -1064,7 +1168,7 @@ extension TokenBarAgentsControllerTests {
         await Self.settle { harness.controller.pauseState == paused }
         #expect(harness.controller.pauseState == paused)
         // Nothing asks the engine again before the late result does its work.
-        harness.engine.releaseResume()
+        harness.engine.resumeHold.withLock { $0 = false }
         await Self.settle { harness.controller.pauseState == result }
         #expect(harness.controller.pauseState == result)
         #expect(harness.engine.count("resume") == 1)
@@ -1328,6 +1432,22 @@ extension TokenBarAgentsControllerTests {
     }
 }
 
+extension TokenBarAgentsControllerTests.FakeEngine {
+    func waitWhileHeld() async {
+        while self.resumeHold.withLock({ $0 }) {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+}
+
+// MARK: - A sign of the user
+
+extension TokenBarAgentsControllerTests.FakeFeed {
+    func noteUserPresence() {
+        self.signsOfUser += 1
+    }
+}
+
 // MARK: - Notifying about a long wait
 
 extension TokenBarAgentsControllerTests {
@@ -1335,6 +1455,14 @@ extension TokenBarAgentsControllerTests {
     private static func send(_ agents: [OrcaAgent], after seconds: TimeInterval, to harness: Harness) {
         harness.feed.send(OrcaAgentsSnapshot(
             status: .ready, agents: agents, takenAt: self.now.addingTimeInterval(seconds)))
+    }
+
+    @Test
+    func `a sign of the user reaches the feed`() {
+        let harness = Harness()
+        harness.controller.start()
+        harness.controller.noteUserPresence()
+        #expect(harness.feed.signsOfUser == 1)
     }
 
     @Test
@@ -1436,120 +1564,5 @@ extension TokenBarAgentsControllerTests {
         #expect(usage() == ["Checking agents…"])
         await Self.settle { harness.engine.count("plan") == 2 }
         #expect(harness.engine.count("plan") == 2)
-    }
-}
-
-// MARK: - A stand-in pause engine
-
-extension TokenBarAgentsControllerTests {
-    class FakeEngine: AgentPausing, @unchecked Sendable {
-        private let lock = NSLock()
-        private var _calls: [String] = []
-        private var _state: AgentPauseState
-        private var _plan: AgentPausePlan
-        let pauseFails: Bool
-        /// Thrown by `pause(_:duration:)`, after moving to `stateAfterFailure` when set.
-        var pauseError: (any Error)?
-        var stateAfterFailure: AgentPauseState?
-        /// What `resume()` ends in, and how long it takes.
-        var resumeResult: AgentPauseState = .running
-        var resumeDelay: Duration?
-        /// Holds `resume()` until `releaseResume()`, for a test that must act while a resume is still running.
-        var holdsResume = false
-        private let resumeGate = AsyncStream.makeStream(of: Void.self)
-
-        init(
-            state: AgentPauseState = .running,
-            plan: AgentPausePlan = FakeEngine.samplePlan,
-            pauseFails: Bool = false)
-        {
-            self._state = state
-            self._plan = plan
-            self.pauseFails = pauseFails
-        }
-
-        static let samplePlan = AgentPausePlan(
-            targets: [AgentPauseTarget(
-                id: "1-1",
-                kind: .claude,
-                workspaceName: "harbor-fix",
-                isTerminalAgent: false,
-                processCount: 3,
-                cpuPercent: 120,
-                residentBytes: 1_073_741_824)],
-            takenAt: Date(timeIntervalSince1970: 1_800_000_000))
-
-        var calls: [String] {
-            self.lock.withLock { self._calls }
-        }
-
-        var state: AgentPauseState {
-            get { self.lock.withLock { self._state } }
-            set { self.lock.withLock { self._state = newValue } }
-        }
-
-        var planToReturn: AgentPausePlan {
-            get { self.lock.withLock { self._plan } }
-            set { self.lock.withLock { self._plan = newValue } }
-        }
-
-        func record(_ call: String) {
-            self.lock.withLock { self._calls.append(call) }
-        }
-
-        func count(_ call: String) -> Int {
-            self.calls.count { $0 == call }
-        }
-
-        func releaseResume() {
-            self.resumeGate.continuation.finish()
-        }
-
-        func plan() async -> AgentPausePlan {
-            self.record("plan")
-            return self.planToReturn
-        }
-
-        func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
-            self.record("pause \(duration) \(plan.targets.map(\.id).joined(separator: ","))")
-            if self.pauseFails { throw CancellationError() }
-            if let error = self.pauseError {
-                if let failed = self.stateAfterFailure { self.state = failed }
-                throw error
-            }
-            let state = AgentPauseState.paused(
-                since: Date(timeIntervalSince1970: 1_800_000_000),
-                resumesAt: nil,
-                agentCount: plan.targets.count)
-            self.state = state
-            return state
-        }
-
-        func resume() async -> AgentPauseState {
-            self.record("resume")
-            if self.holdsResume {
-                for await _ in self.resumeGate.stream {}
-            }
-            if let delay = self.resumeDelay {
-                try? await Task.sleep(for: delay)
-            }
-            let result = self.resumeResult
-            self.state = result
-            return result
-        }
-
-        func currentState() async -> AgentPauseState {
-            self.record("currentState")
-            return self.state
-        }
-    }
-
-    final class QuitAwareEngine: FakeEngine, AgentPauseQuitHandling, @unchecked Sendable {
-        var keepFails = false
-
-        func keepPausedForQuit() async -> Bool {
-            self.record("keepPausedForQuit")
-            return !self.keepFails
-        }
     }
 }

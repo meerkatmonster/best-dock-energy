@@ -137,6 +137,7 @@ final class TokenBarDockCoordinator {
             self.updateWidgetSampling()
             self.usagePanelWatchChanged()
         }
+        self.activity.onSignOfUser = { [weak self] in self?.agents.noteUserPresence() }
         self.watchUsagePanel()
 
         self.capacityRecorder.onUpdate = { [weak self] in
@@ -170,6 +171,7 @@ final class TokenBarDockCoordinator {
         self.usageRefreshScheduled = false
         DockClickTrace.sink = nil
         self.activity.onChange = nil
+        self.activity.onSignOfUser = nil
         DockGeometryMonitor.shared.isSuspended = false
         self.stopWatchingUsagePanel()
         self.trackWidgetVisibility(false)

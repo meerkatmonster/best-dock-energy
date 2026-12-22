@@ -454,6 +454,8 @@ struct SystemActivityMonitorTests {
             currentState: { state })
         var changes: [Bool] = []
         activity.onChange = { changes.append($0) }
+        var signs = 0
+        activity.onSignOfUser = { signs += 1 }
         func leave() {
             state = .init(sessionLocked: true, sessionInactive: true)
             distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
@@ -472,6 +474,8 @@ struct SystemActivityMonitorTests {
             #expect(activity.isActive)
         }
         #expect(changes == [false, true, false, true, false, true, false, true])
+        // Passed on once each, and never for leaving.
+        #expect(signs == 4)
 
         // Still locked as far as macOS says: nothing resumes. And a sign of the user never pauses anything.
         leave()

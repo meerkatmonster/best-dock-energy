@@ -327,6 +327,8 @@ public protocol OrcaAgentFeeding: AnyObject {
     func stop()
     /// Polls now, for example when the Agents menu opens.
     func refreshNow()
+    /// The user is here: undoes a pause for a lock or a session switch whose end was never reported.
+    func noteUserPresence()
 }
 
 /// Which part of the usage panel's AGENTS section a click landed on. The panel reports it through

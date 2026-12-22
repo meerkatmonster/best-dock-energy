@@ -346,6 +346,15 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         self.poll(force: true)
     }
 
+    /// Reads the lock and session again, but only to clear them: a reading that lags behind must not pause anything.
+    /// The app passes on the signs of the user its ``SystemActivityMonitor`` sees.
+    public func noteUserPresence() {
+        guard self.pauseReasons.contains(.sessionLocked) || self.pauseReasons.contains(.sessionInactive) else { return }
+        let state = self.environment.currentSystemState()
+        if !state.sessionLocked { self.resume(.sessionLocked) }
+        if !state.sessionInactive { self.resume(.sessionInactive) }
+    }
+
     /// Whether polling is paused for the display or the session.
     public var isPaused: Bool {
         !self.pauseReasons.isEmpty

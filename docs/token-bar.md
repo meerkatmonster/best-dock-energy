@@ -1633,14 +1633,15 @@ and keep upstream's behaviour. Reports are the same either way.
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
   and the lock and session again after every wake. An unlock or a return to the session that macOS never reported is
   found when a panel is shown, comes into view or is clicked, or the Space changes: the lock and session are read again
-  then, only to clear them (`SystemActivityMonitor.noteUserPresence`).
+  then, only to clear them (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock state,
+  is told of the same signs (`OrcaAgentMonitor.noteUserPresence`).
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
   (`DockWidgetsContentView`).
 - **Reading the Dock** stops in those same states except full-screen Spaces, where a missed change could show the
   panels misplaced for a moment on return (`DockGeometryMonitor.isSuspended`). Waking the display, unlocking the
   screen or switching back to the session reads it at once, and the time in between does not count towards the 10
-  seconds a failed read may keep the last frame.
+  seconds a failed read may keep the last frame. A read still running when it stops is dropped.
 - **The strip's clocks** redraw as each minute turns. Timers do not count time asleep, so the timer is set again
   after a wake.
 - **Calendar access** is never requested at launch, although the Calendar widget is on by default. The system

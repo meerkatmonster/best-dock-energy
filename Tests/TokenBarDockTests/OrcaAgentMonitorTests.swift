@@ -564,6 +564,41 @@ struct OrcaAgentMonitorTests {
     }
 
     @Test
+    func `a sign of the user ends a lock or a session switch whose end was never reported`() {
+        let harness = Self.harness { $0.defaultSocket = .agents([Self.agent("a", .working)]) }
+        #expect(harness.transport.socketCallCount == 1)
+        harness.clock.systemState = OrcaAgentMonitor.SystemState(sessionLocked: true, sessionInactive: true)
+        harness.monitor.handle(.sessionLocked)
+        harness.monitor.handle(.sessionResigned)
+        harness.clock.advance(by: 3600)
+        harness.monitor.noteUserPresence()
+        #expect(harness.monitor.isPaused)
+        #expect(harness.transport.socketCallCount == 1)
+
+        // Back, but neither notice came: one poll at once, then the usual pace.
+        harness.clock.systemState = OrcaAgentMonitor.SystemState()
+        harness.monitor.noteUserPresence()
+        #expect(!harness.monitor.isPaused)
+        #expect(harness.transport.socketCallCount == 2)
+        harness.clock.advance(by: 3)
+        #expect(harness.transport.socketCallCount == 3)
+
+        // A sign of the user never pauses anything, and leaves a sleeping display alone.
+        harness.clock.systemState = OrcaAgentMonitor.SystemState(sessionLocked: true)
+        harness.monitor.noteUserPresence()
+        #expect(!harness.monitor.isPaused)
+        harness.monitor.handle(.displaySlept)
+        harness.clock.systemState = OrcaAgentMonitor.SystemState()
+        harness.monitor.noteUserPresence()
+        #expect(harness.monitor.isPaused)
+        // A late notice after all does not poll twice.
+        harness.monitor.handle(.displayWoke)
+        #expect(harness.transport.socketCallCount == 4)
+        harness.monitor.handle(.sessionUnlocked)
+        #expect(harness.transport.socketCallCount == 4)
+    }
+
+    @Test
     func `a reading begun before a lock is dropped`() {
         let harness = Self.harness(start: false) { $0.defaultSocket = .agents([Self.agent("a", .working)]) }
         harness.clock.defersBackground = true
