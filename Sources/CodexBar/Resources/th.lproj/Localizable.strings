@@ -3312,6 +3312,7 @@
 "dock_temp_show_subtitle" = "เมื่อปิดอยู่ จะไม่มีการอ่านเซ็นเซอร์อุณหภูมิ";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "ดึงข้อมูลการใช้งานไม่ได้ คลิกเพื่อดูรายละเอียด";
 "dock_usage_no_limits" = "ขณะนี้ %@ ไม่ได้รายงานขีดจำกัดต่อเซสชันหรือรายสัปดาห์";
 "dock_usage_no_limits_any" = "ขณะนี้ %@ ไม่ได้รายงานขีดจำกัดใดๆ";
 "dock_usage_click_for_credits" = "คลิกเพื่อดูเครดิต";

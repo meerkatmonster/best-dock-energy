@@ -253,7 +253,7 @@ struct DockUsageModelTests {
         Updated 3 min ago.
         Old: session 82% left. Out of date: updated 19 min ago.
         Failed: session 82% left. Couldn't refresh. Showing figures from 25 min ago.
-        Failed early: no data. Couldn't refresh. Figures may be out of date.
+        Failed early: Couldn't get usage. Click for details.
         """)
     }
 

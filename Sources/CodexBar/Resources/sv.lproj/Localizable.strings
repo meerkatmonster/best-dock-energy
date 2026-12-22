@@ -3309,6 +3309,7 @@
 "dock_temp_show_subtitle" = "När detta är av läses inte temperatursensorerna.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Kunde inte hämta användningen. Klicka för detaljer.";
 "dock_usage_no_limits" = "%@ rapporterar för närvarande inga sessions- eller veckogränser.";
 "dock_usage_no_limits_any" = "%@ rapporterar för närvarande inga gränser.";
 "dock_usage_click_for_credits" = "Klicka för krediter.";

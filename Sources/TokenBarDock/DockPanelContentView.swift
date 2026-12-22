@@ -323,15 +323,30 @@ class DockPanelContentView: NSView {
         1 / max(1, self.window?.backingScaleFactor ?? 2)
     }
 
-    func drawCenteredMessage(_ message: String, in content: CGRect) {
+    private func centeredMessageText(_ message: String) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
-        let text = NSAttributedString(string: message, attributes: [
+        return NSAttributedString(string: message, attributes: [
             .font: NSFont.systemFont(ofSize: max(8, 10 * self.metrics.scale), weight: .medium),
             .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: paragraph,
         ])
+    }
+
+    /// Whether ``drawCenteredMessage(_:in:)`` can show `message` whole, without breaking a word.
+    func centeredMessageFits(_ message: String, in size: CGSize) -> Bool {
+        let text = self.centeredMessageText(message)
+        let height = text.boundingRect(
+            with: CGSize(width: size.width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin]).height
+        return height <= size.height && message.split(whereSeparator: \.isWhitespace).allSatisfy {
+            self.centeredMessageText(String($0)).size().width <= size.width
+        }
+    }
+
+    func drawCenteredMessage(_ message: String, in content: CGRect) {
+        let text = self.centeredMessageText(message)
         let height = text.boundingRect(
             with: CGSize(width: content.width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin]).height

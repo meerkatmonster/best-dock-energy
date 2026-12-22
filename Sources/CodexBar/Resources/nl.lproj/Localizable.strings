@@ -3307,6 +3307,7 @@
 "dock_temp_show_subtitle" = "Zolang dit uit staat, worden de temperatuursensoren niet gelezen.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Gebruik kon niet worden opgehaald. Klik voor details.";
 "dock_usage_no_limits" = "%@ meldt momenteel geen sessie- of weeklimieten.";
 "dock_usage_no_limits_any" = "%@ meldt momenteel geen limieten.";
 "dock_usage_click_for_credits" = "Klik voor tegoed.";

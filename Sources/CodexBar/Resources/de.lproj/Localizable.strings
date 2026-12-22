@@ -3308,6 +3308,7 @@
 "dock_temp_show_subtitle" = "Solange dies aus ist, werden die Temperatursensoren nicht gelesen.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Nutzung konnte nicht abgerufen werden. Für Details klicken.";
 "dock_usage_no_limits" = "%@ meldet derzeit keine Sitzungs- oder Wochenlimits.";
 "dock_usage_no_limits_any" = "%@ meldet derzeit keine Limits.";
 "dock_usage_click_for_credits" = "Für Guthaben klicken.";

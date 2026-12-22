@@ -135,4 +135,17 @@ struct TokenBarUsageDetailsTests {
         store.knownLimitsAvailabilityByProvider[.claude] = .unavailable
         #expect(Self.text(Self.row(.claude, nil, store: store)) == "Claude isn't reporting session or weekly limits.")
     }
+
+    @Test
+    func `a missing command line tool is named`() {
+        TokenBarBuild.withOverrideForTesting(true) {
+            let store = Self.store { $0.codexUsageDataSource = .cli }
+            store.errors[.codex] = ProviderFetchError.noAvailableStrategy(.codex).localizedDescription
+            store.lastFetchAttempts[.codex] = [
+                ProviderFetchAttempt(strategyID: "codex.cli", kind: .cli, wasAvailable: false, errorDescription: nil),
+            ]
+            let text = Self.text(Self.row(.codex, nil, store: store, isStale: true))
+            #expect(text == "Codex: Install the Codex CLI to see usage", "\(text)")
+        }
+    }
 }

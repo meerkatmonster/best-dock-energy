@@ -3310,6 +3310,7 @@
 "dock_temp_show_subtitle" = "オフの間は温度センサーを読み取りません。";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "使用状況を取得できませんでした。クリックして詳細を表示。";
 "dock_usage_no_limits" = "%@ は現在セッションと週ごとの制限を報告していません。";
 "dock_usage_no_limits_any" = "%@ は現在制限を報告していません。";
 "dock_usage_click_for_credits" = "クリックしてクレジットを表示。";

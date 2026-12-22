@@ -2,11 +2,12 @@ import CodexBarCore
 import Foundation
 import TokenBarDock
 
-/// What a row of the usage panel says beyond its two figures: a credit balance, or that it has no limits. Everything
+/// What a row of the usage panel says beyond its two figures: a credit balance and why there are no figures. Everything
 /// comes from what the store already holds in memory.
 @MainActor
 struct TokenBarUsageDetails {
     var reportsNoLimits = false
+    var notice: String?
     var credits: DockCreditBalance?
 }
 
@@ -14,6 +15,7 @@ extension TokenBarUsageDetails {
     /// - Parameter snapshot: The reading the row draws.
     init(provider: UsageProvider, snapshot: UsageSnapshot?, store: UsageStore) {
         self.reportsNoLimits = store.knownLimitsAvailability(for: provider)?.isUnavailable == true
+        self.notice = store.tokenBarMissingCLINotice(for: provider)?.title
         guard let snapshot else { return }
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
     }

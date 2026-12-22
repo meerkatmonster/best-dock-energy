@@ -35,6 +35,7 @@ public enum DockUsageText {
         "dock_usage_outdated": "Out of date: updated %@.",
         "dock_usage_refresh_failed": "Couldn't refresh. Showing figures from %@.",
         "dock_usage_refresh_failed_unknown": "Couldn't refresh. Figures may be out of date.",
+        "dock_usage_failed_no_figures": "Couldn't get usage. Click for details.",
         // A reading with neither window, for a provider with a session and a week, and for any other.
         "dock_usage_no_limits": "%@ isn't reporting session or weekly limits.",
         "dock_usage_no_limits_any": "%@ isn't reporting any limits.",

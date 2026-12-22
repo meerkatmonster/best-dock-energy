@@ -3314,6 +3314,7 @@
 "dock_temp_show_subtitle" = "Gdy ta opcja jest wyłączona, czujniki temperatury nie są odczytywane.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Nie udało się pobrać użycia. Kliknij, aby zobaczyć szczegóły.";
 "dock_usage_no_limits" = "%@ obecnie nie podaje limitów sesji ani tygodniowych.";
 "dock_usage_no_limits_any" = "%@ obecnie nie podaje żadnych limitów.";
 "dock_usage_click_for_credits" = "Kliknij, aby zobaczyć kredyty.";

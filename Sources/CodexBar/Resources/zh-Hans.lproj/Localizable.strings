@@ -3302,6 +3302,7 @@
 "dock_temp_show_subtitle" = "关闭时不会读取温度传感器。";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "无法获取用量。点按查看详情。";
 "dock_usage_no_limits" = "%@ 目前未报告会话或每周限额。";
 "dock_usage_no_limits_any" = "%@ 目前未报告任何限额。";
 "dock_usage_click_for_credits" = "点按查看额度。";

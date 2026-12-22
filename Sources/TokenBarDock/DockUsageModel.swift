@@ -119,6 +119,9 @@ public struct DockProviderUsage: Identifiable {
     public var credits: DockCreditBalance?
     /// The provider answered and said that it sets no session or weekly limit, so there is no reading to date.
     public var reportsNoLimits = false
+    /// What stands in the way of a first reading, such as "Install the Codex CLI to see usage". Said only while
+    /// there are no figures.
+    public var notice: String?
 
     public init(
         id: String,
@@ -364,7 +367,7 @@ public enum DockUsageFormatting {
         now: Date) -> String
     {
         guard provider.hasFigures || provider.omitsBothWindows else {
-            return self.missingSummary(for: provider, now: now)
+            return self.missingSummary(for: provider)
         }
         let windows: [DockUsageWindowKind] = [.session, .weekly]
         var limits = windows.compactMap { kind in
@@ -395,12 +398,12 @@ public enum DockUsageFormatting {
         return detail.isEmpty ? reading : DockUsageText.format("dock_usage_sentences", reading, detail)
     }
 
-    /// The line of a provider with nothing to show: that there is no reading yet.
-    private static func missingSummary(for provider: DockProviderUsage, now: Date) -> String {
-        let reading = DockUsageText.format(
-            "dock_usage_reading", provider.name, DockUsageText.string("dock_usage_no_data"))
-        let freshness = self.freshness(of: provider, now: now)
-        return freshness.isEmpty ? reading : DockUsageText.format("dock_usage_sentences", reading, freshness)
+    /// The line of a provider with nothing to show: what to do about it, or that there is no reading yet. It never
+    /// speaks of figures being old, because there are none.
+    private static func missingSummary(for provider: DockProviderUsage) -> String {
+        let detail = provider.notice
+            ?? DockUsageText.string(provider.isStale ? "dock_usage_failed_no_figures" : "dock_usage_no_data")
+        return DockUsageText.format("dock_usage_reading", provider.name, detail)
     }
 
     /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose

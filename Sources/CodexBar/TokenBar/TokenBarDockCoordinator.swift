@@ -655,6 +655,7 @@ struct TokenBarUsageRow {
             weeklySpokenModel: weeklyModel)
         usage.credits = self.details.credits
         usage.reportsNoLimits = self.details.reportsNoLimits
+        usage.notice = self.details.notice
         return usage
     }
 

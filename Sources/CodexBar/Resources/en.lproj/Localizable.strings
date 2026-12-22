@@ -3315,6 +3315,7 @@
 "dock_temp_show_subtitle" = "While this is off, the temperature sensors are not read.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Couldn't get usage. Click for details.";
 "dock_usage_no_limits" = "%@ isn't reporting session or weekly limits.";
 "dock_usage_no_limits_any" = "%@ isn't reporting any limits.";
 "dock_usage_click_for_credits" = "Click for credits.";

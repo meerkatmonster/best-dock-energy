@@ -3310,6 +3310,7 @@
 "dock_temp_show_subtitle" = "Tant que cette option est désactivée, les capteurs de température ne sont pas lus.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Impossible d’obtenir l’utilisation. Cliquez pour les détails.";
 "dock_usage_no_limits" = "%@ n’indique actuellement ni limite de session ni limite hebdomadaire.";
 "dock_usage_no_limits_any" = "%@ n’indique actuellement aucune limite.";
 "dock_usage_click_for_credits" = "Cliquez pour voir les crédits.";

@@ -3314,6 +3314,7 @@
 "dock_temp_show_subtitle" = "تا وقتی خاموش است، حسگرهای دما خوانده نمی‌شوند.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "دریافت میزان مصرف ممکن نشد. برای جزئیات کلیک کنید.";
 "dock_usage_no_limits" = "%@ در حال حاضر سقف مصرف جلسه یا هفتگی را گزارش نمی‌کند.";
 "dock_usage_no_limits_any" = "%@ در حال حاضر هیچ سقفی را گزارش نمی‌کند.";
 "dock_usage_click_for_credits" = "برای دیدن اعتبار کلیک کنید.";

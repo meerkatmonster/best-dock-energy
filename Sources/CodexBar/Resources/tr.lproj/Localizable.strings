@@ -3313,6 +3313,7 @@
 "dock_temp_show_subtitle" = "Bu kapalıyken sıcaklık sensörleri okunmaz.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Kullanım alınamadı. Ayrıntılar için tıklayın.";
 "dock_usage_no_limits" = "%@ şu anda oturum veya haftalık sınır bildirmiyor.";
 "dock_usage_no_limits_any" = "%@ şu anda hiçbir sınır bildirmiyor.";
 "dock_usage_click_for_credits" = "Krediler için tıklayın.";

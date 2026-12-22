@@ -3312,6 +3312,7 @@
 "dock_temp_show_subtitle" = "Selama ini nonaktif, sensor suhu tidak dibaca.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Tidak bisa mendapatkan data penggunaan. Klik untuk detail.";
 "dock_usage_no_limits" = "%@ saat ini tidak melaporkan batas sesi atau mingguan.";
 "dock_usage_no_limits_any" = "%@ saat ini tidak melaporkan batas apa pun.";
 "dock_usage_click_for_credits" = "Klik untuk melihat kredit.";

@@ -357,8 +357,8 @@ final class DockUsageContentView: DockPanelContentView {
         guard let layout = self.sectionLayout else { return }
         let agents = self.agents
         let now = self.now()
-        guard !self.snapshot.providers.isEmpty else {
-            self.drawCenteredMessage(self.snapshot.emptyText, in: layout.usage)
+        if let message = self.centeredMessage(fitting: layout.usage.size) {
+            self.drawCenteredMessage(message, in: layout.usage)
             if let agents {
                 self.drawSeparators(layout)
                 self.drawAgentsSection(layout, summary: agents, now: self.now())
@@ -397,6 +397,17 @@ final class DockUsageContentView: DockPanelContentView {
         if let agents {
             self.drawAgentsSection(layout, summary: agents, now: self.now())
         }
+    }
+
+    /// The words drawn in place of rows: that there is no provider, or, when no row has a figure to show, what each
+    /// one needs ("Install the Codex CLI to see usage"). Nil draws the rows, also where the words do not fit.
+    func centeredMessage(fitting size: CGSize) -> String? {
+        let providers = self.snapshot.providers
+        guard !providers.isEmpty else { return self.snapshot.emptyText }
+        let notices = providers.compactMap { $0.hasFigures || $0.omitsBothWindows ? nil : $0.notice }
+        guard notices.count == providers.count else { return nil }
+        let message = notices.joined(separator: "\n")
+        return self.centeredMessageFits(message, in: size) ? message : nil
     }
 
     private func drawSeparators(_ layout: DockUsageSectionLayout) {

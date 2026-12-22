@@ -3311,6 +3311,7 @@
 "dock_temp_show_subtitle" = "Поки вимкнено, датчики температури не зчитуються.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Не вдалося отримати дані про використання. Натисніть для подробиць.";
 "dock_usage_no_limits" = "%@ зараз не повідомляє про ліміти сеансу й тижня.";
 "dock_usage_no_limits_any" = "%@ зараз не повідомляє про жодні ліміти.";
 "dock_usage_click_for_credits" = "Натисніть, щоб побачити кредити.";

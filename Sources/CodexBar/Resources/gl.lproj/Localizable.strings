@@ -3309,6 +3309,7 @@
 "dock_temp_show_subtitle" = "Mentres estea desactivado, non se len os sensores de temperatura.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Non se puido obter o uso. Fai clic para ver detalles.";
 "dock_usage_no_limits" = "%@ non indica agora mesmo límites de sesión nin semanais.";
 "dock_usage_no_limits_any" = "%@ non indica agora mesmo ningún límite.";
 "dock_usage_click_for_credits" = "Fai clic para ver os créditos.";

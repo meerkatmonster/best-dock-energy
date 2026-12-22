@@ -3311,6 +3311,7 @@
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
 
 /* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Không lấy được mức sử dụng. Bấm để xem chi tiết.";
 "dock_usage_no_limits" = "%@ hiện không báo giới hạn phiên hoặc hằng tuần.";
 "dock_usage_no_limits_any" = "%@ hiện không báo giới hạn nào.";
 "dock_usage_click_for_credits" = "Bấm để xem tín dụng.";
