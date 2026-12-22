@@ -367,17 +367,18 @@ struct ClaudeOAuthFetchStrategyAvailabilityTests {
         #expect(available == true)
     }
 
+    /// The labels are for Xcode 26, whose compiler does not match an unlabeled pair to them.
     @Test(arguments: [
         (
             ProviderSourceMode.auto,
             ProviderInteraction.background,
-            (false, false),
+            (ordinaryPayload: false, disabled: false),
             ClaudeOAuthKeychainReadStrategy.securityFramework,
             false),
-        (.auto, .userInitiated, (false, false), .securityFramework, true),
-        (.oauth, .background, (false, false), .securityFramework, true),
-        (.auto, .background, (true, false), .securityCLIExperimental, false),
-        (.auto, .background, (false, true), .securityFramework, false),
+        (.auto, .userInitiated, (ordinaryPayload: false, disabled: false), .securityFramework, true),
+        (.oauth, .background, (ordinaryPayload: false, disabled: false), .securityFramework, true),
+        (.auto, .background, (ordinaryPayload: true, disabled: false), .securityCLIExperimental, false),
+        (.auto, .background, (ordinaryPayload: false, disabled: true), .securityFramework, false),
     ])
     func `expired CLI availability honors source interaction payload and stored policy`(
         source: ProviderSourceMode,
