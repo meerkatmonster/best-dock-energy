@@ -3080,6 +3080,9 @@
 "dock_usage_today" = "Vandaag: %@ tokens.";
 "dock_usage_today_cost" = "Vandaag: %1$@ tokens, ongeveer %2$@ tegen API-prijzen.";
 "dock_usage_today_partial" = "Vandaag: minstens %@ tokens.";
+"dock_usage_status_minor" = "De statuspagina meldt een gedeeltelijke storing.";
+"dock_usage_status_major" = "De statuspagina meldt een grote storing.";
+"dock_usage_status_critical" = "De statuspagina meldt een kritiek probleem.";
 "dock_usage_click_hint" = "Klik voor details, rechtsklik voor opties";
 "dock_show_pace_title" = "Verwacht tempo tonen";
 "dock_show_pace_subtitle" = "Een dunne lijn op elke balk toont waar gelijkmatig gebruik nu zou staan.";

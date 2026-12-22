@@ -3085,6 +3085,9 @@
 "dock_usage_today" = "Avui: %@ tokens.";
 "dock_usage_today_cost" = "Avui: %1$@ tokens, uns %2$@ a preus de l’API.";
 "dock_usage_today_partial" = "Avui: almenys %@ tokens.";
+"dock_usage_status_minor" = "La seva pàgina d’estat informa d’una interrupció parcial.";
+"dock_usage_status_major" = "La seva pàgina d’estat informa d’una interrupció greu.";
+"dock_usage_status_critical" = "La seva pàgina d’estat informa d’un problema crític.";
 "dock_usage_click_hint" = "Fes clic per a detalls, clic dret per a opcions";
 "dock_show_pace_title" = "Mostra el ritme previst";
 "dock_show_pace_subtitle" = "Una línia fina a cada barra mostra on seria ara un ús uniforme.";

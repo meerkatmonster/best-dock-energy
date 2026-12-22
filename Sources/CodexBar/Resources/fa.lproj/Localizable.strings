@@ -3087,6 +3087,9 @@
 "dock_usage_today" = "امروز: %@ توکن.";
 "dock_usage_today_cost" = "امروز: %1$@ توکن، حدود %2$@ با قیمت‌های API.";
 "dock_usage_today_partial" = "امروز: دست‌کم %@ توکن.";
+"dock_usage_status_minor" = "صفحهٔ وضعیت آن از قطعی جزئی خبر می‌دهد.";
+"dock_usage_status_major" = "صفحهٔ وضعیت آن از قطعی گسترده خبر می‌دهد.";
+"dock_usage_status_critical" = "صفحهٔ وضعیت آن از مشکلی بحرانی خبر می‌دهد.";
 "dock_usage_click_hint" = "برای جزئیات کلیک کنید و برای گزینه‌ها راست‌کلیک کنید";
 "dock_show_pace_title" = "نمایش روند مورد انتظار";
 "dock_show_pace_subtitle" = "خطی باریک روی هر نوار نشان می‌دهد مصرف یکنواخت تا الان کجا می‌بود.";

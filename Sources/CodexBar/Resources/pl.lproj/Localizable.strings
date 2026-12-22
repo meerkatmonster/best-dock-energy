@@ -3087,6 +3087,9 @@
 "dock_usage_today" = "Dzisiaj: %@ tokenów.";
 "dock_usage_today_cost" = "Dzisiaj: %1$@ tokenów, około %2$@ po cenach API.";
 "dock_usage_today_partial" = "Dzisiaj: co najmniej %@ tokenów.";
+"dock_usage_status_minor" = "Strona stanu usługi zgłasza częściową awarię.";
+"dock_usage_status_major" = "Strona stanu usługi zgłasza poważną awarię.";
+"dock_usage_status_critical" = "Strona stanu usługi zgłasza krytyczny problem.";
 "dock_usage_click_hint" = "Kliknij, aby zobaczyć szczegóły; kliknij prawym przyciskiem, aby zobaczyć opcje";
 "dock_show_pace_title" = "Pokaż oczekiwane tempo";
 "dock_show_pace_subtitle" = "Cienka linia na każdym pasku pokazuje, gdzie byłoby teraz równomierne użycie.";

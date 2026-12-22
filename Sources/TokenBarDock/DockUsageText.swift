@@ -52,6 +52,10 @@ public enum DockUsageText {
         "dock_usage_today": "Today: %@ tokens.",
         "dock_usage_today_cost": "Today: %1$@ tokens, about %2$@ at API prices.",
         "dock_usage_today_partial": "Today: at least %@ tokens.",
+        // What the provider's own status page last said.
+        "dock_usage_status_minor": "Its status page reports a partial outage.",
+        "dock_usage_status_major": "Its status page reports a major outage.",
+        "dock_usage_status_critical": "Its status page reports a critical issue.",
         "dock_usage_click_hint": "Click for details, right-click for options",
     ]
 

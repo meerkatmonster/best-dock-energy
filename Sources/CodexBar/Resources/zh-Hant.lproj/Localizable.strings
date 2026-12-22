@@ -3059,6 +3059,9 @@
 "dock_usage_today" = "今天：%@ 個權杖。";
 "dock_usage_today_cost" = "今天：%1$@ 個權杖，依 API 價格約 %2$@。";
 "dock_usage_today_partial" = "今天：至少 %@ 個權杖。";
+"dock_usage_status_minor" = "其狀態頁面顯示部分服務中斷。";
+"dock_usage_status_major" = "其狀態頁面顯示服務嚴重中斷。";
+"dock_usage_status_critical" = "其狀態頁面顯示有嚴重問題。";
 "dock_usage_click_hint" = "按一下以檢視詳細資訊，按右鍵以檢視選項";
 "dock_show_pace_title" = "顯示預期進度";
 "dock_show_pace_subtitle" = "每條進度列上的細線表示平均使用時目前應到的位置。";

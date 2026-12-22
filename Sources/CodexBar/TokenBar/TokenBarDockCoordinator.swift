@@ -802,6 +802,7 @@ struct TokenBarUsageRow {
         usage.reportsNoLimits = self.details.reportsNoLimits
         usage.notice = self.details.notice
         usage.today = self.details.today
+        usage.serviceStatus = self.details.serviceStatus
         usage.outdatedAge = self.details.outdatedAge
         return usage
     }

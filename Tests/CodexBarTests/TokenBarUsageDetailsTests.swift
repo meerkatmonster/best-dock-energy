@@ -77,6 +77,60 @@ struct TokenBarUsageDetailsTests {
             for: TokenBarUsageRow.panelSnapshot([row], showsUsed: false, agents: nil), now: now)
     }
 
+    // MARK: - Outages
+
+    @Test
+    func `an outage is said on its own provider's row only, and only while status checks are on`() async throws {
+        let store = Self.store { $0.statusChecksEnabled = true }
+        try store.settings.setProviderEnabled(
+            provider: .claude, metadata: #require(ProviderDescriptorRegistry.metadata[.claude]), enabled: true)
+        try store.settings.setProviderEnabled(
+            provider: .codex, metadata: #require(ProviderDescriptorRegistry.metadata[.codex]), enabled: true)
+        // The page's own date is that of its last change; how old the reading is counts from the reading.
+        store._test_providerStatusFetchOverride = { provider in
+            ProviderStatus(
+                indicator: provider == .claude ? .major : .none,
+                description: nil,
+                updatedAt: Date(timeIntervalSince1970: 0))
+        }
+        defer { store._test_providerStatusFetchOverride = nil }
+        let before = Date()
+        await store.refreshProviderStatus(.claude)
+        await store.refreshProviderStatus(.codex)
+
+        let figures = Self.snapshot(Self.window(used: 10, minutes: 300, resetsIn: nil))
+        func status(_ provider: UsageProvider) -> DockServiceStatus? {
+            TokenBarUsageDetails(provider: provider, snapshot: figures, store: store).serviceStatus
+        }
+        #expect(status(.claude)?.level == .major)
+        #expect(status(.claude).map { $0.readAt >= before } == true)
+        #expect(status(.codex) == nil)
+        let panel = TokenBarUsageRow.panelSnapshot(
+            [Self.row(.claude, figures, store: store), Self.row(.codex, figures, store: store)],
+            showsUsed: false,
+            agents: nil)
+        #expect(panel.providers.map { $0.serviceStatus?.level } == [.major, nil])
+
+        store.settings.statusChecksEnabled = false
+        #expect(status(.claude) == nil)
+    }
+
+    @Test
+    func `only a partial, major or critical outage is said`() {
+        let store = Self.store { $0.statusChecksEnabled = true }
+        store.tokenBarStatusReadAt[UsageProvider.claude.instanceID] = Self.now
+        let cases: [(ProviderStatusIndicator, DockServiceStatus.Level?)] = [
+            (.none, nil), (.minor, .minor), (.major, .major), (.critical, .critical), (.maintenance, nil),
+            (.unknown, nil),
+        ]
+        for (indicator, level) in cases {
+            store.statuses[UsageProvider.claude.instanceID] = ProviderStatus(
+                indicator: indicator, description: nil, updatedAt: nil)
+            let details = TokenBarUsageDetails(provider: .claude, snapshot: nil, store: store)
+            #expect(details.serviceStatus?.level == level, "\(indicator)")
+        }
+    }
+
     // MARK: - No limits, credits, and no figures
 
     private static func addCredits(_ amount: Double, to store: UsageStore) {

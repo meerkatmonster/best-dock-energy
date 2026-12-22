@@ -3085,6 +3085,9 @@
 "dock_usage_today" = "Hari ini: %@ token.";
 "dock_usage_today_cost" = "Hari ini: %1$@ token, sekitar %2$@ dengan harga API.";
 "dock_usage_today_partial" = "Hari ini: setidaknya %@ token.";
+"dock_usage_status_minor" = "Halaman statusnya melaporkan gangguan sebagian.";
+"dock_usage_status_major" = "Halaman statusnya melaporkan gangguan besar.";
+"dock_usage_status_critical" = "Halaman statusnya melaporkan masalah kritis.";
 "dock_usage_click_hint" = "Klik untuk detail, klik kanan untuk opsi";
 "dock_show_pace_title" = "Tampilkan laju yang diharapkan";
 "dock_show_pace_subtitle" = "Garis tipis di tiap bilah menunjukkan posisi pemakaian merata saat ini.";

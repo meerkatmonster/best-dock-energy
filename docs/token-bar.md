@@ -28,7 +28,7 @@ two floating panels beside the macOS Dock:
   figures.
   **What the tooltip says.** One line per provider, also VoiceOver's value, in this order: the limits; a model's
   weekly limit, when it has less left than the week ("weekly (Fable) 12% left"); limits the provider does not
-  report; where the present pace leads; today's use; how old the figures are. For example: "Claude: session 64% left
+  report; where the present pace leads; today's use; an outage; how old the figures are. For example: "Claude: session 64% left
   (resets in 2 hr), weekly 41% left (resets in 3 days 12 hr). At this pace the weekly limit runs out in 2 days 10 hr,
   1 day 2 hr before it resets. To make it last, use about 11% a day. Today: 84M tokens, about $62.00 at API prices.
   Updated 2 min ago."
@@ -41,6 +41,9 @@ two floating panels beside the macOS Dock:
   - *Today* needs **Track costs** and uses only what it has already read into memory; it never starts a scan. The cost
     is left out unless every token counted has a known price. A partial scan, or a day that leaves out a Codex
     session forked from one whose log is gone, reads "at least".
+  - *An outage* ("Its status page reports a major outage.") is said while **Check provider status** is on and that
+    provider's own page, read within the last hour, reports a minor, major or critical one. Planned maintenance and an
+    unreadable page are not mentioned.
   - *No figures.* A provider that has never been read says what is in the way ("Install the Codex CLI to see usage",
     "Couldn't get usage. Click for details."). One that answered without any limit says so ("Codex isn't reporting
     session or weekly limits."); if it reported a credit balance and **Show credits & extra usage** is on, the row
@@ -450,8 +453,9 @@ Hooks in upstream files, to re-check after every upstream merge:
   listed phrase that upstream rewords fails `TokenBarAboutTests`.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
-- `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and
-  `tokenBarPaceWarningConfirmations` (beside `predictivePaceWarningNotifiedKeys`).
+- `UsageStore.swift`: three stored properties, `tokenBarIsUsagePanelWatched` and `tokenBarStatusReadAt` (beside
+  `adaptiveRefreshScheduledAt`) and `tokenBarPaceWarningConfirmations` (beside `predictivePaceWarningNotifiedKeys`).
+- `UsageStore+ProviderStatus.swift`: one line in `refreshProviderStatus` notes when a status page was read.
 - `UsageStore+AdaptiveRefresh.swift`: `requestedDelay` comes from `tokenBarAdaptiveDelay(for:)` in
   `advanceAdaptiveTimerIfEarlier` and `nextAdaptiveTimerSleepDuration`. `normalRefreshIntervalForHeuristics` is left
   alone on purpose: a shorter answer there would refresh the OpenAI web dashboard more often.

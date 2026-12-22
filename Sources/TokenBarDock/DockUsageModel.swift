@@ -99,6 +99,22 @@ public struct DockUsageToday: Equatable, Sendable {
     }
 }
 
+/// An outage the provider's own status page reports.
+public struct DockServiceStatus: Equatable, Sendable {
+    public enum Level: String, Sendable {
+        case minor, major, critical
+    }
+
+    public var level: Level
+    /// When the page was read. After an hour without another reading nothing is said.
+    public var readAt: Date
+
+    public init(level: Level, readAt: Date) {
+        self.level = level
+        self.readAt = readAt
+    }
+}
+
 /// How a quota window is coloured. Unlike the widgets' ``DockUsageLevel``, a merely low window stays normal.
 enum DockQuotaState: Equatable {
     case normal
@@ -174,6 +190,7 @@ public struct DockProviderUsage: Identifiable {
     /// there are no figures.
     public var notice: String?
     public var today: DockUsageToday?
+    public var serviceStatus: DockServiceStatus?
     /// Figures at least this old count as out of date. Longer than usual where the user chose slow refreshes.
     public var outdatedAge: TimeInterval = DockUsageFormatting.outdatedAge
 
@@ -410,7 +427,7 @@ public enum DockUsageFormatting {
     }
 
     /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left, through
-    /// where that leads, to how fresh it is: limits, limits not reported, pace, today's use, age.
+    /// where that leads, to how fresh it is: limits, limits not reported, pace, today's use, an outage, age.
     public static func summary(for snapshot: DockPanelSnapshot, now: Date = Date()) -> String {
         guard !snapshot.providers.isEmpty else { return snapshot.emptyText }
         return snapshot.providers
@@ -453,7 +470,8 @@ public enum DockUsageFormatting {
                 .map { self.noLimitDescription($0, provider: provider) }
         }
         notes += self.paceSentences(for: provider, in: snapshot, now: now)
-        if let today = self.todaySentence(for: provider, now: now) { notes.append(today) }
+        notes += [self.todaySentence(for: provider, now: now), self.statusSentence(for: provider, now: now)]
+            .compactMap(\.self)
         notes.append(self.freshness(of: provider, now: now))
         let detail = notes.filter { !$0.isEmpty }.joined(separator: " ")
         guard let reading else { return detail }
@@ -466,9 +484,11 @@ public enum DockUsageFormatting {
         let detail = provider.notice
             ?? DockUsageText.string(provider.isStale ? "dock_usage_failed_no_figures" : "dock_usage_no_data")
         let reading = DockUsageText.format("dock_usage_reading", provider.name, detail)
-        guard let today = self.todaySentence(for: provider, now: now) else { return reading }
+        let notes = [self.todaySentence(for: provider, now: now), self.statusSentence(for: provider, now: now)]
+            .compactMap(\.self).joined(separator: " ")
+        guard !notes.isEmpty else { return reading }
         let ended = detail.last.map { ".。।".contains($0) } == true
-        return ended ? "\(reading) \(today)" : DockUsageText.format("dock_usage_sentences", reading, today)
+        return ended ? "\(reading) \(notes)" : DockUsageText.format("dock_usage_sentences", reading, notes)
     }
 
     /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose
@@ -566,6 +586,16 @@ public enum DockUsageFormatting {
         if today.isPartial { return DockUsageText.format("dock_usage_today_partial", today.tokens) }
         guard let cost = today.cost else { return DockUsageText.format("dock_usage_today", today.tokens) }
         return DockUsageText.format("dock_usage_today_cost", today.tokens, cost)
+    }
+
+    /// A status older than this may be long over.
+    static let statusAge: TimeInterval = 60 * 60
+
+    /// "Its status page reports a major outage."
+    static func statusSentence(for provider: DockProviderUsage, now: Date) -> String? {
+        guard let status = provider.serviceStatus, now.timeIntervalSince(status.readAt) < self.statusAge
+        else { return nil }
+        return DockUsageText.string("dock_usage_status_\(status.level.rawValue)")
     }
 
     /// Why a window a fresh reading left out is missing. The session and weekly sentences are only used for windows

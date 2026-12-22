@@ -3082,6 +3082,9 @@
 "dock_usage_today" = "Hoxe: %@ tokens.";
 "dock_usage_today_cost" = "Hoxe: %1$@ tokens, uns %2$@ a prezos da API.";
 "dock_usage_today_partial" = "Hoxe: polo menos %@ tokens.";
+"dock_usage_status_minor" = "A súa páxina de estado informa dunha interrupción parcial.";
+"dock_usage_status_major" = "A súa páxina de estado informa dunha interrupción grave.";
+"dock_usage_status_critical" = "A súa páxina de estado informa dun problema crítico.";
 "dock_usage_click_hint" = "Fai clic para ver detalles, clic dereito para opcións";
 "dock_show_pace_title" = "Mostrar o ritmo previsto";
 "dock_show_pace_subtitle" = "Unha liña fina en cada barra mostra onde estaría agora un uso uniforme.";

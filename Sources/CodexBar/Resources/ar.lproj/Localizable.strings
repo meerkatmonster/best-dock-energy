@@ -3087,6 +3087,9 @@
 "dock_usage_today" = "اليوم: %@ من الرموز.";
 "dock_usage_today_cost" = "اليوم: %1$@ من الرموز، أي نحو %2$@ بأسعار API.";
 "dock_usage_today_partial" = "اليوم: %@ من الرموز على الأقل.";
+"dock_usage_status_minor" = "تشير صفحة حالة الخدمة إلى انقطاع جزئي.";
+"dock_usage_status_major" = "تشير صفحة حالة الخدمة إلى انقطاع كبير.";
+"dock_usage_status_critical" = "تشير صفحة حالة الخدمة إلى مشكلة حرجة.";
 "dock_usage_click_hint" = "انقر للتفاصيل، وانقر بالزر الأيمن للخيارات";
 "dock_show_pace_title" = "إظهار الوتيرة المتوقعة";
 "dock_show_pace_subtitle" = "يوضح خط رفيع على كل شريط أين كان سيصل الاستخدام المنتظم حتى الآن.";

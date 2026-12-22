@@ -3084,6 +3084,9 @@
 "dock_usage_today" = "Hôm nay: %@ token.";
 "dock_usage_today_cost" = "Hôm nay: %1$@ token, khoảng %2$@ theo giá API.";
 "dock_usage_today_partial" = "Hôm nay: ít nhất %@ token.";
+"dock_usage_status_minor" = "Trang trạng thái báo dịch vụ gián đoạn một phần.";
+"dock_usage_status_major" = "Trang trạng thái báo dịch vụ gián đoạn nghiêm trọng.";
+"dock_usage_status_critical" = "Trang trạng thái báo có sự cố nghiêm trọng.";
 "dock_usage_click_hint" = "Bấm để xem chi tiết, bấm chuột phải để xem tùy chọn";
 "dock_show_pace_title" = "Hiện tốc độ dự kiến";
 "dock_show_pace_subtitle" = "Một vạch mảnh trên mỗi thanh cho biết mức dùng đều đến lúc này sẽ ở đâu.";

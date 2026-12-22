@@ -248,6 +248,44 @@ struct DockUsageHoverTextTests {
         #expect(Self.text(missing) == "Codex: Couldn't get usage. Click for details. Today: 84M tokens.")
     }
 
+    // MARK: - Outages
+
+    @Test
+    func `an outage is said in one sentence, before the age of the figures`() {
+        var provider = Self.codex(session: Self.window(left: 82))
+        let expected: [(DockServiceStatus.Level, String)] = [
+            (.minor, "Its status page reports a partial outage."),
+            (.major, "Its status page reports a major outage."),
+            (.critical, "Its status page reports a critical issue."),
+        ]
+        for (level, sentence) in expected {
+            provider.serviceStatus = DockServiceStatus(level: level, readAt: Self.now.addingTimeInterval(-60))
+            #expect(Self.text(provider).hasSuffix("\(sentence) Updated 2 min ago."))
+        }
+        provider.serviceStatus = nil
+        #expect(!Self.text(provider).contains("status page"))
+    }
+
+    @Test
+    func `a status read an hour ago is no longer said`() {
+        var provider = Self.codex(session: Self.window(left: 82))
+        provider.serviceStatus = DockServiceStatus(level: .major, readAt: Self.now.addingTimeInterval(-Self.hour + 1))
+        #expect(Self.text(provider).contains("status page"))
+        provider.serviceStatus?.readAt = Self.now.addingTimeInterval(-Self.hour)
+        #expect(!Self.text(provider).contains("status page"))
+    }
+
+    @Test
+    func `an outage is also said of a provider without figures`() {
+        var missing = Self.codex(age: nil)
+        missing.isStale = true
+        missing.serviceStatus = DockServiceStatus(level: .major, readAt: Self.now)
+        #expect(Self.text(missing) ==
+            "Codex: Couldn't get usage. Click for details. Its status page reports a major outage.")
+        missing.isStale = false
+        #expect(Self.text(missing) == "Codex: no data. Its status page reports a major outage.")
+    }
+
     // MARK: - Age
 
     @Test

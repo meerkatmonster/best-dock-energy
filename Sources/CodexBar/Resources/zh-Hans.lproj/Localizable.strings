@@ -3073,6 +3073,9 @@
 "dock_usage_today" = "今天：%@ 个令牌。";
 "dock_usage_today_cost" = "今天：%1$@ 个令牌，按 API 价格约 %2$@。";
 "dock_usage_today_partial" = "今天：至少 %@ 个令牌。";
+"dock_usage_status_minor" = "其状态页面显示部分服务中断。";
+"dock_usage_status_major" = "其状态页面显示服务严重中断。";
+"dock_usage_status_critical" = "其状态页面显示存在严重问题。";
 "dock_usage_click_hint" = "点按查看详情，右键点按查看选项";
 "dock_show_pace_title" = "显示预期进度";
 "dock_show_pace_subtitle" = "每条进度条上的细线表示均匀使用时目前应到的位置。";

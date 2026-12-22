@@ -14,6 +14,7 @@ struct TokenBarUsageDetails {
     /// The pace of the model limit the row names (`TokenBarModelWeek`).
     var modelWeekPace: DockUsagePace?
     var today: DockUsageToday?
+    var serviceStatus: DockServiceStatus?
     var outdatedAge = DockUsageFormatting.outdatedAge
 }
 
@@ -26,6 +27,7 @@ extension TokenBarUsageDetails {
             frequency: store.settings.refreshFrequency,
             lowPowerModeEnabled: store.settings.backgroundWorkLowPowerModeEnabled)
         self.today = Self.today(provider: provider, store: store)
+        self.serviceStatus = Self.serviceStatus(of: provider, store: store)
         guard let snapshot else { return }
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
         self.sessionPace = Self.pace(of: snapshot.primary, slot: .session, provider, snapshot, store)
@@ -34,6 +36,18 @@ extension TokenBarUsageDetails {
         self.modelWeekPace = Self.pace(of: model?.window, slot: .weekly, provider, snapshot, store)
         // A daily share belongs to the week: "use about 3% a day" would not say of which limit.
         self.modelWeekPace?.dailyAllowance = nil
+    }
+
+    // MARK: - Outages
+
+    /// What the provider's status page last said, while status checks are on. Planned maintenance and a status that
+    /// cannot be read are not outages.
+    private static func serviceStatus(of provider: UsageProvider, store: UsageStore) -> DockServiceStatus? {
+        guard let status = store.status(for: provider),
+              let level = DockServiceStatus.Level(rawValue: status.indicator.rawValue),
+              let readAt = store.tokenBarStatusReadAt[provider.instanceID]
+        else { return nil }
+        return DockServiceStatus(level: level, readAt: readAt)
     }
 
     // MARK: - Out of date

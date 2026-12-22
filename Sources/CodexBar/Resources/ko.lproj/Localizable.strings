@@ -3051,6 +3051,9 @@
 "dock_usage_today" = "오늘: 토큰 %@개.";
 "dock_usage_today_cost" = "오늘: 토큰 %1$@개, API 가격으로 약 %2$@.";
 "dock_usage_today_partial" = "오늘: 토큰 최소 %@개.";
+"dock_usage_status_minor" = "상태 페이지에서 부분 장애를 알리고 있습니다.";
+"dock_usage_status_major" = "상태 페이지에서 주요 장애를 알리고 있습니다.";
+"dock_usage_status_critical" = "상태 페이지에서 심각한 문제를 알리고 있습니다.";
 "dock_usage_click_hint" = "클릭하면 세부사항, 오른쪽 클릭하면 옵션";
 "dock_show_pace_title" = "예상 속도 표시";
 "dock_show_pace_subtitle" = "각 막대의 가는 선은 고르게 사용했을 때의 현재 위치를 보여 줍니다.";
