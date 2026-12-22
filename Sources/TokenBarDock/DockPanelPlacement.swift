@@ -124,6 +124,22 @@ public enum DockPanelPlacementResolver {
         }
     }
 
+    /// Room on the side of the Dock nearest a free spot, among those with at least `minimum`. A panel at a fraction of
+    /// the edge always covers the point at that fraction, whatever its length, so that point tells the side.
+    private static func availableLength(besideDockAt fraction: Double, minimum: CGFloat, geometry: DockGeometry)
+        -> CGFloat?
+    {
+        let total = self.maximumLength(geometry: geometry)
+        let point = CGFloat(min(1, max(0, fraction.isFinite ? fraction : 0))) * total
+        let leading = self.availableLength(placement: .dockLeading, geometry: geometry) ?? 0
+        let trailing = self.availableLength(placement: .dockTrailing, geometry: geometry) ?? 0
+        let sides = [
+            (length: leading, distance: max(0, point - leading)),
+            (length: trailing, distance: max(0, total - trailing - point)),
+        ]
+        return sides.filter { $0.length > 0 && $0.length >= minimum }.min { $0.distance < $1.distance }?.length
+    }
+
     /// The longest a panel may be: the screen's width for a bottom Dock, and for a side Dock the
     /// usable height between the menu bar and the bottom of the screen, less the corner margins.
     public static func maximumLength(geometry: DockGeometry) -> CGFloat {
@@ -137,11 +153,19 @@ public enum DockPanelPlacementResolver {
         max(0, (self.maximumLength(geometry: geometry) - self.dockGap) / 2)
     }
 
-    /// Room for the widget strip, which drops its lowest-ranked widgets to fit: beside the Dock for the
-    /// Dock-end placements, the whole edge for a free one.
-    public static func availableWidgetLength(placement: DockPanelPlacement, geometry: DockGeometry) -> CGFloat {
-        if case .free = placement {
-            return self.maximumLength(geometry: geometry)
+    /// Room for the widget strip, which drops its lowest-ranked widgets to fit: from the Dock to the screen corner, on
+    /// the side of the Dock the strip is on. So a strip dragged along its side keeps its widgets and stays on the
+    /// Dock's row. When neither side has `minimum` for one widget, a free strip rises above the Dock like the usage
+    /// panel and has the whole edge.
+    public static func availableWidgetLength(
+        placement: DockPanelPlacement,
+        minimum: CGFloat = 0,
+        geometry: DockGeometry)
+        -> CGFloat
+    {
+        if case let .free(fraction) = placement, geometry.dockBarFrame != nil {
+            return self.availableLength(besideDockAt: fraction, minimum: minimum, geometry: geometry)
+                ?? self.maximumLength(geometry: geometry)
         }
         // Without the Dock's frame its length is unknown; budget for a short strip in the corner that
         // leaves the opposite corner's panel room.
@@ -197,7 +221,13 @@ public enum DockPanelPlacementResolver {
         self.placement(forDraggedFrame: frame, length: geometry.metrics.length(tiles: tiles), geometry: geometry)
     }
 
-    public static func placement(forDraggedFrame frame: CGRect, length: CGFloat, geometry: DockGeometry)
+    /// - Parameter shortensTo: The length the panel can shorten to, for one that fits itself to the room at the Dock's
+    ///   end it is dropped at. Nil for a panel that needs all of `length` there.
+    public static func placement(
+        forDraggedFrame frame: CGRect,
+        length: CGFloat,
+        shortensTo minimum: CGFloat? = nil,
+        geometry: DockGeometry)
         -> DockPanelPlacement
     {
         let edge = geometry.preferences.edge
@@ -206,11 +236,14 @@ public enum DockPanelPlacementResolver {
         let origin = edge.isHorizontal ? frame.minX : frame.minY
 
         for candidate in [DockPanelPlacement.dockLeading, .dockTrailing] {
-            guard let snapped = self.dockEndOrigin(for: candidate, size: size, geometry: geometry),
-                  range.contains(snapped),
-                  abs(snapped - origin) <= self.snapDistance
-            else { continue }
-            return candidate
+            guard let snapped = self.dockEndOrigin(for: candidate, size: size, geometry: geometry) else { continue }
+            let room = self.availableLength(placement: candidate, geometry: geometry) ?? 0
+            guard range.contains(snapped) || minimum.map({ $0 <= room }) == true else { continue }
+            // At an end too short for it as it is, the corner is as close as it can be dragged.
+            let reachable = min(range.upperBound, max(range.lowerBound, snapped))
+            if abs(reachable - origin) <= self.snapDistance {
+                return candidate
+            }
         }
 
         let span = range.upperBound - range.lowerBound

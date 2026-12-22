@@ -345,7 +345,8 @@ struct DockPanelPlacementTests {
 
     @Test
     func `a free widget strip on a side Dock drops its lowest ranked widgets to fit`() {
-        let geometry = Self.shortSideGeometry()
+        // The Dock leaves no room at either end, so the strip rises beyond it and has the whole edge.
+        let geometry = Self.shortSideGeometry(bar: CGRect(x: 5, y: 10, width: 72, height: 380))
         let metrics = geometry.metrics
         let kinds = DockWidgetKind.defaultOrder
         #expect(DockWidgetLayout.length(for: kinds, metrics: metrics) > 384)
@@ -358,6 +359,33 @@ struct DockPanelPlacementTests {
         #expect(!visible.isEmpty)
         #expect(visible == Array(kinds.prefix(visible.count)))
         #expect(DockWidgetLayout.length(for: visible, metrics: metrics) <= 384)
+    }
+
+    @Test
+    func `a free widget strip has the room on its own side of the Dock`() {
+        // 100 pt before the Dock and 700 after it, less the gap and the corner margin.
+        let geometry = DockGeometry(
+            screenFrame: CGRect(x: 0, y: 0, width: 1500, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1500, height: 870),
+            preferences: DockPreferences(tileSize: 48),
+            dockBarFrame: CGRect(x: 100, y: 5, width: 700, height: 66))
+        func room(_ fraction: Double, _ minimum: CGFloat = 0) -> CGFloat {
+            DockPanelPlacementResolver.availableWidgetLength(
+                placement: .free(fraction: fraction), minimum: minimum, geometry: geometry)
+        }
+        #expect(room(0) == 84)
+        #expect(room(1) == 684)
+        // Over the Dock, the nearer side counts.
+        #expect(room(0.2) == 84)
+        #expect(room(0.5) == 684)
+        // A side with no room for one widget is not a choice, and with neither the strip rises above the Dock.
+        #expect(room(0, 90) == 684)
+        #expect(room(0, 900) == 1484)
+        // A Dock that cannot be read may reach anywhere, so the strip stays as short as one at a Dock end.
+        var unread = geometry
+        unread.dockBarFrame = nil
+        #expect(DockPanelPlacementResolver.availableWidgetLength(placement: .free(fraction: 0), geometry: unread)
+            == DockPanelPlacementResolver.availableWidgetLength(placement: .dockLeading, geometry: unread))
     }
 
     @Test

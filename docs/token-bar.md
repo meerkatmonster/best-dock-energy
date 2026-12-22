@@ -129,8 +129,18 @@ beside the Dock, so more widgets wait for room and the usage panel narrows soone
 `tokenBarDockUsesLargeSize`; `tokenBarDockMatchesDockSize` keeps its old meaning and wins, so an older version reads
 Standard. `TokenBarDockDemo --large` previews it.
 
-**Side** in Settings names the Dock's end the usage panel sits at. After a drag it adds and selects "Where you dragged
-it"; choosing an end puts the panel back there. The right-click menu ticks neither end meanwhile.
+**Side** in Settings names the Dock's end each panel sits at. After a drag it adds and selects "Where you dragged
+it"; choosing an end puts the panel back there. Each panel's right-click menu has the same Side, and ticks neither end
+meanwhile.
+
+**Dragging.** Either panel stays where it is dropped, through setting changes, a Dock that changes and a relaunch.
+Dropped near an end of the Dock it attaches there, and if the other panel is at that end the two swap. The widget strip
+takes the end the usage panel leaves until it is moved itself; its own place is stored in `tokenBarDockWidgetsPlacement`,
+written only then. The panels never cover each other: one dragged along the edge steps aside for one attached to the
+Dock, and of two dragged ones the strip steps aside. Its stored place is kept, so it returns once there is room. A
+dragged strip shows the widgets that fit on its side of the Dock, as an attached one does, so it stays on the Dock's row;
+only when neither side has room for one widget does it rise above the Dock (`DockPanelPreferences.systemStatsPlacement`,
+`DockPanelPlacementResolver.availableWidgetLength`).
 
 It records each day's peak chip temperature while the temperature widget shows (see "Temperature history" below).
 
@@ -1632,9 +1642,10 @@ and keep upstream's behaviour. Reports are the same either way.
   screen is locked, the user session is switched away, or the strip is hidden (full-screen Spaces). A strip of
   clocks and the calendar reads no sensor. The widget menu takes a full reading and runs `ps` in the background
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
-  and the lock and session again after every wake. An unlock or a return to the session that macOS never reported is
-  found when a panel is shown, comes into view or is clicked, or the Space changes: the lock and session are read again
-  then, only to clear them (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock state,
+  and the lock and session again after every wake. An unlock, a return to the session or a wake that macOS never reported
+  is found when a panel is shown, comes into view or is clicked, or the Space changes: all of it is read again then, only
+  to clear it, and a sleep reported less than five seconds ago is left alone because the display can still read awake
+  (`SystemActivityMonitor.noteUserPresence`). The Orca feed, which keeps its own lock state,
   is told of the same signs (`OrcaAgentMonitor.noteUserPresence`).
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for

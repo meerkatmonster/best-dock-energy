@@ -272,12 +272,21 @@ class DockPanelContentView: NSView {
 
     // MARK: - Accessibility
 
+    /// Runs an accessibility action's work after the assistive app has its answer. The run loop, not a Swift task, runs
+    /// it: a menu opened inside a task keeps every other main-actor task waiting until it closes, the ones that fill it
+    /// in included. Tests replace it.
+    var scheduleAccessibilityAction: (@escaping @MainActor () -> Void) -> Void = { action in
+        RunLoop.main.perform(inModes: [.default]) {
+            MainActor.assumeIsolated { action() }
+        }
+    }
+
     /// VoiceOver, Switch Control and Voice Control press the panel like a click.
     override func accessibilityPerformPress() -> Bool {
         guard self.onClick != nil else { return false }
         DockClickTrace.log("accessibilityPress view=\(self.traceName)")
         // A click usually opens a menu, which blocks while it tracks; answer the assistive app first.
-        Task { @MainActor [weak self] in
+        self.scheduleAccessibilityAction { [weak self] in
             self?.handleClick(at: nil)
         }
         return true
@@ -287,7 +296,7 @@ class DockPanelContentView: NSView {
     override func accessibilityPerformShowMenu() -> Bool {
         guard self.menuProvider != nil else { return false }
         DockClickTrace.log("accessibilityShowMenu view=\(self.traceName)")
-        Task { @MainActor [weak self] in
+        self.scheduleAccessibilityAction { [weak self] in
             self?.showContextMenu()
         }
         return true

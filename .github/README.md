@@ -53,7 +53,8 @@ Best Dock Energy does not update itself or look for new versions. **Settings →
   time beside it, when there is room, is how long until that limit resets.
 - **Click a row** for that provider's details.
 - **Right-click a panel** for its options, such as Refresh Now, Width and Side.
-- **Drag a panel** to move it. Drop it near either end of the Dock to attach it there again.
+- **Drag a panel** to move it. It stays where you drop it. Drop it near either end of the Dock to attach it there again;
+  if the other panel is at that end, the two swap. **Side** in its right-click menu does the same.
 - **Choose widgets** (CPU, memory, calendar and more) and the panels' look in **Settings → Dock**.
 
 ### Check who signed it

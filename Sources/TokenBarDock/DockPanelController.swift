@@ -740,11 +740,11 @@ public final class DockPanelController {
         let kinds = self.availableWidgetKinds
         self.laidOutWidgetKinds = kinds
 
-        // A freely placed strip has the whole edge to itself, up to the menu bar on a side Dock.
+        let edge = geometry.preferences.edge
         let available = DockPanelPlacementResolver.availableWidgetLength(
             placement: self.configuration.placement,
+            minimum: self.shortestWidgetLength(geometry: geometry) ?? 0,
             geometry: geometry)
-        let edge = geometry.preferences.edge
         let visible = DockWidgetLayout.visible(kinds, availableLength: available, metrics: metrics, edge: edge)
         (self.contentView as? DockWidgetsContentView)?.kinds = visible
 
@@ -755,6 +755,12 @@ public final class DockPanelController {
         }
         self.currentLength = DockWidgetLayout.length(for: visible, metrics: metrics, edge: edge)
         return true
+    }
+
+    /// The strip with only its first widget. Nil for the usage panel.
+    private func shortestWidgetLength(geometry: DockGeometry) -> CGFloat? {
+        guard let first = self.laidOutWidgetKinds.first else { return nil }
+        return DockWidgetLayout.length(for: [first], metrics: geometry.metrics, edge: geometry.preferences.edge)
     }
 
     private static let animationDuration: TimeInterval = 0.2
@@ -959,6 +965,7 @@ public final class DockPanelController {
         let placement = DockPanelPlacementResolver.placement(
             forDraggedFrame: self.panel.frame,
             length: self.currentLength,
+            shortensTo: self.shortestWidgetLength(geometry: geometry),
             geometry: geometry)
         if placement == self.configuration.placement {
             self.relayout(animated: true)

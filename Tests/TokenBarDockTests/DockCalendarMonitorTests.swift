@@ -79,22 +79,31 @@ struct DockCalendarMonitorTests {
         #expect(published.count == countAfterStop)
     }
 
+    /// Turning the strip on asks before its window counts as visible; the calendar starts, or starts again, while the
+    /// prompt is up.
     @Test
-    func `a permission reply from an earlier run is ignored after a restart`() async {
+    func `a permission reply after a restart loads the events`() async {
         let calendar = FakeCalendar()
         calendar.access = .notDetermined
         let monitor = DockCalendarMonitor(source: calendar.source)
 
-        monitor.start()
         monitor.requestAccess()
-        let staleReply = calendar.pendingReply
+        let reply = calendar.pendingReply
+        #expect(reply != nil)
+        monitor.start()
         monitor.stop()
         monitor.start()
+        #expect(monitor.snapshot.access == .notDetermined)
 
-        calendar.access = .granted
-        staleReply?()
-        await Self.settle()
-        #expect(monitor.snapshot.events.isEmpty)
+        await withCheckedContinuation { continuation in
+            monitor.onUpdate = { _ in continuation.resume() }
+            calendar.access = .granted
+            reply?()
+        }
+        #expect(monitor.snapshot.access == .granted)
+        #expect(monitor.snapshot.events.count == 1)
+        monitor.onUpdate = nil
+        monitor.stop()
     }
 
     @Test

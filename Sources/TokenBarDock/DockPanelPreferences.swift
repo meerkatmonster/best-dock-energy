@@ -29,8 +29,11 @@ public struct DockPanelPreferences: Equatable, Sendable {
     public var hiddenWidgets: Set<DockWidgetKind>
     /// Preferred width of the usage panel, in Dock icons.
     public var usageWidthInTiles: Int
-    /// Where the usage panel parks. The system stats panel takes the Dock's other end.
+    /// Where the usage panel parks.
     public var usagePlacement: DockPanelPlacement
+    /// Where the user put the widget strip. Nil until they do: it then takes the Dock's end the usage panel leaves.
+    /// ``systemStatsPlacement`` is where it goes.
+    public var widgetsPlacement: DockPanelPlacement?
     public var style: DockPanelStyle
     public var showsOverFullScreenApps: Bool
     public var shrinksWhenCrowded: Bool
@@ -117,6 +120,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         static let showsSystemStatsPanel = "tokenBarDockShowsSystemStatsPanel"
         static let usageWidthInTiles = "tokenBarDockUsageWidthInTiles"
         static let usagePlacement = "tokenBarDockUsagePlacement"
+        static let widgetsPlacement = "tokenBarDockWidgetsPlacement"
         static let style = "tokenBarDockStyle"
         static let showsOverFullScreenApps = "tokenBarDockShowsOverFullScreenApps"
         static let shrinksWhenCrowded = "tokenBarDockShrinksWhenCrowded"
@@ -163,6 +167,8 @@ public struct DockPanelPreferences: Equatable, Sendable {
         {
             preferences.usagePlacement = placement
         }
+        preferences.widgetsPlacement = defaults.string(forKey: Key.widgetsPlacement)
+            .flatMap(DockPanelPlacement.init(storageValue:))
         if let stored = defaults.string(forKey: Key.style), let style = DockPanelStyle(rawValue: stored) {
             preferences.style = style
         }
@@ -211,6 +217,8 @@ public struct DockPanelPreferences: Equatable, Sendable {
         defaults.set(self.showsSystemStatsPanel, forKey: Key.showsSystemStatsPanel)
         defaults.set(self.usageWidthInTiles, forKey: Key.usageWidthInTiles)
         defaults.set(self.usagePlacement.storageValue, forKey: Key.usagePlacement)
+        // Nil removes it.
+        defaults.set(self.widgetsPlacement?.storageValue, forKey: Key.widgetsPlacement)
         defaults.set(self.style.rawValue, forKey: Key.style)
         defaults.set(self.showsOverFullScreenApps, forKey: Key.showsOverFullScreenApps)
         defaults.set(self.shrinksWhenCrowded, forKey: Key.shrinksWhenCrowded)
@@ -224,9 +232,21 @@ public struct DockPanelPreferences: Equatable, Sendable {
         defaults.set(self.showsExpectedPace, forKey: Key.showsExpectedPace)
     }
 
-    /// The end of the Dock opposite the usage panel.
+    /// Where the widget strip parks: where the user put it, unless that is the end the usage panel hugs. It keeps to
+    /// the other end then, and returns when the usage panel leaves.
     public var systemStatsPlacement: DockPanelPlacement {
-        self.usagePlacement == .dockLeading ? .dockTrailing : .dockLeading
+        if let widgetsPlacement, widgetsPlacement.isFree || widgetsPlacement != self.usagePlacement {
+            return widgetsPlacement
+        }
+        return self.usagePlacement == .dockLeading ? .dockTrailing : .dockLeading
+    }
+
+    /// The user put the widget strip at `placement`, by dropping it there or in a menu. At the usage panel's end of the
+    /// Dock the two swap, as they do when the usage panel is dropped at the strip's.
+    public mutating func placeWidgets(at placement: DockPanelPlacement) {
+        self.widgetsPlacement = placement
+        guard !placement.isFree, placement == self.usagePlacement else { return }
+        self.usagePlacement = placement == .dockLeading ? .dockTrailing : .dockLeading
     }
 
     public var usageConfiguration: DockPanelConfiguration {

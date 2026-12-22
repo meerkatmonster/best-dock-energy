@@ -149,6 +149,11 @@ public final class SystemActivityMonitor {
     public var onSignOfUser: (() -> Void)?
 
     private let currentState: () -> OrcaAgentMonitor.SystemState
+    private let uptime: () -> TimeInterval
+    /// When the displays or the Mac were last reported going to sleep, on a clock that stops while the Mac sleeps.
+    private var sleepReported: TimeInterval?
+    /// The displays' own state can lag this far behind the report that it changed.
+    private static let displayStateLag: TimeInterval = 5
     private var screensAsleep: Bool
     private var systemAsleep = false
     private var screenLocked: Bool
@@ -173,14 +178,16 @@ public final class SystemActivityMonitor {
     }
 
     /// - Parameter currentState: The system's state now. Notifications report changes only, so it is read at the
-    ///   start, and the lock and session again after each wake and each sign of the user (``noteUserPresence()``) in
-    ///   case the notification for one was missed.
+    ///   start, the lock and session again after each wake, and all of it at each sign of the user
+    ///   (``noteUserPresence()``) in case the notification for one was missed.
     init(
         workspace: NotificationCenter,
         distributed: NotificationCenter,
-        currentState: @escaping () -> OrcaAgentMonitor.SystemState)
+        currentState: @escaping () -> OrcaAgentMonitor.SystemState,
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime })
     {
         self.currentState = currentState
+        self.uptime = uptime
         let state = currentState()
         self.screensAsleep = state.displayAsleep
         self.screenLocked = state.sessionLocked
@@ -214,11 +221,15 @@ public final class SystemActivityMonitor {
 
     private func handle(_ event: Event) {
         switch event {
-        case .screensSlept: self.screensAsleep = true
+        case .screensSlept:
+            self.screensAsleep = true
+            self.sleepReported = self.uptime()
         case .screensWoke:
             self.screensAsleep = false
             self.readSession()
-        case .systemSlept: self.systemAsleep = true
+        case .systemSlept:
+            self.systemAsleep = true
+            self.sleepReported = self.uptime()
         case .systemWoke:
             self.systemAsleep = false
             self.readSession()
@@ -246,20 +257,26 @@ public final class SystemActivityMonitor {
         self.sessionInactive = state.sessionInactive
     }
 
-    /// The user is here: a panel was shown or clicked, or came into view. Undoes a lock or a session switch whose end
-    /// was never reported, so the panels do not stay paused in front of the user.
+    /// The user is here: a panel was shown or clicked, or came into view. Undoes a lock, a session switch or a sleep
+    /// whose end was never reported, so the panels do not stay paused in front of the user.
     public func noteUserPresence() {
         self.clearMissedReturn()
         self.update()
         self.onSignOfUser?()
     }
 
-    /// Reads the lock and session again, but only to clear them: a reading that lags behind must not pause anything.
+    /// Reads the state again, but only to clear it: a reading that lags behind must not pause anything.
     private func clearMissedReturn() {
-        guard self.screenLocked || self.sessionInactive else { return }
+        guard self.screenLocked || self.sessionInactive || self.screensAsleep || self.systemAsleep else { return }
         let state = self.currentState()
         self.screenLocked = self.screenLocked && state.sessionLocked
         self.sessionInactive = self.sessionInactive && state.sessionInactive
+        // A display just reported asleep can still read awake. Believing it would sample until the next wake.
+        let isSettled = self.sleepReported.map { self.uptime() - $0 >= Self.displayStateLag } ?? true
+        if !state.displayAsleep, isSettled {
+            self.screensAsleep = false
+            self.systemAsleep = false
+        }
     }
 
     deinit {

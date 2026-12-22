@@ -104,7 +104,8 @@ struct TokenBarDockMenuTests {
         recorder.preferences.hiddenWidgets = [.worldClock]
         let menu = Self.menu(.widgets, recorder: recorder)
 
-        #expect(Self.titles(menu) == ["Widgets", "Hide Widgets", "—", "Dock Settings…", "Quit Best Dock Energy"])
+        #expect(Self.titles(menu)
+            == ["Widgets", "Side", "Hide Widgets", "—", "Dock Settings…", "Quit Best Dock Energy"])
         let widgets = Self.submenu(menu, "Widgets")
         #expect(Self.titles(widgets).suffix(2) == ["—", "Reorder in Settings…"])
         #expect(widgets?.items.count == recorder.preferences.widgetOrder.count + 2)
@@ -119,6 +120,25 @@ struct TokenBarDockMenuTests {
         Self.choose(menu.items.first { $0.title == "Hide Widgets" })
         #expect(!recorder.preferences.showsSystemStatsPanel)
         #expect(recorder.calls == ["settings"])
+    }
+
+    @Test
+    func `the widget strip's side puts it back after a drag, or swaps the panels`() {
+        let recorder = Recorder()
+        func side() -> NSMenu? { Self.submenu(Self.menu(.widgets, recorder: recorder), "Side") }
+        #expect(side()?.items.map(\.title) == ["Right of the Dock", "Left of the Dock"])
+        #expect(side()?.items.map { $0.state == .on } == [false, true])
+
+        recorder.preferences.placeWidgets(at: .free(fraction: 0.1))
+        #expect(side()?.items.map { $0.state == .on } == [false, false])
+        Self.choose(side()?.items.last)
+        #expect(recorder.preferences.systemStatsPlacement == .dockLeading)
+        #expect(recorder.preferences.usagePlacement == .dockTrailing)
+
+        Self.choose(side()?.items.first)
+        #expect(recorder.preferences.systemStatsPlacement == .dockTrailing)
+        #expect(recorder.preferences.usagePlacement == .dockLeading)
+        #expect(side()?.items.map { $0.state == .on } == [true, false])
     }
 
     @Test
