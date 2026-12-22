@@ -147,6 +147,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     static let maximumRounds = 12
     /// How often a timed pause checks the clock while waiting.
     static let deadlineCheckInterval: TimeInterval = 15
+    /// How far the wall-clock end shown for a timed pause may drift before it is corrected.
+    static let displayedEndTolerance: TimeInterval = 5
     /// How long a stopped process may take to show as stopped before the pause reports incomplete coverage.
     static let stopAcknowledgementTimeout: TimeInterval = 0.3
 
@@ -449,10 +451,27 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
             {
                 self.remembered = nil
             }
+            await self.settleDeadline(journal)
         case .unreadable:
             break
         }
         return self.state
+    }
+
+    /// Ends a timed pause whose deadline was missed, and keeps the time shown right after the Mac's clock was changed.
+    private func settleDeadline(_ journal: PauseJournal) async {
+        guard case let .paused(since, resumesAt?, count) = self.state, let deadline = journal.deadlineBootSeconds else {
+            return
+        }
+        let remaining = deadline - self.clock.bootSeconds()
+        guard remaining > 0 else {
+            await self.deadlineReached(journal.generation)
+            return
+        }
+        let end = self.clock.now().addingTimeInterval(remaining)
+        if abs(end.timeIntervalSince(resumesAt)) > Self.displayedEndTolerance {
+            self.setState(.paused(since: since, resumesAt: end, agentCount: count))
+        }
     }
 
     /// The journal is gone. Normally everything was resumed; if this app's pause still holds agents, the file was

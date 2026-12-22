@@ -573,22 +573,6 @@ struct TokenBarAgentsControllerTests {
         #expect(harness.announcements == ["Still paused after 46 min. Resume when you're ready."])
     }
 
-    @Test
-    func `a timed pause past its end is resumed if the engine missed it`() async {
-        let timed = AgentPauseState.paused(
-            since: Self.now,
-            resumesAt: Self.now.addingTimeInterval(15 * 60),
-            agentCount: 1)
-        let harness = Harness(engine: FakeEngine(state: timed))
-        harness.controller.start()
-        await Self.settle { harness.controller.pauseState == timed }
-
-        harness.now = Self.now.addingTimeInterval(16 * 60)
-        harness.controller.tick()
-        await Self.settle { harness.controller.pauseState == .running }
-        #expect(harness.engine.calls.contains("resume"))
-    }
-
     // MARK: - Quitting
 
     @Test
@@ -1611,5 +1595,34 @@ extension TokenBarAgentsControllerTests {
         #expect(await header() == "No Orca agents are running")
         harness.feed.send(Self.snapshot([], status: .unreachable))
         #expect(await header() == "No running agents were found to pause.")
+    }
+}
+
+// MARK: - Timed pauses
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `the engine ends a timed pause, not the Mac's clock`() async {
+        let timed = AgentPauseState.paused(
+            since: Self.now,
+            resumesAt: Self.now.addingTimeInterval(15 * 60),
+            agentCount: 1)
+        let harness = Harness(engine: FakeEngine(state: timed))
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == timed }
+
+        // The clock was set forward: only the engine knows how long the pause has lasted.
+        harness.now = Self.now.addingTimeInterval(3 * 3600)
+        let asked = harness.engine.count("currentState")
+        harness.controller.tick()
+        await Self.settle { harness.engine.count("currentState") > asked }
+        #expect(harness.controller.pauseState == timed)
+
+        // Asked once more, it says the pause is over.
+        harness.engine.state = .running
+        harness.controller.tick()
+        await Self.settle { harness.controller.pauseState == .running }
+        #expect(harness.controller.pauseState == .running)
+        #expect(!harness.engine.calls.contains("resume"))
     }
 }

@@ -764,20 +764,16 @@ final class TokenBarAgentsController {
         self.pauseTimer = timer
     }
 
-    /// While paused: republishes so the elapsed time stays current, announces the reminder once, and makes sure a
-    /// timed pause past its end really resumed. While paused or after a failure, it also asks the engine for the
-    /// truth, since the crash helper or `--resume-now` can resume agents behind the app's back.
+    /// While paused: republishes so the elapsed time stays current, and announces the reminder once. While paused or
+    /// after a failure, it also asks the engine for the truth, since the crash helper or `--resume-now` can resume
+    /// agents behind the app's back. The engine ends a timed pause that is past its end when asked: only it knows, by
+    /// the boot clock. `resumesAt` is a wall-clock time for display, which a clock change makes wrong.
     func tick() {
-        if case let .paused(since, resumesAt, _) = self.pauseState {
+        if case let .paused(since, _, _) = self.pauseState {
             let now = self.now()
             if AgentPauseReminder.isDue(self.pauseState, now: now), !self.reminderAnnounced {
                 self.reminderAnnounced = true
                 self.announce(AgentPauseReminder.text(since: since, now: now))
-            }
-            if let resumesAt, now >= resumesAt {
-                // The engine's own deadline normally ends the pause first; this catches a missed one.
-                self.resumeAll()
-                return
             }
             self.onChange()
         }

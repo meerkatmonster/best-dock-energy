@@ -888,6 +888,19 @@ final class SleepingClock: AgentPauseClock, @unchecked Sendable {
     }
 }
 
+/// Moves only when told; a deadline waiting on it sleeps until its task is cancelled.
+final class StuckClock: AgentPauseClock, @unchecked Sendable {
+    let base = FakeClock()
+
+    func now() -> Date { self.base.now() }
+    func bootSeconds() -> Double { self.base.bootSeconds() }
+    func uptimeNanoseconds() -> UInt64 { self.base.uptimeNanoseconds() }
+    func sleep(seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+    }
+}
+
 func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws {
     let deadline = Date().addingTimeInterval(timeout)
     while !condition() {
@@ -1101,6 +1114,37 @@ struct AgentPauseResumeTimingTests {
             #expect(signals.resumes.isEmpty)
             clock.base.sleepSystem(15 * 60)
             try await waitUntil { store.readJournal() == .absent }
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test
+    func `asking for the state ends an overdue pause and corrects the end shown after a clock change`() async throws {
+        try await AgentPauseEngineTests.withStore("overdue") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            // Its own waiting never wakes, so only the question can end the pause.
+            let clock = StuckClock()
+            let engine = Self.engine(store, fixture, signals, helper: RecordingHelperLauncher(), clock: clock)
+            guard case let .paused(since, resumesAt?, count) = try await engine.pause(
+                engine.plan(), duration: .minutes(15))
+            else {
+                Issue.record("Expected a timed pause")
+                return
+            }
+            #expect(await engine.currentState() == .paused(since: since, resumesAt: resumesAt, agentCount: count))
+
+            // Three hours forward on the wall clock: still paused, with the same time left.
+            clock.base.jumpWallClock(3 * 3600)
+            let moved = resumesAt.addingTimeInterval(3 * 3600)
+            #expect(await engine.currentState() == .paused(since: since, resumesAt: moved, agentCount: count))
+            clock.base.jumpWallClock(-27 * 3600)
+            clock.base.sleepSystem(14 * 60)
+            #expect(await engine.currentState().isPaused)
+            #expect(signals.resumes.isEmpty)
+
+            clock.base.sleepSystem(60)
             #expect(await engine.currentState() == .running)
             #expect(fixture.table.stoppedPIDs.isEmpty)
         }

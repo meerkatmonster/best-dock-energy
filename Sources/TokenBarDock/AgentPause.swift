@@ -159,6 +159,7 @@ public protocol AgentPausing: AnyObject, Sendable {
     func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState
     /// Resumes exactly what the journal recorded, bottom-up, and clears the journal.
     func resume() async -> AgentPauseState
-    /// The current state, restored from the journal at launch.
+    /// The current state, restored from the journal at launch. Ends a timed pause that is past its end, by a clock that
+    /// neither sleep nor a change of the Mac's time affects.
     func currentState() async -> AgentPauseState
 }

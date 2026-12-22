@@ -1542,6 +1542,8 @@ else, reaped and its pid reissued within microseconds.
 **Time.** Timed pauses and the helper's one-minute grace run on the boot clock, which counts sleep and ignores
 wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch. A resume that could not finish
 keeps the deadline, and one that is already past is tried again every 15 seconds.
+Only the engine ends a timed pause. The end the panel shows is a wall-clock time, worked out again after the Mac's
+clock was changed.
 
 **Whom the helper trusts.** It keeps trusting the Best Dock Energy process it was started for by pid and start time, so
 moving or renaming the app while agents are paused does not look like a crash. A new process that takes the pause
