@@ -3000,7 +3000,7 @@
 "dock_agents_engine_partial_pause" = "Деяких агентів не вдалося поставити на паузу. «Продовжити» відновить тих, хто на паузі.";
 "dock_agents_engine_partial_resume" = "Деяких агентів не вдалося відновити. Виберіть «Продовжити», щоб повторити.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy ще завершує паузу. Виберіть «Продовжити» ще раз трохи згодом.";
-"dock_agents_engine_unreadable" = "Best Dock Energy не може прочитати список агентів на паузі й не знає, кого відновити. Перезавантаження Mac відновить їх.";
+"dock_agents_engine_unreadable" = "Best Dock Energy не може прочитати список агентів на паузі й не знає, кого відновити. Перезавантаження Mac завершить їх, і їхню незакінчену роботу буде втрачено.";
 "dock_agents_engine_unsafe" = "Best Dock Energy не може безпечно використати список агентів на паузі.";
 "dock_agents_error_already_paused" = "Агенти вже на паузі. Спершу відновіть їх.";
 "dock_agents_error_nothing" = "Не знайдено запущених агентів для паузи.";

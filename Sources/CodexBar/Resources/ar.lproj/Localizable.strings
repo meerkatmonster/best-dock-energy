@@ -3004,7 +3004,7 @@
 "dock_agents_engine_partial_pause" = "تعذّر إيقاف بعض الوكلاء. الاستئناف يعيد تشغيل من أُوقفوا.";
 "dock_agents_engine_partial_resume" = "تعذّر استئناف بعض الوكلاء. اختر استئناف للمحاولة مرة أخرى.";
 "dock_agents_engine_busy_resume" = "ما زال Best Dock Energy ينهي إيقافًا. اختر استئناف مرة أخرى بعد لحظة.";
-"dock_agents_engine_unreadable" = "لا يستطيع Best Dock Energy قراءة سجل الوكلاء المتوقفين، لذا لا يعرف أيهم يستأنف. إعادة تشغيل الماك تستأنفهم.";
+"dock_agents_engine_unreadable" = "لا يستطيع Best Dock Energy قراءة سجل الوكلاء المتوقفين، لذا لا يعرف أيهم يستأنف. إعادة تشغيل الماك تنهيهم، ويضيع ما لم يكتمل من عملهم.";
 "dock_agents_engine_unsafe" = "لا يستطيع Best Dock Energy استخدام سجل الوكلاء المتوقفين بأمان.";
 "dock_agents_error_already_paused" = "الوكلاء متوقفون بالفعل. استأنفهم أولًا.";
 "dock_agents_error_nothing" = "لم يُعثر على وكلاء يعملون لإيقافهم.";

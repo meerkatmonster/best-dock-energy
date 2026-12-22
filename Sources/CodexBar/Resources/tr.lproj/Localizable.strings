@@ -3003,7 +3003,7 @@
 "dock_agents_engine_partial_pause" = "Bazı ajanlar duraklatılamadı. Sürdür, duraklatılanları yeniden başlatır.";
 "dock_agents_engine_partial_resume" = "Bazı ajanlar sürdürülemedi. Yeniden denemek için Sürdür'ü seç.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy hâlâ bir duraklatmayı bitiriyor. Birazdan Sürdür'ü yeniden seç.";
-"dock_agents_engine_unreadable" = "Best Dock Energy duraklatılan ajanların kaydını okuyamıyor, bu yüzden hangilerini sürdüreceğini bilmiyor. Mac'i yeniden başlatmak onları sürdürür.";
+"dock_agents_engine_unreadable" = "Best Dock Energy duraklatılan ajanların kaydını okuyamıyor, bu yüzden hangilerini sürdüreceğini bilmiyor. Mac'i yeniden başlatmak onları sonlandırır ve bitmemiş işleri kaybolur.";
 "dock_agents_engine_unsafe" = "Best Dock Energy duraklatılan ajanların kaydını güvenle kullanamıyor.";
 "dock_agents_error_already_paused" = "Ajanlar zaten duraklatıldı. Önce onları sürdür.";
 "dock_agents_error_nothing" = "Duraklatılacak çalışan ajan bulunamadı.";

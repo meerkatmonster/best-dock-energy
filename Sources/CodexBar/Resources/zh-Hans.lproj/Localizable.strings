@@ -2990,7 +2990,7 @@
 "dock_agents_engine_partial_pause" = "部分代理无法暂停。恢复会重新启动已暂停的代理。";
 "dock_agents_engine_partial_resume" = "部分代理无法恢复。选择“恢复”再试一次。";
 "dock_agents_engine_busy_resume" = "Best Dock Energy 仍在完成暂停。请稍后再选择“恢复”。";
-"dock_agents_engine_unreadable" = "Best Dock Energy 无法读取已暂停代理的记录，因此不知道该恢复哪些代理。重新启动 Mac 会恢复它们。";
+"dock_agents_engine_unreadable" = "Best Dock Energy 无法读取已暂停代理的记录，因此不知道该恢复哪些代理。重新启动 Mac 会结束它们，未完成的工作将会丢失。";
 "dock_agents_engine_unsafe" = "Best Dock Energy 无法安全地使用已暂停代理的记录。";
 "dock_agents_error_already_paused" = "代理已暂停。请先恢复它们。";
 "dock_agents_error_nothing" = "未找到可暂停的运行中代理。";

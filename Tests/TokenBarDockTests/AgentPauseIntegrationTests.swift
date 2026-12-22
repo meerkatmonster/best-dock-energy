@@ -363,12 +363,12 @@ struct AgentPauseHelperIntegrationTests {
         }
         #expect(AgentPauseIntegrationTests.waitForState(tree.members, stopped: true))
 
-        func run() throws -> Int32 {
+        func run(output: Pipe? = nil) throws -> Int32 {
             let helper = Process()
             helper.executableURL = Self.helperURL
             helper.arguments = ["--resume-now", "--journal-dir", directory.path]
             helper.environment = ["TOKENBAR_PAUSE_TEST_DIRECTORY": "1"]
-            helper.standardOutput = FileHandle.nullDevice
+            helper.standardOutput = output ?? FileHandle.nullDevice
             helper.standardError = FileHandle.nullDevice
             try helper.run()
             helper.waitUntilExit()
@@ -387,7 +387,11 @@ struct AgentPauseHelperIntegrationTests {
         let fd = open(store.journalURL.path, O_WRONLY | O_CREAT, 0o600)
         _ = write(fd, "{", 1)
         close(fd)
-        #expect(try run() == 65)
+        let output = Pipe()
+        #expect(try run(output: output) == 65)
+        let text = try String(bytes: output.fileHandleForReading.readToEnd() ?? Data(), encoding: .utf8)
+        #expect(text?.contains("nothing was resumed") == true)
+        #expect(text?.contains("Restarting the Mac ends them") == true)
         #expect(FileManager.default.fileExists(atPath: store.journalURL.path))
     }
 }

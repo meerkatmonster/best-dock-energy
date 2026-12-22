@@ -2999,7 +2999,7 @@
 "dock_agents_engine_partial_pause" = "Vissa agenter kunde inte pausas. Återuppta startar de som pausades.";
 "dock_agents_engine_partial_resume" = "Vissa agenter kunde inte återupptas. Välj Återuppta för att försöka igen.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy slutför fortfarande en paus. Välj Återuppta igen om en stund.";
-"dock_agents_engine_unreadable" = "Best Dock Energy kan inte läsa sin lista över pausade agenter och vet därför inte vilka som ska återupptas. En omstart av datorn återupptar dem.";
+"dock_agents_engine_unreadable" = "Best Dock Energy kan inte läsa sin lista över pausade agenter och vet därför inte vilka som ska återupptas. En omstart av datorn avslutar dem, och deras oavslutade arbete går förlorat.";
 "dock_agents_engine_unsafe" = "Best Dock Energy kan inte använda sin lista över pausade agenter på ett säkert sätt.";
 "dock_agents_error_already_paused" = "Agenterna är redan pausade. Återuppta dem först.";
 "dock_agents_error_nothing" = "Inga agenter som körs hittades att pausa.";

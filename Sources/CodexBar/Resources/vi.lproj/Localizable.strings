@@ -3001,7 +3001,7 @@
 "dock_agents_engine_partial_pause" = "Một số tác tử không tạm dừng được. Tiếp tục sẽ chạy lại những tác tử đã tạm dừng.";
 "dock_agents_engine_partial_resume" = "Một số tác tử không tiếp tục được. Chọn Tiếp tục để thử lại.";
 "dock_agents_engine_busy_resume" = "Best Dock Energy vẫn đang hoàn tất một lần tạm dừng. Chọn Tiếp tục lại sau giây lát.";
-"dock_agents_engine_unreadable" = "Best Dock Energy không đọc được danh sách tác tử đã tạm dừng nên không biết cần tiếp tục tác tử nào. Khởi động lại máy Mac sẽ tiếp tục chúng.";
+"dock_agents_engine_unreadable" = "Best Dock Energy không đọc được danh sách tác tử đã tạm dừng nên không biết cần tiếp tục tác tử nào. Khởi động lại máy Mac sẽ kết thúc chúng và phần việc chưa xong của chúng sẽ mất.";
 "dock_agents_engine_unsafe" = "Best Dock Energy không thể dùng danh sách tác tử đã tạm dừng một cách an toàn.";
 "dock_agents_error_already_paused" = "Tác tử đã được tạm dừng. Hãy tiếp tục chúng trước.";
 "dock_agents_error_nothing" = "Không tìm thấy tác tử đang chạy để tạm dừng.";

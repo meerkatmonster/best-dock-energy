@@ -62,7 +62,7 @@ enum AgentPauseFailure: String, CaseIterable {
     case busyResume = "Best Dock Energy is still finishing a pause. Choose Resume again in a moment."
     case unreadable = """
     Best Dock Energy cannot read its record of paused agents, so it cannot tell which to resume. Restarting the Mac \
-    resumes them.
+    ends them, and unfinished work in them is lost.
     """
     case unsafe = "Best Dock Energy cannot use its record of paused agents safely."
 

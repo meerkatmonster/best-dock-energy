@@ -81,7 +81,7 @@ struct DockUsageSectionLayout: Equatable {
         edge: DockEdge,
         isCompact: Bool,
         showsAgents: Bool,
-        hasLoneProvider: Bool = false,
+        keepsUsageWide: Bool = false,
         badgeWidth: CGFloat = 0,
         hairline: CGFloat = 0.5,
         notice: CGRect? = nil)
@@ -102,8 +102,7 @@ struct DockUsageSectionLayout: Equatable {
             } else if metrics.tileSize >= Self.headerMinimumTileSize {
                 style = tiles >= Self.fullTiles ? .full : .narrow
             } else {
-                // A lone provider's large figure needs the width for its countdown.
-                style = horizontal && tiles >= Self.fullTilesWithoutHeader && !hasLoneProvider ? .full : .narrow
+                style = horizontal && tiles >= Self.fullTilesWithoutHeader && !keepsUsageWide ? .full : .narrow
             }
         }
         self.agentsStyle = style

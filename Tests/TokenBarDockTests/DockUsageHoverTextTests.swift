@@ -115,6 +115,36 @@ struct DockUsageHoverTextTests {
         #expect(message([codex], tiles: 2) == nil)
     }
 
+    @Test
+    func `beside agents at a small Dock a sentence keeps the width it needs, and rows do not`() throws {
+        var codex = Self.codex(age: nil)
+        codex.notice = "Install the Codex CLI to see usage"
+        var antigravity = Self.codex(age: nil)
+        antigravity.id = "antigravity"
+        antigravity.notice = "Install the Antigravity CLI to see usage"
+        func view(_ providers: [DockProviderUsage]) -> DockUsageContentView {
+            let view = DockUsagePanelLayoutTests.view(tiles: 6, tileSize: 33, providers: providers)
+            view.snapshot.agents = DockAgentsSummary(
+                status: .ready,
+                activeCount: 3,
+                peakToday: 3,
+                peakAt: nil,
+                attention: [],
+                pause: .running,
+                takenAt: Self.now)
+            return view
+        }
+        let sentence = view([codex, antigravity])
+        let layout = try #require(sentence.sectionLayout)
+        #expect(layout.agentsStyle == .narrow)
+        #expect(sentence.centeredMessage(fitting: layout.usage.size) == """
+        Install the Codex CLI to see usage
+        Install the Antigravity CLI to see usage
+        """)
+        codex.session = Self.window(left: 5)
+        #expect(view([codex, antigravity]).sectionLayout?.agentsStyle == .full)
+    }
+
     // MARK: - Pace
 
     @Test

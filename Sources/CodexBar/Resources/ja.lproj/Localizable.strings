@@ -3000,7 +3000,7 @@
 "dock_agents_engine_partial_pause" = "一部のエージェントを一時停止できませんでした。再開すると停止したものが再開します。";
 "dock_agents_engine_partial_resume" = "一部のエージェントを再開できませんでした。もう一度「再開」を選んでください。";
 "dock_agents_engine_busy_resume" = "Best Dock Energy はまだ一時停止を完了しています。しばらくしてからもう一度「再開」を選んでください。";
-"dock_agents_engine_unreadable" = "Best Dock Energy は一時停止中のエージェントの記録を読み取れないため、どれを再開すべきかわかりません。Mac を再起動すると再開されます。";
+"dock_agents_engine_unreadable" = "Best Dock Energy は一時停止中のエージェントの記録を読み取れないため、どれを再開すべきかわかりません。Mac を再起動するとエージェントは終了し、途中の作業は失われます。";
 "dock_agents_engine_unsafe" = "Best Dock Energy は一時停止中のエージェントの記録を安全に使用できません。";
 "dock_agents_error_already_paused" = "エージェントはすでに一時停止中です。先に再開してください。";
 "dock_agents_error_nothing" = "一時停止できる実行中のエージェントが見つかりません。";

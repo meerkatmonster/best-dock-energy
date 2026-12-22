@@ -125,7 +125,8 @@ private func resumeNow(_ store: PauseJournalStore) -> Int32 {
         return ExitCode.retry
     case .unreadable:
         print("Best Dock Energy's record of paused agents cannot be read, so nothing was resumed. "
-            + "Restarting the Mac resumes every process.")
+            + "If Best Dock Energy is open and still shows them as paused, choose Resume All Agents there: it may "
+            + "remember which they are. Restarting the Mac ends them, and unfinished work in them is lost.")
         return ExitCode.unreadable
     case .superseded, .unavailable:
         print("The pause folder cannot be used safely, so nothing was resumed.")
