@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 import TokenBarDock
 @testable import CodexBar
@@ -50,6 +51,8 @@ struct TokenBarAgentsControllerTests {
         /// What `resume()` ends in, and how long it takes.
         var resumeResult: AgentPauseState = .running
         var resumeDelay: Duration?
+        /// Keeps `resume()` from ending until the test clears it.
+        let resumeHold = OSAllocatedUnfairLock(initialState: false)
 
         init(
             state: AgentPauseState = .running,
@@ -119,6 +122,7 @@ struct TokenBarAgentsControllerTests {
             if let delay = self.resumeDelay {
                 try? await Task.sleep(for: delay)
             }
+            await self.waitWhileHeld()
             let result = self.resumeResult
             self.state = result
             return result
@@ -866,15 +870,15 @@ struct TokenBarAgentsControllerTests {
     func `resume and quit that takes too long asks instead of quitting silently`() async {
         let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
         let harness = Harness(engine: FakeEngine(state: paused))
-        harness.engine.resumeDelay = .seconds(2)
+        harness.engine.resumeHold.withLock { $0 = true }
         harness.controller.resumeBeforeQuitTimeout = 0.05
         harness.controller.start()
         await Self.settle { harness.controller.pauseState == paused }
 
         harness.quitChoice = .resumeAndQuit
-        harness.quitAnyway = true
         #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
+        harness.engine.resumeHold.withLock { $0 = false }
         #expect(harness.problems == [.resumeIncomplete])
         #expect(harness.terminations == 1)
     }
@@ -1148,7 +1152,7 @@ extension TokenBarAgentsControllerTests {
     {
         let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
         let harness = Harness(engine: FakeEngine(state: paused))
-        harness.engine.resumeDelay = .seconds(1)
+        harness.engine.resumeHold.withLock { $0 = true }
         harness.engine.resumeResult = result
         harness.controller.resumeBeforeQuitTimeout = 0.05
         harness.controller.start()
@@ -1163,6 +1167,7 @@ extension TokenBarAgentsControllerTests {
         await Self.settle { harness.controller.pauseState == paused }
         #expect(harness.controller.pauseState == paused)
         // Nothing asks the engine again before the late result does its work.
+        harness.engine.resumeHold.withLock { $0 = false }
         await Self.settle { harness.controller.pauseState == result }
         #expect(harness.controller.pauseState == result)
         #expect(harness.engine.count("resume") == 1)
@@ -1423,6 +1428,14 @@ extension TokenBarAgentsControllerTests {
         #expect(!harness.power.isHeld)
         harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
         #expect(harness.power.isHeld)
+    }
+}
+
+extension TokenBarAgentsControllerTests.FakeEngine {
+    func waitWhileHeld() async {
+        while self.resumeHold.withLock({ $0 }) {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 }
 

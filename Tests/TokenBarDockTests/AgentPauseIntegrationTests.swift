@@ -39,8 +39,18 @@ struct AgentPauseIntegrationTests {
                 kill(member.pid, SIGKILL)
             }
             if self.shell.isRunning { self.shell.terminate() }
-            self.shell.waitUntilExit()
+            AgentPauseIntegrationTests.waitForExit(of: self.shell)
         }
+    }
+
+    /// Not `waitUntilExit()`: after an `await` the test may be on another thread than the one that started the
+    /// process, and there that call can sleep on for good although the process has gone and `isRunning` is false.
+    static func waitForExit(of process: Process) {
+        let deadline = Date().addingTimeInterval(60)
+        while process.isRunning, Date() < deadline {
+            usleep(5000)
+        }
+        #expect(!process.isRunning)
     }
 
     /// Starts `/bin/sh` with two `sleep` children and a subshell holding a third, and waits until all are running.
@@ -187,7 +197,7 @@ struct AgentPauseHelperIntegrationTests {
             "The helper must not resume while its owner lives")
 
         standIn.terminate()
-        standIn.waitUntilExit()
+        AgentPauseIntegrationTests.waitForExit(of: standIn)
         let deadline = Date().addingTimeInterval(90)
         while store.readJournal() != .absent, Date() < deadline {
             try await Task.sleep(nanoseconds: 500_000_000)
