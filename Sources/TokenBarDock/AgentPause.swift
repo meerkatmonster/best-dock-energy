@@ -8,7 +8,8 @@ import Foundation
 // Product rules, decided by the owner:
 // - Pausing never resumes on its own unless the user picked a timed pause. "Until I resume" is the default.
 // - The first timed choice is 45 minutes. After 45 minutes of an untimed pause the panel shows a gentle reminder.
-// - Terminal agents are included.
+// - Terminal agents are included. None is found at present, because root's `login` above them is not in the process
+// list.
 // - Agents must never stay frozen without the panel saying so. If Token Bar quits deliberately while paused, it asks
 //   whether to resume first. If it crashes and does not come back within a minute, the crash helper resumes them.
 
@@ -67,11 +68,20 @@ public struct AgentPausePlan: Sendable, Equatable {
     public var takenAt: Date
     /// Live agents Orca keeps a record of that no target covers, because something about them could not be verified.
     public var leftOutCount: Int
+    /// Live agents Orca keeps a record of that were stopped before, by the user or by job control. A pause leaves them
+    /// as they are, and they are not running.
+    public var alreadyStoppedCount: Int
 
-    public init(targets: [AgentPauseTarget], takenAt: Date, leftOutCount: Int = 0) {
+    public init(
+        targets: [AgentPauseTarget],
+        takenAt: Date,
+        leftOutCount: Int = 0,
+        alreadyStoppedCount: Int = 0)
+    {
         self.targets = targets
         self.takenAt = takenAt
         self.leftOutCount = leftOutCount
+        self.alreadyStoppedCount = alreadyStoppedCount
     }
 
     public var totalCPUPercent: Double {
@@ -87,38 +97,120 @@ public struct AgentPausePlan: Sendable, Equatable {
         self.targets.count(where: \.isMidTurn)
     }
 
-    /// How many agents a pause would leave running, or nil when that is not known. Never more than there are.
+    /// The agents a pause would leave running, or nil when that is not known. The count is never too high; where it may
+    /// be too low, it says so (`isAtLeast`).
     ///
-    /// Two counts, neither of which sees everything: `leftOutCount`, and the active agents in Orca's list beyond the
-    /// targets of their kind. The second also covers agents Orca runs elsewhere and kinds this app cannot pause, but
-    /// idle agents are targets too and can hide a missing one, so it is a lower bound. They overlap, so the larger is
-    /// taken, not the sum.
+    /// Two sources, neither of which sees everything: `leftOutCount`, and the active agents in Orca's list beyond the
+    /// targets. The list also covers agents Orca runs elsewhere and kinds this app cannot pause. Targets are matched
+    /// to it by kind and by terminal or chat, because an idle chat is a target too and would hide a working terminal
+    /// agent.
     /// - Parameters:
     ///   - snapshot: Orca's list, read at about the time of the plan.
     ///   - isHeldOver: the list is an older one, kept because Orca did not answer.
     ///   - isComplete: Orca left nothing out of the list.
-    public func unpausableCount(
+    public func unpausable(
         in snapshot: OrcaAgentsSnapshot?,
         isHeldOver: Bool = false,
         isComplete: Bool = true)
-        -> Int?
+        -> UnpausableAgents?
     {
         // Zero from a source that does not see everything is not known to be zero.
-        let recorded = self.leftOutCount > 0 ? self.leftOutCount : nil
+        let recorded = UnpausableAgents(atLeast: self.leftOutCount)
         guard let snapshot else { return recorded }
         switch snapshot.status {
         case .notRunning, .notInstalled:
-            return self.leftOutCount
+            return UnpausableAgents(count: self.leftOutCount)
         case .formatChanged, .unreachable:
             return recorded
         case .ready:
             guard !isHeldOver else { return recorded }
         }
-        let active = Dictionary(grouping: snapshot.agents.filter(\.state.isActive), by: \.kind).mapValues(\.count)
-        let targets = Dictionary(grouping: self.targets, by: \.kind).mapValues(\.count)
-        let missing = active.reduce(0) { $0 + max(0, $1.value - (targets[$1.key] ?? 0)) }
-        let count = max(self.leftOutCount, missing)
-        return count > 0 || isComplete ? count : nil
+
+        var isDoubtful = !isComplete
+        var missingChats = 0
+        var missingTerminals = 0
+        var unmatchedRecords = self.leftOutCount + self.alreadyStoppedCount
+        for kind in Set(snapshot.agents.map(\.kind)) {
+            let chats = Coverage(self, snapshot, kind: kind, isTerminal: false)
+            let terminals = Coverage(self, snapshot, kind: kind, isTerminal: true)
+            // A target that its own group has no room for may be listed in the other: a chat that is also open in a
+            // terminal, or a terminal agent whose parked pane makes it look like a chat.
+            missingChats += max(0, chats.missing - terminals.unlisted)
+            missingTerminals += max(0, terminals.missing - chats.unlisted)
+            unmatchedRecords -= max(0, chats.listed - chats.targets)
+            isDoubtful = isDoubtful || chats.isDoubtful || terminals.isDoubtful
+        }
+        // Orca may still call a stopped agent active.
+        isDoubtful = isDoubtful || (self.alreadyStoppedCount > 0 && missingChats > 0)
+        missingChats = max(0, missingChats - self.alreadyStoppedCount)
+        // Orca keeps records of chats, so these overlap with the missing chats and are not added to them.
+        if unmatchedRecords > 0 {
+            missingTerminals = max(0, missingTerminals - unmatchedRecords)
+            isDoubtful = true
+        }
+        isDoubtful = isDoubtful || (self.leftOutCount > 0 && missingChats > 0 && self.leftOutCount != missingChats)
+        let count = max(self.leftOutCount, missingChats) + missingTerminals
+        return isDoubtful ? UnpausableAgents(atLeast: count) : UnpausableAgents(count: count)
+    }
+
+    /// How the targets of one kind and surface cover the agents Orca lists for it.
+    private struct Coverage {
+        let targets: Int
+        let listed: Int
+        let active: Int
+
+        init(_ plan: AgentPausePlan, _ snapshot: OrcaAgentsSnapshot, kind: OrcaAgentKind, isTerminal: Bool) {
+            let agents = snapshot.agents.filter { $0.kind == kind && $0.isInTerminal == isTerminal }
+            self.targets = plan.targets.count { $0.kind == kind && $0.isTerminalAgent == isTerminal }
+            self.listed = agents.count
+            self.active = agents.count(where: \.state.isActive)
+        }
+
+        /// Active agents that no target can be.
+        var missing: Int {
+            max(0, self.active - self.targets)
+        }
+
+        /// Targets that none of the listed agents can be.
+        var unlisted: Int {
+            max(0, self.targets - self.listed)
+        }
+
+        /// Whether a target may be an idle agent, and so hide an active one.
+        var isDoubtful: Bool {
+            self.unlisted > 0 || (self.targets > 0 && self.active > 0 && self.listed > self.active)
+        }
+    }
+}
+
+/// Agents that a pause would leave running.
+public struct UnpausableAgents: Sendable, Equatable {
+    public var count: Int
+    /// There may be more of them.
+    public var isAtLeast: Bool
+
+    var isNone: Bool {
+        self.count < 1
+    }
+
+    public init(count: Int, isAtLeast: Bool = false) {
+        self.count = count
+        self.isAtLeast = isAtLeast
+    }
+
+    /// Nil for zero: "at least none" says nothing.
+    init?(atLeast count: Int) {
+        guard count > 0 else { return nil }
+        self.init(count: count, isAtLeast: true)
+    }
+
+    /// Settles two counts of one plan, against Orca's list from before and after it was measured. An agent that started
+    /// or ended meanwhile is in only one of them; one that cannot be paused is in both.
+    public static func settled(before: Self?, after: Self?) -> Self? {
+        guard let before, let after else { return nil }
+        if after.count < before.count { return after }
+        if after.count > before.count { return Self(atLeast: before.count) }
+        return Self(count: after.count, isAtLeast: before.isAtLeast || after.isAtLeast)
     }
 }
 

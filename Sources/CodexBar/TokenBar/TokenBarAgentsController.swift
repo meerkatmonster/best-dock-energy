@@ -140,12 +140,12 @@ final class TokenBarAgentsController {
     /// The last measured plan. The pause menu opens with it at once and acts on the newest one.
     private(set) var plan: AgentPausePlan?
     /// How many agents `plan` cannot freeze, by Orca's lists around the time it was measured; nil when not known.
-    private(set) var planUnpausable: Int?
+    private(set) var planUnpausable: UnpausableAgents?
     private var planTask: Task<Void, Never>?
     /// The pause menu while it is open, so a newer plan can fill it in.
     private var pauseMenu: NSMenu?
     private var pauseMenuShowsPlan: AgentPausePlan?
-    private var pauseMenuShowsUnpausable: Int?
+    private var pauseMenuShowsUnpausable: UnpausableAgents?
     /// Clears `pauseMenu` when AppKit closes the menu.
     private var pauseMenuObserver: MenuCloseObserver?
     /// The Agents menu while it is open, so newer readings can reach it.
@@ -621,11 +621,7 @@ final class TokenBarAgentsController {
             guard let self, !Task.isCancelled else { return }
             self.planTask = nil
             self.plan = plan
-            // An agent that started or ended while the plan was measured is in only one of the two readings; one that
-            // cannot be paused is in both.
-            self.planUnpausable = before(plan).flatMap { first in
-                self.unpausableCounter(plan).map { min(first, $0) }
-            }
+            self.planUnpausable = .settled(before: before(plan), after: self.unpausableCounter(plan))
             self.refreshOpenPauseMenu()
             if let menu = self.agentsMenu {
                 self.agentsMenuUsage = .measured(plan)
@@ -1090,11 +1086,11 @@ extension TokenBarAgentsController {
     }
 
     /// Counts what a plan leaves out against Orca's list as it stands now.
-    private var unpausableCounter: (AgentPausePlan) -> Int? {
+    private var unpausableCounter: (AgentPausePlan) -> UnpausableAgents? {
         let snapshot = self.snapshot
         let reading = self.reading
         return { plan in
-            plan.unpausableCount(in: snapshot, isHeldOver: reading.isHeldOver, isComplete: reading.gap == nil)
+            plan.unpausable(in: snapshot, isHeldOver: reading.isHeldOver, isComplete: reading.gap == nil)
         }
     }
 

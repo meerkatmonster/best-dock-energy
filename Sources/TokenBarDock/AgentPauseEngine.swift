@@ -240,7 +240,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     // MARK: AgentPausing
 
     public func plan() async -> AgentPausePlan {
-        let (trees, leftOut) = self.currentSelection()
+        let selection = self.currentSelection()
+        let trees = selection.trees
         let members = trees.flatMap(\.members).map(\.process)
         var before: [ProcessIdentity: AgentProcessUsage] = [:]
         for process in members {
@@ -281,7 +282,11 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         .sorted { lhs, rhs in
             lhs.cpuPercent != rhs.cpuPercent ? lhs.cpuPercent > rhs.cpuPercent : lhs.id < rhs.id
         }
-        return AgentPausePlan(targets: targets, takenAt: self.clock.now(), leftOutCount: leftOut)
+        return AgentPausePlan(
+            targets: targets,
+            takenAt: self.clock.now(),
+            leftOutCount: selection.leftOut,
+            alreadyStoppedCount: selection.alreadyStopped)
     }
 
     public func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
@@ -304,7 +309,11 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         defer { lock.release() }
         switch self.store.readJournal() {
         case .absent: break
-        case .journal, .unreadable: throw AgentPauseError.alreadyPaused
+        case let .journal(found):
+            guard self.state == .running, self.settleFound(found, bootID: bootID) else {
+                throw AgentPauseError.alreadyPaused
+            }
+        case .unreadable: throw AgentPauseError.alreadyPaused
         }
         let wanted = Set(plan.targets.map(\.id))
         let trees = self.currentTrees().filter { wanted.contains($0.id) }
@@ -820,8 +829,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         self.currentSelection().trees
     }
 
-    /// What a pause would freeze now, and how many agents Orca has on record that no tree covers.
-    private func currentSelection() -> (trees: [AgentTree], leftOut: Int) {
+    /// What a pause would freeze now, and how many agents Orca has on record that no tree covers: those that run, and
+    /// those that are stopped already.
+    private func currentSelection() -> (trees: [AgentTree], leftOut: Int, alreadyStopped: Int) {
         let snapshot = AgentProcessSnapshot(self.inspector.processes() ?? [])
         let leaders = self.finder.leaders(in: snapshot, inspector: self.inspector)
         let trees = AgentTreeBuilder.trees(
@@ -830,7 +840,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
             inspector: self.inspector,
             guard: AgentPauseGuard.current(snapshot: snapshot, selfPID: self.selfPID))
         let covered = Set(trees.flatMap(\.members).map(\.process.identity))
-        return (trees, self.finder.recordedAgents(in: snapshot).subtracting(covered).count)
+        let uncovered = self.finder.recordedAgents(in: snapshot).subtracting(covered)
+        let stopped = uncovered.count { snapshot.process($0.pid)?.isStopped == true }
+        return (trees, uncovered.count - stopped, stopped)
     }
 
     /// Restores the state from the journal at the first call after launch, and takes the pause over. Retried on the
@@ -939,6 +951,30 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         }
         self.logger.error("The crash helper did not acknowledge the restored pause")
         return true
+    }
+
+    /// Settles a journal that turned up while this app knew of no pause: its folder came back after its agents were
+    /// resumed from memory, or another copy of the app paused. Sends nothing. Called under the transaction lock.
+    ///
+    /// True when it was cleared, because none of its processes is stopped. Otherwise it is shown as a pause, so that
+    /// Resume is offered. Its end is not shown and not kept: whoever stopped them since, only the user resumes them.
+    private func settleFound(_ found: PauseJournal, bootID: String) -> Bool {
+        let lookup = self.inspector.processLookup
+        let mayBeStopped = found.bootID == bootID ? found.processes.filter { entry in
+            switch lookup.liveness(entry.identity, uid: getuid()) {
+            case let .alive(process): process.isStopped
+            case .gone: false
+            case .unknown: true
+            }
+        } : []
+        guard !mayBeStopped.isEmpty else {
+            self.store.clear()
+            self.logger.info("Cleared a pause journal that came back; none of its processes is stopped")
+            return true
+        }
+        let leaders = mayBeStopped.count { $0.role == .leader }
+        self.setState(.paused(since: found.since, resumesAt: nil, agentCount: max(1, leaders)))
+        return false
     }
 
     /// Clears the journal under the transaction lock if it still holds `generation`.

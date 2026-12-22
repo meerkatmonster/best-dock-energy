@@ -440,10 +440,21 @@ struct DockPanelPreferencesTests {
 }
 
 struct MachHostPortTests {
-    private static func sendRights(_ port: mach_port_t) -> mach_port_urefs_t {
-        var references: mach_port_urefs_t = 0
-        _ = mach_port_get_refs(mach_task_self_, port, MACH_PORT_RIGHT_SEND, &references)
-        return references
+    /// The send rights this process keeps on the host port.
+    ///
+    /// Looking up an IOKit service takes one and gives it back at once, and other tests do that at the same time. A
+    /// single reading can catch one of those; the lowest of many cannot, and one that is kept raises them all.
+    private static func keptSendRights(_ port: mach_port_t) -> mach_port_urefs_t {
+        var lowest = mach_port_urefs_t.max
+        for _ in 0..<200 {
+            var references: mach_port_urefs_t = 0
+            guard mach_port_get_refs(mach_task_self_, port, MACH_PORT_RIGHT_SEND, &references) == KERN_SUCCESS else {
+                return 0
+            }
+            lowest = min(lowest, references)
+            usleep(100)
+        }
+        return lowest
     }
 
     @Test
@@ -451,14 +462,20 @@ struct MachHostPortTests {
         let reader = SystemStatsReader()
         _ = reader.sample()
         _ = SystemStatsReader.readMemory()
-        let before = Self.sendRights(MachHost.port)
+        let before = Self.keptSendRights(MachHost.port)
         #expect(before > 0)
         for _ in 0..<20 {
             _ = reader.sample()
             _ = SystemStatsReader.readMemory()
             _ = CapacityRecorder.sampleNow()
         }
-        #expect(Self.sendRights(MachHost.port) == before)
+        #expect(Self.keptSendRights(MachHost.port) == before)
+
+        // The reading sees even one that is kept.
+        let extra = mach_host_self()
+        #expect(Self.keptSendRights(MachHost.port) == before + 1)
+        mach_port_deallocate(mach_task_self_, extra)
+        #expect(Self.keptSendRights(MachHost.port) == before)
     }
 }
 

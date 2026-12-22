@@ -25,6 +25,10 @@ final class FakeProcessTable: AgentProcessInspecting, @unchecked Sendable {
     private var usages: [Int32: AgentProcessUsage] = [:]
     private var unavailable: Set<Int32> = []
     private var listingFails = false
+    /// Root's `login` processes are listed too. The kernel call lists only processes whose effective user is this one,
+    /// so
+    /// on a real Mac they are missing, and no terminal agent is found. See `OrcaFixture.makeListingLogin()`.
+    var listsLogin = false
     /// Runs after each full listing, for simulating forks between rounds.
     var afterListing: (@Sendable (FakeProcessTable) -> Void)?
 
@@ -103,7 +107,11 @@ final class FakeProcessTable: AgentProcessInspecting, @unchecked Sendable {
     }
 
     func processes() -> [KernelProcess]? {
-        let listing: [KernelProcess]? = self.lock.withLock { self.listingFails ? nil : Array(self.table.values) }
+        let listing: [KernelProcess]? = self.lock.withLock {
+            self.listingFails ? nil : self.table.values.filter {
+                $0.uid == Self.uid || (self.listsLogin && self.paths[$0.pid] == "/usr/bin/login")
+            }
+        }
         self.afterListing?(self)
         return listing
     }
@@ -386,6 +394,14 @@ struct OrcaFixture {
         return fixture
     }
 
+    /// The same, on a Mac where the app can see `login`. Terminal agents are found only then, so every test that needs
+    /// one uses this: it shows what the code does once the app lists `login`, not what happens today.
+    static func makeListingLogin() -> OrcaFixture {
+        let fixture = self.make()
+        fixture.table.listsLogin = true
+        return fixture
+    }
+
     mutating func trust(_ pid: Int32, _ requirements: Set<AgentCodeRequirement>) {
         self.trusted[pid, default: []].formUnion(requirements)
     }
@@ -413,9 +429,10 @@ struct OrcaFixture {
     func engine(
         store: PauseJournalStore,
         signals: RecordingSignals,
-        clock: FakeClock = FakeClock(),
+        clock: any AgentPauseClock = FakeClock(),
         helper: RecordingHelperLauncher? = RecordingHelperLauncher(),
         boot: BootSession = .id(OrcaFixture.bootID),
+        measureInterval: TimeInterval = 1,
         selfPID: Int32 = 99999)
         -> AgentPauseEngine
     {
@@ -428,7 +445,7 @@ struct OrcaFixture {
             helper: helper,
             boot: { boot },
             workspaceName: { path in path.hasSuffix("/alpha") ? "Alpha" : nil },
-            measureInterval: 1,
+            measureInterval: measureInterval,
             ownIdentity: ProcessIdentity(pid: selfPID, startTime: 42),
             selfPID: selfPID)
     }

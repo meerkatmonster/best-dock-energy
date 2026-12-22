@@ -152,6 +152,42 @@ struct OrcaWaitAlertsTests {
         #expect(Self.read(&alerts, [Self.agent("term_1", since: nil, pane: "pane:p1")], at: 5) != nil)
     }
 
+    /// An agent in several panes, as the parser merges them. Starts in minutes after `now`.
+    private static func inPanes(since starts: [Double]) -> OrcaAgent {
+        var agent = Self.agent("a", since: starts.min())
+        agent.waitStarts = starts.count > 1 ? Set(starts.map(Self.at)) : nil
+        return agent
+    }
+
+    @Test
+    func `closing one of two panes, and opening it again, is not a new wait`() throws {
+        var alerts = OrcaWaitAlerts()
+        let alert = try #require(Self.read(&alerts, [Self.inPanes(since: [0, 1])], at: 6))
+        #expect(alert.body == "Claude asks a question. Waiting 6 min.")
+        // Only the later pane is left, then the earlier one is back, then only that one.
+        for (starts, minutes) in [([1.0], 7.0), ([0, 1], 14), ([0], 21), ([1], 28)] {
+            #expect(Self.read(&alerts, [Self.inPanes(since: starts)], at: minutes) == nil)
+            #expect(alerts.isCurrent(alert))
+        }
+        // Closed before the alert was due: it still counts from the earlier start.
+        alerts = OrcaWaitAlerts()
+        #expect(Self.read(&alerts, [Self.inPanes(since: [0, 3])], at: 4) == nil)
+        #expect(Self.read(&alerts, [Self.inPanes(since: [3])], at: 5) != nil)
+        // The earlier pane opened only later.
+        alerts = OrcaWaitAlerts()
+        #expect(Self.read(&alerts, [Self.inPanes(since: [3])], at: 8) != nil)
+        #expect(Self.read(&alerts, [Self.inPanes(since: [0, 3])], at: 9) == nil)
+    }
+
+    @Test
+    func `a new question in one of two panes is announced once the older one is gone`() {
+        var alerts = OrcaWaitAlerts()
+        #expect(Self.read(&alerts, [Self.inPanes(since: [0, 1])], at: 6) != nil)
+        #expect(Self.read(&alerts, [Self.inPanes(since: [0, 10])], at: 11) == nil)
+        #expect(Self.read(&alerts, [Self.inPanes(since: [10])], at: 12) == nil)
+        #expect(Self.read(&alerts, [Self.inPanes(since: [10])], at: 15) != nil)
+    }
+
     @Test
     func `an alert goes stale when one of its agents is answered, and the others are announced again`() throws {
         var alerts = OrcaWaitAlerts()

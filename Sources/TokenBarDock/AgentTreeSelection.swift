@@ -271,7 +271,11 @@ struct OrcaAgentLeaderFinder: AgentLeaderFinding {
         -> AgentRuntime?
     {
         guard let path = paths[process.pid], !path.hasPrefix(bundle) else { return nil }
-        return self.allowlist.runtimes.first { self.verifier.process(process.identity, satisfies: $0.requirement) }
+        // The path only says which to ask about first: a check that fails is not remembered, and each takes a while.
+        let named = path.lowercased()
+        let likely = self.allowlist.runtimes.filter { named.contains($0.kind.rawValue) }
+        return (likely + self.allowlist.runtimes.filter { !likely.contains($0) })
+            .first { self.verifier.process(process.identity, satisfies: $0.requirement) }
     }
 
     func reverify(_ leader: AgentLeader, inspector: any AgentProcessInspecting) -> Bool {

@@ -269,6 +269,20 @@
       <string>%d 件のエージェントは一時停止できません</string>
     </dict>
   </dict>
+  <key>dock_agents_pause_unpausable_at_least</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>other</key>
+      <string>少なくとも %d 件のエージェントは一時停止できません</string>
+    </dict>
+  </dict>
   <key>dock_agents_mid_reply</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

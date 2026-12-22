@@ -36,7 +36,7 @@ struct AgentPauseMenuTests {
     static func menu(
         _ state: AgentPauseState,
         plan: AgentPausePlan,
-        unpausable: Int? = 0,
+        unpausable: UnpausableAgents? = UnpausableAgents(count: 0),
         recorder: Recorder = Recorder()) -> NSMenu
     {
         AgentPauseMenu.make(
@@ -64,8 +64,11 @@ struct AgentPauseMenuTests {
             Self.target("harbor-fix", cpu: 330, gigabytes: 3),
             Self.target("track-b", cpu: 331, gigabytes: 2.9),
         ])
-        #expect(AgentPauseMenu.header(plan, unpausable: 0) == "Pause 2 agents · 661% CPU · 5.9 GB")
-        #expect(AgentPauseMenu.header(Self.plan([Self.target(nil, cpu: 4, gigabytes: 0.25)]), unpausable: 0)
+        #expect(AgentPauseMenu
+            .header(plan, unpausable: UnpausableAgents(count: 0)) == "Pause 2 agents · 661% CPU · 5.9 GB")
+        #expect(AgentPauseMenu.header(
+            Self.plan([Self.target(nil, cpu: 4, gigabytes: 0.25)]),
+            unpausable: UnpausableAgents(count: 0))
             == "Pause 1 agent · 4% CPU · 256 MB")
     }
 
@@ -135,7 +138,8 @@ struct AgentPauseMenuTests {
         let choices = menu.items.filter { $0.title.hasPrefix("Pause ") && $0.action != nil }
         #expect(!choices.isEmpty)
         #expect(choices.allSatisfy { !$0.isEnabled })
-        #expect(AgentPauseMenu.header(Self.plan([]), unpausable: 0) == "No Orca agents are running")
+        #expect(AgentPauseMenu
+            .header(Self.plan([]), unpausable: UnpausableAgents(count: 0)) == "No Orca agents are running")
     }
 
     static func notes(_ menu: NSMenu) -> [String] {
@@ -150,75 +154,28 @@ struct AgentPauseMenuTests {
     @Test
     func `agents that cannot be paused are said to be, and none running only when none are`() {
         // Nothing can be paused, but agents run.
-        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: 2)).first
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: UnpausableAgents(count: 2))).first
             == "2 agents cannot be paused")
-        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: 1)).first
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: UnpausableAgents(count: 1))).first
             == "1 agent cannot be paused")
         // Not known: say what was found, not that nothing runs.
         #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: nil)).first
             == "No running agents were found to pause.")
-        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: 0)).first
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: UnpausableAgents(count: 0))).first
             == "No Orca agents are running")
 
         // Some can and some cannot.
         let some = Self.plan([Self.target("harbor-fix", cpu: 4, gigabytes: 1)])
-        let notes = Self.notes(Self.menu(.running, plan: some, unpausable: 2))
+        let notes = Self.notes(Self.menu(.running, plan: some, unpausable: UnpausableAgents(count: 2)))
         #expect(notes.first == "Pause 1 agent · 4% CPU · 1.0 GB")
         #expect(notes.contains("2 agents cannot be paused"))
-        for unpausable in [0, nil] {
+        let more = UnpausableAgents(count: 2, isAtLeast: true)
+        #expect(Self.notes(Self.menu(.running, plan: some, unpausable: more))
+            .contains("At least 2 agents cannot be paused"))
+        for unpausable in [UnpausableAgents(count: 0), nil] {
             let notes = Self.notes(Self.menu(.running, plan: some, unpausable: unpausable))
             #expect(!notes.contains { $0.contains("cannot be paused") })
         }
-    }
-
-    @Test
-    func `agents that cannot be paused are counted from orca's list and its records`() {
-        func agent(_ id: String, _ kind: OrcaAgentKind, _ state: OrcaAgentState) -> OrcaAgent {
-            OrcaAgent(
-                id: id,
-                kind: kind,
-                state: state,
-                since: nil,
-                unread: false,
-                surface: .chat,
-                isOrchestrationWorker: false,
-                workspace: OrcaWorkspaceRef(
-                    displayName: "ws",
-                    projectName: "p",
-                    activationSelector: nil,
-                    isFolderWorkspace: false))
-        }
-        func list(_ agents: [OrcaAgent], _ status: OrcaFeedStatus = .ready) -> OrcaAgentsSnapshot {
-            OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now)
-        }
-        let claude = Self.target("a", cpu: 1, gigabytes: 1)
-        let busy = [
-            agent("1", .claude, .working),
-            agent("2", .claude, .needsAnswer),
-            agent("3", .other, .working),
-            agent("4", .codex, .finished),
-        ]
-        // One Claude agent and the agent of another kind; the finished one is not running.
-        #expect(Self.plan([claude]).unpausableCount(in: list(busy)) == 2)
-        #expect(Self.plan([]).unpausableCount(in: list(busy)) == 3)
-        // Spare targets of one kind (idle agents) never cancel out another kind.
-        #expect(Self.plan([claude, claude, claude]).unpausableCount(in: list(busy)) == 1)
-        #expect(Self.plan([]).unpausableCount(in: list([busy[3]])) == 0)
-
-        // The records see a missing agent that idle ones would hide. The two overlap, so they are not added up.
-        let recorded = AgentPausePlan(targets: [claude, claude], takenAt: Self.now, leftOutCount: 1)
-        #expect(recorded.unpausableCount(in: list(Array(busy.prefix(2)))) == 1)
-        #expect(recorded.unpausableCount(in: list(busy)) == 1)
-
-        // Without a usable list only the records count, and zero is not known to be zero.
-        for snapshot in [nil, list([], .unreachable), list([], .formatChanged)] {
-            #expect(Self.plan([]).unpausableCount(in: snapshot) == nil)
-            #expect(recorded.unpausableCount(in: snapshot) == 1)
-        }
-        #expect(Self.plan([]).unpausableCount(in: list(busy), isHeldOver: true) == nil)
-        #expect(Self.plan([]).unpausableCount(in: list([]), isComplete: false) == nil)
-        #expect(Self.plan([]).unpausableCount(in: list(busy), isComplete: false) == 3)
-        #expect(Self.plan([]).unpausableCount(in: list([], .notRunning)) == 0)
     }
 
     @Test
@@ -287,5 +244,179 @@ struct AgentPauseMenuTests {
         #expect(AgentQuitPrompt.choice(for: .alertSecondButtonReturn) == .keepPausedAndQuit)
         #expect(AgentQuitPrompt.choice(for: .alertThirdButtonReturn) == .cancel)
         #expect(AgentQuitPrompt.choice(for: .abort) == .cancel)
+    }
+}
+
+// MARK: - Agents a pause leaves running
+
+struct UnpausableAgentsTests {
+    private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private static func agent(
+        _ id: String,
+        _ kind: OrcaAgentKind,
+        _ state: OrcaAgentState,
+        surface: OrcaAgentSurface = .chat,
+        pane: String? = nil)
+        -> OrcaAgent
+    {
+        var agent = OrcaAgent(
+            id: id,
+            kind: kind,
+            state: state,
+            since: nil,
+            unread: false,
+            surface: surface,
+            isOrchestrationWorker: false,
+            workspace: OrcaWorkspaceRef(
+                displayName: "ws",
+                projectName: "p",
+                activationSelector: nil,
+                isFolderWorkspace: false))
+        agent.paneID = pane
+        return agent
+    }
+
+    /// `count` agents of one sort.
+    private static func agents(
+        _ count: Int,
+        _ kind: OrcaAgentKind,
+        _ state: OrcaAgentState,
+        inTerminal: Bool = false)
+        -> [OrcaAgent]
+    {
+        (0..<count).map {
+            let id = "\(kind)-\(state)-\(inTerminal)-\($0)"
+            return self.agent(id, kind, state, surface: inTerminal ? .terminal(handle: "term_\(id)") : .chat)
+        }
+    }
+
+    private static func list(_ agents: [OrcaAgent], _ status: OrcaFeedStatus = .ready) -> OrcaAgentsSnapshot {
+        OrcaAgentsSnapshot(status: status, agents: agents, takenAt: self.now)
+    }
+
+    private static func plan(chats: Int = 0, terminals: Int = 0, leftOut: Int = 0) -> AgentPausePlan {
+        let targets = (0..<chats + terminals).map {
+            AgentPauseTarget(
+                id: "\($0)",
+                kind: .claude,
+                workspaceName: nil,
+                isTerminalAgent: $0 >= chats,
+                processCount: 1,
+                cpuPercent: 0,
+                residentBytes: 0)
+        }
+        return AgentPausePlan(targets: targets, takenAt: self.now, leftOutCount: leftOut)
+    }
+
+    private static func atLeast(_ count: Int) -> UnpausableAgents {
+        UnpausableAgents(count: count, isAtLeast: true)
+    }
+
+    @Test
+    func `idle chats do not hide agents working in terminals`() {
+        let terminals = Self.agents(4, .claude, .working, inTerminal: true)
+        let list = Self.list(Self.agents(5, .claude, .finished) + terminals)
+        #expect(Self.plan(chats: 5).unpausable(in: list) == UnpausableAgents(count: 4))
+        // A parked terminal without a session ID is one too.
+        let parked = Self.agent("pane:p1", .claude, .working, pane: "pane:p1")
+        #expect(Self.plan(chats: 5).unpausable(in: Self.list(Self.agents(5, .claude, .finished) + [parked]))
+            == UnpausableAgents(count: 1))
+        // The chats are at work as well, and all are targets.
+        #expect(Self.plan(chats: 5).unpausable(in: Self.list(Self.agents(5, .claude, .working) + terminals))
+            == UnpausableAgents(count: 4))
+        // Some terminal agents are targets, some are not.
+        #expect(Self.plan(chats: 5, terminals: 3).unpausable(in: list) == UnpausableAgents(count: 1))
+    }
+
+    @Test
+    func `it says at least where an idle agent may hide a working one`() {
+        // Two chats work and one is idle; one of the two targets may be the idle one.
+        let list = Self.list(Self.agents(2, .claude, .working) + Self.agents(1, .claude, .finished))
+        #expect(Self.plan(chats: 2).unpausable(in: list) == nil)
+        #expect(Self.plan(chats: 1).unpausable(in: list) == Self.atLeast(1))
+        // Without targets nothing is hidden.
+        #expect(Self.plan().unpausable(in: list) == UnpausableAgents(count: 2))
+        // With terminal agents beside them, whose number is certain.
+        let mixed = Self.list(list.agents + Self.agents(3, .claude, .working, inTerminal: true))
+        #expect(Self.plan(chats: 2).unpausable(in: mixed) == Self.atLeast(3))
+    }
+
+    @Test
+    func `a target that Orca lists on the other surface is not counted as missing`() {
+        // One chat, also open in a terminal, is listed there.
+        #expect(Self.plan(chats: 1)
+            .unpausable(in: Self.list(Self.agents(1, .claude, .working, inTerminal: true))) == nil)
+        #expect(Self.plan(chats: 1).unpausable(in: Self.list(Self.agents(3, .claude, .working, inTerminal: true)))
+            == Self.atLeast(2))
+        // A parked terminal agent with a session ID looks like a chat.
+        #expect(Self.plan(terminals: 1).unpausable(in: Self.list(Self.agents(1, .claude, .working))) == nil)
+        // The same for a chat that Orca has on record and that could not be verified.
+        #expect(Self.plan(leftOut: 1).unpausable(in: Self.list(Self.agents(1, .claude, .working, inTerminal: true)))
+            == Self.atLeast(1))
+    }
+
+    @Test
+    func `kinds are counted apart, and the ones that never can be paused always count`() {
+        let list = Self.list(Self.agents(2, .claude, .working) + Self.agents(1, .other, .working)
+            + Self.agents(1, .codex, .finished))
+        #expect(Self.plan(chats: 1).unpausable(in: list) == UnpausableAgents(count: 2))
+        #expect(Self.plan(chats: 2).unpausable(in: list) == UnpausableAgents(count: 1))
+        #expect(Self.plan().unpausable(in: list) == UnpausableAgents(count: 3))
+        #expect(Self.plan().unpausable(in: Self.list(Self.agents(1, .codex, .finished))) == UnpausableAgents(count: 0))
+    }
+
+    @Test
+    func `orca's records and its list overlap, so they are not added up`() {
+        #expect(Self.plan(chats: 1, leftOut: 1).unpausable(in: Self.list(Self.agents(2, .claude, .working)))
+            == UnpausableAgents(count: 1))
+        // The record is of an idle agent, or of the one that idle targets hide.
+        #expect(Self.plan(chats: 2, leftOut: 1)
+            .unpausable(in: Self.list(Self.agents(2, .claude, .working) + Self.agents(1, .claude, .finished))) == Self
+            .atLeast(1))
+        // Records are of chats: agents in terminals come on top.
+        let list = Self.list(Self.agents(2, .claude, .finished) + Self.agents(3, .claude, .working, inTerminal: true))
+        #expect(Self.plan(chats: 1, leftOut: 1).unpausable(in: list) == UnpausableAgents(count: 4))
+    }
+
+    @Test
+    func `an agent the user stopped is not one that keeps running`() {
+        var plan = Self.plan(chats: 1)
+        plan.alreadyStoppedCount = 1
+        // Orca may list it as idle or as working.
+        #expect(plan.unpausable(in: Self.list(Self.agents(1, .claude, .working) + Self.agents(1, .claude, .finished)))
+            ?? UnpausableAgents(count: 0) == UnpausableAgents(count: 0))
+        #expect(plan.unpausable(in: Self.list(Self.agents(2, .claude, .working))) == nil)
+        #expect(plan.unpausable(in: Self.list(Self.agents(3, .claude, .working))) == Self.atLeast(1))
+        #expect(plan.unpausable(in: Self.list([], .notRunning)) == UnpausableAgents(count: 0))
+    }
+
+    @Test
+    func `without a usable list only the records count, and zero is not known to be zero`() {
+        let recorded = Self.plan(chats: 2, leftOut: 1)
+        for snapshot in [nil, Self.list([], .unreachable), Self.list([], .formatChanged)] {
+            #expect(Self.plan().unpausable(in: snapshot) == nil)
+            #expect(recorded.unpausable(in: snapshot) == Self.atLeast(1))
+        }
+        let busy = Self.list(Self.agents(3, .claude, .working))
+        #expect(Self.plan().unpausable(in: busy, isHeldOver: true) == nil)
+        #expect(Self.plan().unpausable(in: Self.list([]), isComplete: false) == nil)
+        #expect(Self.plan().unpausable(in: busy, isComplete: false) == Self.atLeast(3))
+        #expect(Self.plan().unpausable(in: Self.list([], .notRunning)) == UnpausableAgents(count: 0))
+    }
+
+    @Test
+    func `the counts before and after measuring settle on what is true of both`() {
+        func settled(_ before: UnpausableAgents?, _ after: UnpausableAgents?) -> UnpausableAgents? {
+            .settled(before: before, after: after)
+        }
+        #expect(settled(UnpausableAgents(count: 2), UnpausableAgents(count: 2)) == UnpausableAgents(count: 2))
+        #expect(settled(UnpausableAgents(count: 2), Self.atLeast(2)) == Self.atLeast(2))
+        #expect(settled(UnpausableAgents(count: 2), UnpausableAgents(count: 1)) == UnpausableAgents(count: 1))
+        #expect(settled(UnpausableAgents(count: 1), UnpausableAgents(count: 2)) == Self.atLeast(1))
+        // One has just started: it is no longer true that none run.
+        #expect(settled(UnpausableAgents(count: 0), UnpausableAgents(count: 1)) == nil)
+        #expect(settled(nil, UnpausableAgents(count: 1)) == nil)
+        #expect(settled(UnpausableAgents(count: 1), nil) == nil)
     }
 }

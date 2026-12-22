@@ -38,12 +38,12 @@ public enum AgentPauseMenu {
     ///   - plan: What a pause would freeze now. Ignored unless `state` is `.running`. Nil while it is still being
     ///     measured: the menu then opens at once with a "Checking agents…" line and disabled durations, and
     ///     ``update(_:state:plan:unpausable:now:unavailableReason:actions:)`` fills it in.
-    ///   - unpausable: How many agents `plan` cannot freeze, by
-    ///     ``AgentPausePlan/unpausableCount(in:isHeldOver:isComplete:)``; nil when that is not known.
+    ///   - unpausable: The agents `plan` cannot freeze, by ``AgentPausePlan/unpausable(in:isHeldOver:isComplete:)``;
+    ///     nil when that is not known.
     public static func make(
         state: AgentPauseState,
         plan: AgentPausePlan?,
-        unpausable: Int?,
+        unpausable: UnpausableAgents?,
         now: Date = Date(),
         unavailableReason: String? = nil,
         actions: AgentPauseMenuActions)
@@ -68,7 +68,7 @@ public enum AgentPauseMenu {
         _ menu: NSMenu,
         state: AgentPauseState,
         plan: AgentPausePlan?,
-        unpausable: Int?,
+        unpausable: UnpausableAgents?,
         now: Date = Date(),
         unavailableReason: String? = nil,
         actions: AgentPauseMenuActions)
@@ -89,7 +89,7 @@ public enum AgentPauseMenu {
     private struct Content {
         var state: AgentPauseState
         var plan: AgentPausePlan?
-        var unpausable: Int?
+        var unpausable: UnpausableAgents?
         var unavailableReason: String?
     }
 
@@ -120,7 +120,7 @@ public enum AgentPauseMenu {
             for (label, value) in self.targetRows(plan) {
                 menu.addItem(AgentMenuParts.row(label, value, isDetail: true))
             }
-            if let unpausable = content.unpausable, unpausable > 0 {
+            if let unpausable = content.unpausable, !unpausable.isNone {
                 menu.addItem(AgentMenuParts.note(self.unpausableNote(unpausable), isDetail: true))
             }
             if plan.midTurnCount > 0 {
@@ -163,13 +163,12 @@ public enum AgentPauseMenu {
     // MARK: - Text
 
     /// "Pause 9 agents · 720% CPU · 7.6 GB", or why nothing can be paused.
-    static func header(_ plan: AgentPausePlan, unpausable: Int?) -> String {
+    static func header(_ plan: AgentPausePlan, unpausable: UnpausableAgents?) -> String {
         guard !plan.targets.isEmpty else {
-            return switch unpausable {
-            case nil: DockAgentsText.string("dock_agents_error_nothing")
-            case 0?: DockAgentsText.string("dock_agents_pause_none")
-            case let count?: self.unpausableNote(count)
-            }
+            guard let unpausable else { return DockAgentsText.string("dock_agents_error_nothing") }
+            return unpausable.isNone
+                ? DockAgentsText.string("dock_agents_pause_none")
+                : self.unpausableNote(unpausable)
         }
         return DockAgentsText.format(
             "dock_agents_pause_header",
@@ -178,9 +177,11 @@ public enum AgentPauseMenu {
             AgentMenuFormatting.memory(plan.totalResidentBytes))
     }
 
-    /// "2 agents cannot be paused": agents that keep running whatever is chosen.
-    static func unpausableNote(_ count: Int) -> String {
-        DockAgentsText.plural("dock_agents_pause_unpausable", count: count)
+    /// "2 agents cannot be paused", or "At least 2 agents …": agents that keep running whatever is chosen.
+    static func unpausableNote(_ unpausable: UnpausableAgents) -> String {
+        DockAgentsText.plural(
+            unpausable.isAtLeast ? "dock_agents_pause_unpausable_at_least" : "dock_agents_pause_unpausable",
+            count: unpausable.count)
     }
 
     /// Shown when some targets look mid-reply (`AgentPausePlan.midTurnCount`): freezing a streaming reply for more

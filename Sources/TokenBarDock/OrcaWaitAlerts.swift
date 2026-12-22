@@ -24,7 +24,15 @@ public struct OrcaWaitAlerts {
         public fileprivate(set) var since: Date?
         /// The first reading that showed it.
         public let firstSeen: Date
-        fileprivate(set) var isAlerted = false
+        /// The starts Orca gave for it, one for each pane that lists the agent. When the pane with the earliest is
+        /// closed,
+        /// a later one stands for the same wait.
+        fileprivate var starts: Set<Date> = []
+        fileprivate(set) var alertedAt: Date?
+
+        var isAlerted: Bool {
+            self.alertedAt != nil
+        }
 
         /// When it began, as far as is known.
         var start: Date {
@@ -47,7 +55,17 @@ public struct OrcaWaitAlerts {
             guard let now = agent.since else { return true }
             // A start Orca only gave later belongs to this wait if it is not newer than the wait itself.
             guard let since else { return now <= self.firstSeen }
-            return now == since
+            // An earlier start comes from another pane too: a new question always starts later.
+            return now <= since || self.starts.contains(now)
+        }
+
+        /// Takes in what a reading says about the agent.
+        fileprivate mutating func update(from agent: OrcaAgent) {
+            self.agentID = agent.id
+            self.paneID = agent.paneID ?? self.paneID
+            self.since = [self.since, agent.since].compactMap(\.self).min()
+            // One that began after the alert is a new question, hidden for now behind the older one.
+            self.starts.formUnion((agent.waitStarts ?? []).filter { $0 <= self.alertedAt ?? .distantFuture })
         }
     }
 
@@ -81,11 +99,9 @@ public struct OrcaWaitAlerts {
             guard agent.state.needsUser else { continue }
             var wait = index.map { self.waits[$0] }.flatMap { $0.continues(in: agent) ? $0 : nil }
                 ?? Wait(agentID: agent.id, since: agent.since, firstSeen: now)
-            wait.agentID = agent.id
-            wait.paneID = agent.paneID ?? wait.paneID
-            wait.since = wait.since ?? agent.since
+            wait.update(from: agent)
             if !wait.isAlerted, now.timeIntervalSince(wait.start) >= Self.threshold {
-                wait.isAlerted = true
+                wait.alertedAt = now
                 due.append((wait, agent))
             }
             current.append(wait)
@@ -105,7 +121,7 @@ public struct OrcaWaitAlerts {
     /// `alert` was not shown: the agents in it that still wait may alert again.
     public mutating func withdraw(_ alert: Alert) {
         for index in self.waits.indices where alert.waits.contains(where: { $0.isSame(as: self.waits[index]) }) {
-            self.waits[index].isAlerted = false
+            self.waits[index].alertedAt = nil
         }
     }
 

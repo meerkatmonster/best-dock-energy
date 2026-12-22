@@ -24,7 +24,7 @@ struct AgentPauseEngineTests {
     @Test
     func `the plan measures CPU and memory per tree without signalling`() async {
         await Self.withStore("plan") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let clock = FakeClock()
             // During the one-second measurement the compiler uses 1.5 cores and the codex agent 0.25.
@@ -65,7 +65,7 @@ struct AgentPauseEngineTests {
     @Test
     func `pausing stops top-down and resuming goes deepest first with the shell after its agent`() async throws {
         try await Self.withStore("order") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let engine = fixture.engine(store: store, signals: signals)
             let plan = await engine.plan()
@@ -234,7 +234,7 @@ struct AgentPauseEngineTests {
     @Test
     func `each batch is journaled as pending before its stops and committed as stopped`() async throws {
         try await Self.withStore("pending") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let states = LockedStrings()
             signals.afterStop = { pid in
@@ -271,7 +271,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a failed stop is never recorded and never resumed`() async throws {
         try await Self.withStore("failed-stop") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             signals.failures[303] = EPERM
             let engine = fixture.engine(store: store, signals: signals)
@@ -292,7 +292,7 @@ struct AgentPauseEngineTests {
     @Test
     func `forks are caught, and a tree that never settles is not over-recorded`() async throws {
         try await Self.withStore("forks") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let next = LockedCounter(start: 1000)
             // Each time the compiler or one of its new children is stopped, another child has just been forked.
@@ -453,7 +453,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a process that exec'd into an excluded bundle is not stopped, nor its children`() async throws {
         try await Self.withStore("exec") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             signals.afterStop = { pid in if pid == 203 { fixture.table.setPath(204, OrcaFixture.providerExec) } }
             let engine = fixture.engine(store: store, signals: signals)
@@ -465,7 +465,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a leader that fails verification at stop time is not paused`() async throws {
         try await Self.withStore("reverify") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let base = fixture.finder()
             let table = fixture.table
@@ -492,7 +492,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a terminal agent that exits mid-pause releases its shell`() async throws {
         try await Self.withStore("leader-exit") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             signals.afterStop = { pid in if pid == 301 { fixture.table.remove(302) } }
             let engine = fixture.engine(store: store, signals: signals)
@@ -509,7 +509,7 @@ struct AgentPauseEngineTests {
     @Test(arguments: [true, false])
     func `a shell that could not be released stays on record until it is`(_ withAnotherAgent: Bool) async throws {
         try await Self.withStore("undo-stuck") { store in
-            var fixture = OrcaFixture.make()
+            var fixture = OrcaFixture.makeListingLogin()
             if !withAnotherAgent { fixture.trusted[201] = nil }
             let table = fixture.table
             let signals = RecordingSignals(table: table)
@@ -553,7 +553,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a failed re-enumeration is reported as incomplete`() async throws {
         try await Self.withStore("enumeration") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             signals.afterStop = { pid in if pid == 303 { fixture.table.setListingFails(true) } }
             let engine = fixture.engine(store: store, signals: signals)
@@ -571,7 +571,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a background terminal agent is paused without its shell`() async throws {
         try await Self.withStore("background") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             // The user moved codex to the background and is using the shell for other work (process group 310).
             fixture.table.add(301, parent: 300, path: "/bin/zsh", foregroundGroup: 310)
             fixture.table.add(310, parent: 301, path: "/usr/bin/make", foregroundGroup: 310)
@@ -594,7 +594,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a shell shared by two agents is stopped once and resumed after both`() async throws {
         try await Self.withStore("shared-shell") { store in
-            var fixture = OrcaFixture.make()
+            var fixture = OrcaFixture.makeListingLogin()
             // A second, background claude in the same shell as the foreground codex.
             fixture.table.add(
                 304,
@@ -718,7 +718,7 @@ struct AgentPauseEngineTests {
     @Test
     func `a launch restores the paused state and takes over the journal`() async throws {
         try await Self.withStore("restore") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let first = fixture.engine(store: store, signals: signals)
             _ = try await first.pause(first.plan(), duration: .untilResumed)
@@ -890,7 +890,11 @@ final class SleepingClock: AgentPauseClock, @unchecked Sendable {
 
 /// Moves only when told; a deadline waiting on it sleeps until its task is cancelled.
 final class StuckClock: AgentPauseClock, @unchecked Sendable {
-    let base = FakeClock()
+    let base: FakeClock
+
+    init(_ base: FakeClock = FakeClock()) {
+        self.base = base
+    }
 
     func now() -> Date { self.base.now() }
     func bootSeconds() -> Double { self.base.bootSeconds() }
@@ -1203,7 +1207,7 @@ struct AgentPauseLostJournalTests {
     @Test(arguments: [true, false])
     func `a deleted folder resumes what this app stopped`(_ byResume: Bool) async throws {
         try await AgentPauseEngineTests.withStore("lost") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let engine = try await Self.paused(store, fixture, signals)
             let stops = signals.stops
@@ -1220,10 +1224,85 @@ struct AgentPauseLostJournalTests {
         }
     }
 
+    /// A timed pause whose folder is moved away, which resumes its agents, and then back.
+    private static func returned(
+        _ store: PauseJournalStore,
+        _ fixture: OrcaFixture,
+        _ signals: RecordingSignals,
+        _ clock: FakeClock) async throws -> AgentPauseEngine
+    {
+        let engine = fixture.engine(store: store, signals: signals, clock: StuckClock(clock), measureInterval: 0)
+        _ = try await engine.pause(engine.plan(), duration: .minutes(15))
+        let away = store.directory.appendingPathExtension("away")
+        try FileManager.default.moveItem(at: store.directory, to: away)
+        #expect(await engine.currentState() == .running)
+        #expect(fixture.table.stoppedPIDs.isEmpty)
+        // Looking for the journal may have made the folder again, with lock files only.
+        try? FileManager.default.removeItem(at: store.directory)
+        try FileManager.default.moveItem(at: away, to: store.directory)
+        #expect(AgentPauseEngineTests.journal(store) != nil)
+        return engine
+    }
+
+    @Test
+    func `a folder that comes back with nothing stopped does not stand in the way of a pause`() async throws {
+        try await AgentPauseEngineTests.withStore("returned") { store in
+            let fixture = OrcaFixture.makeListingLogin()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.returned(store, fixture, signals, FakeClock())
+            let old = AgentPauseEngineTests.journal(store)?.generation
+            let resumes = signals.resumes
+
+            #expect(try await engine.pause(engine.plan(), duration: .untilResumed).isPaused)
+            #expect(AgentPauseEngineTests.journal(store)?.generation != old)
+            #expect(fixture.table.stoppedPIDs == Self.frozen)
+            #expect(signals.resumes == resumes)
+            #expect(await engine.resume() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func `a folder that comes back with something stopped offers resume, and does nothing itself`(
+        _ isKnown: Bool) async throws
+    {
+        try await AgentPauseEngineTests.withStore("returned-stopped") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let clock = FakeClock()
+            let engine = try await Self.returned(store, fixture, signals, clock)
+            let sent = signals.sent.count
+            if isKnown {
+                fixture.table.setStopped(204, true)
+            } else {
+                fixture.table.setUnavailable(204)
+            }
+            // Long past the end the old pause had.
+            clock.sleepSystem(3600)
+
+            await #expect(throws: AgentPauseError.alreadyPaused) {
+                try await engine.pause(engine.plan(), duration: .untilResumed)
+            }
+            let state = await engine.currentState()
+            guard case .paused(_, resumesAt: nil, agentCount: 1) = state else {
+                Issue.record("Expected a pause without an end, not \(state)")
+                return
+            }
+            #expect(await engine.currentState() == state)
+            #expect(signals.sent.count == sent)
+            #expect(AgentPauseEngineTests.journal(store) != nil)
+
+            fixture.table.setUnavailable(204, false)
+            #expect(await engine.resume() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
+        }
+    }
+
     @Test
     func `only the same processes, stopped by this pause and stopped still, are resumed`() async throws {
         try await AgentPauseEngineTests.withStore("lost-same") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             // Stopped by the user before the pause, so never this pause's to resume.
             fixture.table.setStopped(204, true)
             let signals = RecordingSignals(table: fixture.table)
@@ -1244,7 +1323,7 @@ struct AgentPauseLostJournalTests {
     @Test
     func `a journal cleared by a normal resume sends nothing more`() async throws {
         try await AgentPauseEngineTests.withStore("lost-normal") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let engine = try await Self.paused(store, fixture, signals)
             // The crash helper or --resume-now.
@@ -1263,7 +1342,7 @@ struct AgentPauseLostJournalTests {
     @Test
     func `another app's pause is never resumed from this app's copy`() async throws {
         try await AgentPauseEngineTests.withStore("lost-other") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let engine = try await Self.paused(store, fixture, signals)
             // The first pause ends elsewhere, and another app freezes the same agents in a new one.
@@ -1290,7 +1369,7 @@ struct AgentPauseLostJournalTests {
     @Test
     func `an app that only shows another's pause leaves it alone, kept or not`() async throws {
         try await AgentPauseEngineTests.withStore("lost-mirror") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let owner = try await Self.paused(store, fixture, RecordingSignals(table: fixture.table))
             fixture.table.add(
                 99999,
@@ -1316,7 +1395,7 @@ struct AgentPauseLostJournalTests {
     @Test
     func `a process that cannot be resumed yet keeps the pause until it can`() async throws {
         try await AgentPauseEngineTests.withStore("lost-retry") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let engine = try await Self.paused(store, fixture, signals)
             try FileManager.default.removeItem(at: store.directory)
@@ -1335,7 +1414,7 @@ struct AgentPauseLostJournalTests {
     @Test
     func `a damaged journal stays paused, and resume works from memory`() async throws {
         try await AgentPauseEngineTests.withStore("damaged") { store in
-            let fixture = OrcaFixture.make()
+            let fixture = OrcaFixture.makeListingLogin()
             let signals = RecordingSignals(table: fixture.table)
             let engine = try await Self.paused(store, fixture, signals)
             try Self.damage(store)

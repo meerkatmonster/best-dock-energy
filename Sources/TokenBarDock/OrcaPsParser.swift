@@ -388,6 +388,12 @@ public enum OrcaPsParser {
             // The earlier time, whichever row comes first: rows changing places must not look like a new question.
             kept.since = [first.since, second.since].compactMap(\.self).min()
         }
+        if first.state.needsUser, second.state.needsUser {
+            let starts = [first, second].reduce(into: Set<Date>()) { starts, row in
+                starts.formUnion(row.waitStarts ?? Set([row.since].compactMap(\.self)))
+            }
+            kept.waitStarts = starts.count > 1 ? starts : nil
+        }
         kept.unread = first.unread || second.unread
         kept.isOrchestrationWorker = first.isOrchestrationWorker || second.isOrchestrationWorker
         if case .chat = kept.surface {

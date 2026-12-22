@@ -308,6 +308,9 @@ public enum DockAgentsText {
         "dock_agents_wait_count_title": ("%d agent is waiting for you", "%d agents are waiting for you"),
         "dock_agents_pause_count": ("Pause %d agent", "Pause %d agents"),
         "dock_agents_pause_unpausable": ("%d agent cannot be paused", "%d agents cannot be paused"),
+        "dock_agents_pause_unpausable_at_least": (
+            "At least %d agent cannot be paused",
+            "At least %d agents cannot be paused"),
         "dock_agents_pause_for_minutes": ("Pause for %d Minute", "Pause for %d Minutes"),
         "dock_agents_pause_for_hours": ("Pause for %d Hour", "Pause for %d Hours"),
         "dock_agents_mid_reply": (

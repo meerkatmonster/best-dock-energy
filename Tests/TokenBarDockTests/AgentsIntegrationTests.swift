@@ -147,7 +147,7 @@ struct AgentsIntegrationTests {
             menu,
             state: .running,
             plan: plan,
-            unpausable: 0,
+            unpausable: UnpausableAgents(count: 0),
             now: Self.now,
             actions: Self.actions)
         #expect(Self.lines(menu).first == "Pause 1 agent · 40% CPU · 1.0 GB")
@@ -170,7 +170,7 @@ struct AgentsIntegrationTests {
         let menu = AgentPauseMenu.make(
             state: .running,
             plan: plan,
-            unpausable: 0,
+            unpausable: UnpausableAgents(count: 0),
             now: Self.now,
             actions: Self.actions)
         let lines = Self.lines(menu)
