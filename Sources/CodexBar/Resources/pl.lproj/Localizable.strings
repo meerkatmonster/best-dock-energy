@@ -3323,3 +3323,6 @@
 "dock_usage_pace_runs_out" = "W tym tempie limit „%1$@” skończy się za %2$@, %3$@ przed resetem.";
 "dock_usage_pace_lasts" = "W tym tempie limit „%@” wystarczy do resetu.";
 "dock_usage_pace_both_last" = "W tym tempie oba limity wystarczą do resetu.";
+"dock_usage_today" = "Dzisiaj: %@ tokenów.";
+"dock_usage_today_cost" = "Dzisiaj: %1$@ tokenów, około %2$@ po cenach API.";
+"dock_usage_today_partial" = "Dzisiaj: co najmniej %@ tokenów.";

@@ -247,4 +247,62 @@ struct TokenBarUsageDetailsTests {
         // Another provider's third window can be a month.
         #expect(Self.modelWeek(.codex, tertiary: 90) == nil)
     }
+
+    // MARK: - Today
+
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return calendar
+    }
+
+    private static func tokens(
+        _ tokens: Int? = 84_000_000,
+        cost: Double? = 62,
+        partial: Bool = false,
+        provenance: CostProvenance = .listPriceEstimate) -> CostUsageTokenSnapshot
+    {
+        CostUsageTokenSnapshot(
+            sessionTokens: tokens,
+            sessionCostUSD: cost,
+            last30DaysTokens: nil,
+            last30DaysCostUSD: nil,
+            historyScanIsPartial: partial,
+            costProvenance: provenance,
+            daily: [],
+            updatedAt: self.now)
+    }
+
+    private static func today(_ snapshot: CostUsageTokenSnapshot) -> DockUsageToday? {
+        TokenBarUsageDetails.today(snapshot, calendar: self.calendar, preferredCurrency: "USD")
+    }
+
+    @Test
+    func `today's tokens carry a cost only when all of it is known`() throws {
+        let full = try #require(Self.today(Self.tokens()))
+        #expect(full.tokens == "84M")
+        #expect(full.cost == "$62.00")
+        #expect(!full.isPartial)
+        #expect(full.day.contains(Self.now))
+        #expect(full.day.duration == Self.day)
+
+        #expect(Self.today(Self.tokens(cost: nil))?.cost == nil)
+        #expect(Self.today(Self.tokens(provenance: .unknown))?.cost == nil)
+        let partial = Self.today(Self.tokens(partial: true))
+        #expect(partial?.isPartial == true)
+        #expect(partial?.cost == nil)
+        #expect(Self.today(Self.tokens(0)) == nil)
+        #expect(Self.today(Self.tokens(nil)) == nil)
+    }
+
+    @Test
+    func `today is said only while Track costs is on`() {
+        let store = Self.store()
+        store._setTokenSnapshotForTesting(Self.tokens(), provider: .claude)
+        store.settings.costUsageEnabled = false
+        #expect(Self.row(.claude, Self.snapshot(), store: store).details.today == nil)
+        store.settings.costUsageEnabled = true
+        store._setTokenSnapshotForTesting(Self.tokens(), provider: .claude)
+        #expect(Self.row(.claude, Self.snapshot(), store: store).details.today?.tokens == "84M")
+    }
 }

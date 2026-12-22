@@ -3297,3 +3297,6 @@
 "dock_usage_pace_runs_out" = "依此速度，%1$@限額將在%2$@後用完，比重置早%3$@。";
 "dock_usage_pace_lasts" = "依此速度，%@限額可以用到重置。";
 "dock_usage_pace_both_last" = "依此速度，兩項限額都可以用到重置。";
+"dock_usage_today" = "今天：%@ 個權杖。";
+"dock_usage_today_cost" = "今天：%1$@ 個權杖，依 API 價格約 %2$@。";
+"dock_usage_today_partial" = "今天：至少 %@ 個權杖。";

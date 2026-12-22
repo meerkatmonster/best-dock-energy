@@ -662,6 +662,7 @@ struct TokenBarUsageRow {
         usage.credits = self.details.credits
         usage.reportsNoLimits = self.details.reportsNoLimits
         usage.notice = self.details.notice
+        usage.today = self.details.today
         return usage
     }
 

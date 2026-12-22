@@ -2,8 +2,8 @@ import CodexBarCore
 import Foundation
 import TokenBarDock
 
-/// What a row of the usage panel says beyond its two figures: a credit balance, why there are no figures, and where
-/// the present pace leads. Everything comes from what the store already holds in memory.
+/// What a row of the usage panel says beyond its two figures: a credit balance, why there are no figures, where the
+/// present pace leads, and today's use. Everything comes from what the store already holds in memory.
 @MainActor
 struct TokenBarUsageDetails {
     var reportsNoLimits = false
@@ -11,6 +11,7 @@ struct TokenBarUsageDetails {
     var credits: DockCreditBalance?
     var sessionPace: DockUsagePace?
     var weeklyPace: DockUsagePace?
+    var today: DockUsageToday?
 }
 
 extension TokenBarUsageDetails {
@@ -18,6 +19,7 @@ extension TokenBarUsageDetails {
     init(provider: UsageProvider, snapshot: UsageSnapshot?, store: UsageStore) {
         self.reportsNoLimits = store.knownLimitsAvailability(for: provider)?.isUnavailable == true
         self.notice = store.tokenBarMissingCLINotice(for: provider)?.title
+        self.today = Self.today(provider: provider, store: store)
         guard let snapshot else { return }
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
         self.sessionPace = Self.pace(of: snapshot.primary, slot: .session, provider, snapshot, store)
@@ -113,5 +115,42 @@ extension TokenBarUsageDetails {
         return DockUsagePace(
             runsOutAt: runsOutAt,
             expectedPercentUsed: pace.expectedUsedPercent)
+    }
+
+    // MARK: - Today
+
+    /// Only what Track costs has already read, and only while it is on. Never starts a scan.
+    private static func today(provider: UsageProvider, store: UsageStore) -> DockUsageToday? {
+        // Provider-specific by design: these two are counted from this Mac's own logs.
+        guard provider == .codex || provider == .claude, store.settings.costUsageEnabled,
+              let snapshot = store.tokenSnapshot(for: provider)
+        else { return nil }
+        return self.today(
+            snapshot,
+            calendar: store.settings.costUsageBucketCalendar,
+            preferredCurrency: store.settings.preferredCurrencyCode)
+    }
+
+    static func today(
+        _ snapshot: CostUsageTokenSnapshot,
+        calendar: Calendar,
+        preferredCurrency: String) -> DockUsageToday?
+    {
+        guard let tokens = snapshot.sessionTokens, tokens > 0,
+              let day = calendar.dateInterval(of: .day, for: snapshot.updatedAt)
+        else { return nil }
+        let entry = CostUsageTokenSnapshot.entry(
+            in: snapshot.daily, forLocalDayContaining: snapshot.updatedAt, calendar: calendar)
+        let isPartial = snapshot.historyScanIsPartial || (entry?.incompleteRequestCount ?? 0) > 0
+        // A subtotal that leaves out models without a known price is not today's cost.
+        let isPriced = snapshot.costProvenance == .listPriceEstimate && (entry?.unpricedRequestCount ?? 0) == 0
+        let cost = snapshot.sessionCostUSD.flatMap { value in
+            isPartial || !isPriced || !value.isFinite || value <= 0 ? nil : UsageFormatter.convertedCostString(
+                value,
+                preferredCurrency: preferredCurrency,
+                providerCurrency: snapshot.currencyCode)
+        }
+        return DockUsageToday(
+            tokens: UsageFormatter.tokenCountString(tokens), cost: cost, isPartial: isPartial, day: day)
     }
 }

@@ -78,6 +78,24 @@ public struct DockCreditBalance: Equatable, Sendable {
     }
 }
 
+/// What a provider has used today, from this Mac's own logs. The host formats the amounts.
+public struct DockUsageToday: Equatable, Sendable {
+    public var tokens: String
+    /// The estimated cost at API prices. Nil when unknown.
+    public var cost: String?
+    /// Only part of today's logs were read, so the tokens are a lower bound and the cost is left out.
+    public var isPartial: Bool
+    /// The day counted. Outside it the figures are not today's and are not shown.
+    public var day: DateInterval
+
+    public init(tokens: String, cost: String? = nil, isPartial: Bool = false, day: DateInterval) {
+        self.tokens = tokens
+        self.cost = cost
+        self.isPartial = isPartial
+        self.day = day
+    }
+}
+
 /// How a quota window is coloured. Unlike the widgets' ``DockUsageLevel``, a merely low window stays normal.
 enum DockQuotaState: Equatable {
     case normal
@@ -152,6 +170,7 @@ public struct DockProviderUsage: Identifiable {
     /// What stands in the way of a first reading, such as "Install the Codex CLI to see usage". Said only while
     /// there are no figures.
     public var notice: String?
+    public var today: DockUsageToday?
 
     public init(
         id: String,
@@ -383,7 +402,7 @@ public enum DockUsageFormatting {
     }
 
     /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left, through
-    /// where that leads, to how fresh it is: limits, limits not reported, pace, age.
+    /// where that leads, to how fresh it is: limits, limits not reported, pace, today's use, age.
     public static func summary(for snapshot: DockPanelSnapshot, now: Date = Date()) -> String {
         guard !snapshot.providers.isEmpty else { return snapshot.emptyText }
         return snapshot.providers
@@ -397,7 +416,7 @@ public enum DockUsageFormatting {
         now: Date) -> String
     {
         guard provider.hasFigures || provider.omitsBothWindows else {
-            return self.missingSummary(for: provider)
+            return self.missingSummary(for: provider, now: now)
         }
         let windows: [DockUsageWindowKind] = [.session, .weekly]
         var limits = windows.compactMap { kind in
@@ -428,6 +447,7 @@ public enum DockUsageFormatting {
                 .map { self.noLimitDescription($0, provider: provider) }
         }
         notes += self.paceSentences(for: provider, in: snapshot, now: now)
+        if let today = self.todaySentence(for: provider, now: now) { notes.append(today) }
         notes.append(self.freshness(of: provider, now: now))
         let detail = notes.filter { !$0.isEmpty }.joined(separator: " ")
         guard let reading else { return detail }
@@ -436,10 +456,13 @@ public enum DockUsageFormatting {
 
     /// The line of a provider with nothing to show: what to do about it, or that there is no reading yet. It never
     /// speaks of figures being old, because there are none.
-    private static func missingSummary(for provider: DockProviderUsage) -> String {
+    private static func missingSummary(for provider: DockProviderUsage, now: Date) -> String {
         let detail = provider.notice
             ?? DockUsageText.string(provider.isStale ? "dock_usage_failed_no_figures" : "dock_usage_no_data")
-        return DockUsageText.format("dock_usage_reading", provider.name, detail)
+        let reading = DockUsageText.format("dock_usage_reading", provider.name, detail)
+        guard let today = self.todaySentence(for: provider, now: now) else { return reading }
+        let ended = detail.last.map { ".。।".contains($0) } == true
+        return ended ? "\(reading) \(today)" : DockUsageText.format("dock_usage_sentences", reading, today)
     }
 
     /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose
@@ -505,6 +528,14 @@ public enum DockUsageFormatting {
         case 1: return [DockUsageText.format("dock_usage_pace_lasts", forecasts[0].name)]
         default: return [DockUsageText.string("dock_usage_pace_both_last")]
         }
+    }
+
+    /// "Today: 84M tokens, about $62 at API prices." Nil once the day counted is over.
+    static func todaySentence(for provider: DockProviderUsage, now: Date) -> String? {
+        guard let today = provider.today, now >= today.day.start, now < today.day.end else { return nil }
+        if today.isPartial { return DockUsageText.format("dock_usage_today_partial", today.tokens) }
+        guard let cost = today.cost else { return DockUsageText.format("dock_usage_today", today.tokens) }
+        return DockUsageText.format("dock_usage_today_cost", today.tokens, cost)
     }
 
     /// Why a window a fresh reading left out is missing. The session and weekly sentences are only used for windows

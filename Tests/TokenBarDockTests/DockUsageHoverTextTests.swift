@@ -4,7 +4,7 @@ import Testing
 @testable import TokenBarDock
 
 /// What the usage panel's hover text and VoiceOver value say beyond the figures: missing limits, missing figures,
-/// the pace, and a tighter model limit.
+/// the pace, a tighter model limit and today's use.
 @MainActor
 struct DockUsageHoverTextTests {
     static let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -162,7 +162,7 @@ struct DockUsageHoverTextTests {
         #expect(!Self.text(Self.codex(weekly: Self.window(left: 5, resetsIn: -60, lasts: true))).contains("pace"))
     }
 
-    // MARK: - Model limit
+    // MARK: - Model limit, today
 
     @Test
     func `a tighter model limit joins the list in the same words`() {
@@ -172,5 +172,29 @@ struct DockUsageHoverTextTests {
         #expect(Self.text(claude)
             .contains("weekly 60% left, weekly (Fable) 5% left (resets in 2 days 3 hr)."))
         #expect(Self.text(claude, showsUsed: true).contains("weekly (Fable) 95% used"))
+    }
+
+    @Test
+    func `today's use is said only on the day it was counted`() {
+        var provider = Self.codex(session: Self.window(left: 82), weekly: Self.window(left: 60))
+        let today = DateInterval(start: Self.now.addingTimeInterval(-Self.hour), duration: Self.day)
+        provider.today = DockUsageToday(tokens: "84M", cost: "$62.10", day: today)
+        #expect(Self.text(provider).hasSuffix("Today: 84M tokens, about $62.10 at API prices. Updated 2 min ago."))
+        provider.today = DockUsageToday(tokens: "84M", day: today)
+        #expect(Self.text(provider).contains("Today: 84M tokens."))
+        provider.today = DockUsageToday(tokens: "84M", cost: "$62.10", isPartial: true, day: today)
+        #expect(Self.text(provider).contains("Today: at least 84M tokens."))
+        #expect(!Self.text(provider).contains("$"))
+        let yesterday = DateInterval(start: Self.now.addingTimeInterval(-Self.day - 60), duration: Self.day)
+        provider.today = DockUsageToday(tokens: "84M", day: yesterday)
+        #expect(!Self.text(provider).contains("Today"))
+        // Beside a missing CLI it still reads as sentences.
+        var missing = Self.codex(age: nil)
+        missing.today = DockUsageToday(tokens: "84M", day: today)
+        missing.notice = "Install the Codex CLI to see usage"
+        #expect(Self.text(missing) == "Codex: Install the Codex CLI to see usage. Today: 84M tokens.")
+        missing.notice = nil
+        missing.isStale = true
+        #expect(Self.text(missing) == "Codex: Couldn't get usage. Click for details. Today: 84M tokens.")
     }
 }
