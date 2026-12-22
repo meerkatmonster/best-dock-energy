@@ -1317,6 +1317,49 @@ extension TokenBarAgentsControllerTests {
         #expect(harness.power.isHeld)
     }
 
+    @Test
+    func `an agent waiting for its job counts for four hours after any agent last worked`() {
+        let limit = TokenBarAgentsAwake.monitoringLimit
+        #expect(limit == 4 * 3600)
+        let harness = Self.awakeHarness()
+        let both = Self.snapshot([Self.agent("w", .working), Self.agent("m", .monitoring)])
+        let waiting = Self.snapshot([Self.agent("w", .finished), Self.agent("m", .monitoring)])
+        // Working has no limit.
+        harness.feed.send(both)
+        harness.now.addTimeInterval(3 * limit)
+        harness.feed.send(both)
+        #expect(harness.power.isHeld)
+
+        harness.now.addTimeInterval(limit - 1)
+        harness.feed.send(waiting)
+        #expect(harness.power.isHeld)
+        harness.now.addTimeInterval(1)
+        harness.feed.send(waiting)
+        #expect(!harness.power.isHeld)
+        // Switching the option off and on does not start the limit afresh; work does.
+        harness.settings.staysAwakeWhileWorking = false
+        harness.controller.settingsChanged()
+        harness.settings.staysAwakeWhileWorking = true
+        harness.controller.settingsChanged()
+        #expect(!harness.power.isHeld)
+        harness.feed.send(both)
+        harness.feed.send(waiting)
+        #expect(harness.power.isHeld)
+    }
+
+    @Test
+    func `with no work seen yet, the four hours start at the first reading that shows the wait`() {
+        let harness = Self.awakeHarness()
+        let waiting = Self.snapshot([Self.agent("m", .monitoring)])
+        harness.feed.send(waiting)
+        harness.now.addTimeInterval(TokenBarAgentsAwake.monitoringLimit - 1)
+        harness.feed.send(waiting)
+        #expect(harness.power.isHeld)
+        harness.now.addTimeInterval(1)
+        harness.feed.send(waiting)
+        #expect(!harness.power.isHeld)
+    }
+
     /// The feed does not poll while the display sleeps, which this option allows.
     @Test
     func `while holding, it asks for readings itself and gives up without any`() {

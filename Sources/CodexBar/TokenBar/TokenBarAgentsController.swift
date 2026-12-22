@@ -353,9 +353,9 @@ final class TokenBarAgentsController {
         let settings = self.settings()
         let wanted = settings.staysAwakeWhileWorking && settings.showsAgents && self.isFeedRunning
             && self.pauseState == .running
-        self.awake.update(agentsWork: wanted && self.snapshot?.agents.contains {
-            $0.state == .working || $0.state == .monitoring
-        } == true)
+        // Read whether or not it is wanted, so switching the option on does not start the limit afresh.
+        let agentsWork = self.pauseState == .running && self.awake.countsAsWork(self.snapshot?.agents ?? [])
+        self.awake.update(agentsWork: wanted && agentsWork)
     }
 
     /// `summary` without the reading's time where the panel does not show it: a fresh, complete answer. Every other

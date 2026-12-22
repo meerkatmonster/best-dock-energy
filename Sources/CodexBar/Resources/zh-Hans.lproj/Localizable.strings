@@ -3190,7 +3190,7 @@
 "dock_orca_wait_alert_title" = "代理等待 5 分钟时通知我";
 "dock_orca_wait_alert_subtitle" = "每个问题或批准请求只通知一次，不含工作区名称。代理暂停期间不通知。";
 "dock_orca_awake_title" = "仅在代理工作时保持唤醒";
-"dock_orca_awake_subtitle" = "只要 Orca 报告有代理在工作，就让这台 Mac 保持唤醒；一旦没有代理在工作、处于低电量模式或电池电量低于 20%%，就立即允许睡眠。显示器仍可睡眠。“%2$@”设置中的“%1$@”则在代理打开期间一直有效，即使它处于空闲状态。";
+"dock_orca_awake_subtitle" = "只要 Orca 报告有代理在工作，就让这台 Mac 保持唤醒；一旦没有代理在工作、处于低电量模式或电池电量低于 20%%，就立即允许睡眠。等待后台任务的代理最多计入 4 小时。显示器仍可睡眠。“%2$@”设置中的“%1$@”则在代理打开期间一直有效，即使它处于空闲状态。";
 "dock_usage_side_dragged" = "你拖到的位置";
 "dock_size_large" = "大";
 "dock_size_large_footer" = "“大”会放大文字，并需要程序坞旁有更多空间。";

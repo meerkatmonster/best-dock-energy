@@ -3204,7 +3204,7 @@
 "dock_orca_wait_alert_title" = "Avvisami quando un agente aspetta da 5 minuti";
 "dock_orca_wait_alert_subtitle" = "Una notifica per ogni domanda o approvazione, senza nomi degli spazi di lavoro. Nessuna mentre gli agenti sono in pausa.";
 "dock_orca_awake_title" = "Resta sveglio solo mentre gli agenti lavorano";
-"dock_orca_awake_subtitle" = "Tiene sveglio questo Mac finché Orca segnala agenti al lavoro e lo lascia dormire appena nessuno lavora, in modalità risparmio energetico o con la batteria sotto il 20%%. Lo schermo può comunque spegnersi. “%1$@”, nelle impostazioni %2$@, resta attivo finché un agente è aperto, anche se inattivo.";
+"dock_orca_awake_subtitle" = "Tiene sveglio questo Mac finché Orca segnala agenti al lavoro e lo lascia dormire appena nessuno lavora, in modalità risparmio energetico o con la batteria sotto il 20%%. Gli agenti in attesa di un job in background contano per un massimo di 4 ore. Lo schermo può comunque spegnersi. “%1$@”, nelle impostazioni %2$@, resta attivo finché un agente è aperto, anche se inattivo.";
 "dock_usage_side_dragged" = "Dove l’hai trascinato";
 "dock_size_large" = "Grande";
 "dock_size_large_footer" = "«Grande» ingrandisce il testo e richiede più spazio accanto al Dock.";
