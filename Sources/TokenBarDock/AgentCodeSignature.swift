@@ -37,9 +37,11 @@ protocol AgentCodeVerifying: Sendable {
 
 /// Asks the Security framework about the running process (SecCode), which consults the kernel's view of the
 /// process's signature. This never prompts: it reads no Keychain item.
+///
+/// Remembers only that a process passed. A failure can be a passing error of the framework, so it is asked again.
 final class SecurityCodeVerifier: AgentCodeVerifying, @unchecked Sendable {
     private let lock = NSLock()
-    private var cache: [CacheKey: Bool] = [:]
+    private var passed: Set<CacheKey> = []
     private var requirements: [AgentCodeRequirement: SecRequirement] = [:]
 
     /// An `exec` keeps the pid and start time but replaces the image, so the executable path is part of the key.
@@ -49,20 +51,27 @@ final class SecurityCodeVerifier: AgentCodeVerifying, @unchecked Sendable {
         var requirement: AgentCodeRequirement
     }
 
+    /// Asks in place of the Security framework, in tests.
+    private let ask: ((ProcessIdentity, AgentCodeRequirement) -> Bool)?
+
+    init(ask: ((ProcessIdentity, AgentCodeRequirement) -> Bool)? = nil) {
+        self.ask = ask
+    }
+
     func process(_ identity: ProcessIdentity, satisfies requirement: AgentCodeRequirement) -> Bool {
         guard let path = SystemAgentProcessInspector().executablePath(identity.pid) else { return false }
         let key = CacheKey(identity: identity, path: path, requirement: requirement)
-        if let cached = self.lock.withLock({ self.cache[key] }) { return cached }
-        let result = self.check(identity, requirement: requirement)
+        if self.lock.withLock({ self.passed.contains(key) }) { return true }
+        guard self.ask?(identity, requirement) ?? self.check(identity, requirement: requirement) else { return false }
         // Confirm the pid still names the same process and image, so the answer is not about a successor.
         guard KernelProcessTable.process(identity.pid)?.startTime == identity.startTime,
               SystemAgentProcessInspector().executablePath(identity.pid) == path
         else { return false }
         self.lock.withLock {
-            if self.cache.count > 4096 { self.cache.removeAll() }
-            self.cache[key] = result
+            if self.passed.count > 4096 { self.passed.removeAll() }
+            self.passed.insert(key)
         }
-        return result
+        return true
     }
 
     private func check(_ identity: ProcessIdentity, requirement: AgentCodeRequirement) -> Bool {

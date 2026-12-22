@@ -384,6 +384,42 @@ struct AgentPauseInstallLocationTests {
     }
 
     @Test
+    func `an agent's path decides only which signature is asked about first`() throws {
+        // Codex in the terminal, at a path that names it, and at one that names the other agent.
+        for (path, asked) in [(OrcaFixture.userCodex, 1), ("/Users/fixture-user/claude/bin/tool", 2)] {
+            var fixture = OrcaFixture.make()
+            fixture.table.setPath(302, path)
+            let checked = OSAllocatedUnfairLock(initialState: 0)
+            var finder = fixture.finder()
+            finder.verifier = FakeVerifier(trusted: fixture.trusted) { pid, _ in
+                if pid == 302 { checked.withLock { $0 += 1 } }
+            }
+            let snapshot = AgentProcessSnapshot(fixture.table.processes() ?? [])
+            let leaders = finder.leaders(in: snapshot, inspector: fixture.table)
+            #expect(try #require(leaders.first { $0.leader.pid == 302 }).kind == .codex)
+            #expect(checked.withLock { $0 } == asked)
+        }
+    }
+
+    @Test
+    func `only a passed signature check is remembered`() throws {
+        let me = try #require(KernelProcessTable.process(getpid())).identity
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        // Fails once, as when the Security framework cannot answer.
+        let verifier = SecurityCodeVerifier { _, _ in asked.withLock { $0 += 1
+            return $0 > 1
+        } }
+        #expect(!verifier.process(me, satisfies: .apple))
+        #expect(verifier.process(me, satisfies: .apple))
+        #expect(verifier.process(me, satisfies: .apple))
+        #expect(asked.withLock { $0 } == 2)
+        // Another requirement, and another process with this pid, are questions of their own.
+        #expect(verifier.process(me, satisfies: .developerID(team: "ABCDE12345", identifier: nil)))
+        #expect(asked.withLock { $0 } == 3)
+        #expect(!verifier.process(ProcessIdentity(pid: me.pid, startTime: 1), satisfies: .apple))
+    }
+
+    @Test
     func `a plan counts the recorded agents it leaves out`() async {
         func leftOut(_ change: (inout OrcaFixture) -> Void) async -> Int {
             var fixture = Self.userInstalled()
