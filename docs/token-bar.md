@@ -1522,6 +1522,11 @@ lives in the app's own defaults domain, so a build with another bundle identifie
     with Best Dock Energy, and runs only while the panels are shown. It is started from the executable on disk, so after
     an in-place reinstall a running Best Dock Energy starts the new binary as its helper; a changed protocol reads as no
     answer and is backed off. Only a Best Dock Energy build (`TokenBarFeatures`) answers `--tokenbar-dock-reader`.
+  - **Panels something else moved.** After each read of a Dock that has not changed, a panel more than half a point
+    from where it was last laid out is put back at once (`DockPanelController.restorePlace`), so macOS rearranging
+    windows for a display cannot leave one over the Dock. Never during a drag or the panel's own animation, and only
+    once for a spot macOS will not let it leave. New targets are compared with the last one requested, not with the
+    window's frame, which is in between during an animation.
   - **Odd frames.** Frames no Dock can have (thinner than 8pt, thicker than 600pt, or longer than the screens)
     count as no reading.
   - **Checking it.** Every decision is logged once per change:

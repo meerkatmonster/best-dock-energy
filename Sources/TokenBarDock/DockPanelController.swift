@@ -229,6 +229,15 @@ public final class DockPanelController {
 
     /// The frame the last layout settled on, while the panel is on screen. Other panels steer clear of it.
     private var target: CGRect?
+    /// The frame last asked of the window. During an animation the window's own frame is somewhere in between, so new
+    /// targets are compared with this one.
+    private var requestedFrame: CGRect?
+    /// Counts frame animations, so an animation that was replaced does not end the one that replaced it.
+    private var animationID = 0
+    /// Set while the window animates to ``requestedFrame``: when it counts as over even if AppKit never says so.
+    private var animationDeadline: TimeInterval?
+    /// Where the window stayed when it was last put back and macOS did not allow it, so that is not tried forever.
+    private var refusedFrame: CGRect?
     /// Creation order, which settles which of two freely placed panels steps aside.
     private let order: Int
 
@@ -529,7 +538,10 @@ public final class DockPanelController {
         }
         self.contentView.onDragBegan = { [weak self] in
             guard let self else { return }
-            self.dragOriginFrame = self.panel.frame
+            let frame = self.panel.frame
+            // An animation still under way would pull the panel out of the user's hand.
+            self.place(at: frame)
+            self.dragOriginFrame = frame
         }
         self.contentView.onDragMoved = { [weak self] delta in
             self?.dragMoved(by: delta)
@@ -623,21 +635,71 @@ public final class DockPanelController {
         return true
     }
 
+    private static let animationDuration: TimeInterval = 0.2
+
+    private var isAnimating: Bool {
+        guard let animationDeadline else { return false }
+        return ProcessInfo.processInfo.systemUptime < animationDeadline
+    }
+
+    private static func isSame(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
+        abs(lhs.minX - rhs.minX) <= 0.5 && abs(lhs.minY - rhs.minY) <= 0.5
+            && abs(lhs.width - rhs.width) <= 0.5 && abs(lhs.height - rhs.height) <= 0.5
+    }
+
     private func setFrame(_ target: CGRect, animated: Bool) {
-        let current = self.panel.frame
-        guard abs(current.minX - target.minX) > 0.5 || abs(current.minY - target.minY) > 0.5
-            || abs(current.width - target.width) > 0.5 || abs(current.height - target.height) > 0.5
-        else { return }
+        // Mid-animation the window's frame says where it is passing, not where it is going.
+        let heading = self.isAnimating ? self.requestedFrame ?? self.panel.frame : self.panel.frame
+        self.requestedFrame = target
+        guard !Self.isSame(heading, target) else { return }
+        self.refusedFrame = nil
 
         guard animated, self.isVisible, self.panel.isVisible else {
-            self.panel.setFrame(target, display: true)
+            self.place(at: target)
             return
         }
+        self.animationID += 1
+        let id = self.animationID
+        self.animationDeadline = ProcessInfo.processInfo.systemUptime + Self.animationDuration + 1
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.2
+            // Set before the animation it belongs to.
+            context.completionHandler = { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.animationID == id else { return }
+                    self.animationDeadline = nil
+                }
+            }
+            context.duration = Self.animationDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             self.panel.animator().setFrame(target, display: true)
         }
+    }
+
+    /// Puts the window at `frame` at once, ending any animation that would carry it elsewhere.
+    private func place(at frame: CGRect) {
+        if self.isAnimating {
+            self.animationID += 1
+            self.animationDeadline = nil
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0
+                self.panel.animator().setFrame(frame, display: false)
+            }
+        }
+        self.panel.setFrame(frame, display: true)
+    }
+
+    /// Puts a panel something else moved (macOS rearranging windows for a display, say) back where it was last laid
+    /// out. Runs after each read of a Dock that has not changed. Never during a drag or the panel's own animation,
+    /// and only once for a spot macOS will not let the panel leave. A hidden Dock changes nothing here: the layout
+    /// already uses the place the Dock rests at.
+    private func restorePlace() {
+        guard self.isVisible, self.panel.isVisible, !self.isCollapsed, self.dragOriginFrame == nil, !self.isAnimating,
+              let requestedFrame
+        else { return }
+        let current = self.panel.frame
+        guard !Self.isSame(current, requestedFrame), current != self.refusedFrame else { return }
+        self.place(at: requestedFrame)
+        self.refusedFrame = Self.isSame(self.panel.frame, requestedFrame) ? nil : self.panel.frame
     }
 
     // MARK: - Attention
@@ -685,6 +747,20 @@ public final class DockPanelController {
     /// The overlay, for tests.
     var attentionOverlayForTesting: DockAttentionOverlayView {
         self.attentionOverlay
+    }
+
+    /// The window, for tests that move it behind the controller's back.
+    var windowForTesting: NSWindow {
+        self.panel
+    }
+
+    /// The readout, for tests that drag it.
+    var contentViewForTesting: DockPanelContentView {
+        self.contentView
+    }
+
+    var isAnimatingForTesting: Bool {
+        self.isAnimating
     }
 
     var usageContentForTesting: DockUsageContentView? {
@@ -759,7 +835,9 @@ public final class DockPanelController {
 
     private func startObserving() {
         guard self.geometryObserver == nil else { return }
-        self.geometryObserver = self.geometryMonitor.addObserver(owner: self) { [weak self] in
+        let checkPlace: @MainActor () -> Void = { [weak self] in self?.restorePlace() }
+        let monitor = self.geometryMonitor
+        self.geometryObserver = monitor.addObserver(owner: self, onUnchangedRead: checkPlace) { [weak self] in
             self?.relayout(animated: true)
             self?.onDockChanged?()
         }

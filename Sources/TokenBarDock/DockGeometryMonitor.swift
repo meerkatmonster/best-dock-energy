@@ -45,6 +45,8 @@ public final class DockGeometryMonitor {
         weak var owner: AnyObject?
         var hasOwner: Bool
         var handler: @MainActor () -> Void
+        /// Runs after a read that changed nothing.
+        var onUnchangedRead: (@MainActor () -> Void)?
 
         var isAlive: Bool {
             !self.hasOwner || self.owner != nil
@@ -100,10 +102,21 @@ public final class DockGeometryMonitor {
     ///
     /// - Parameter owner: When given, the observer is also dropped once `owner` is released, so a
     ///   forgotten ``removeObserver(_:)`` cannot keep the monitor watching forever.
-    public func addObserver(owner: AnyObject? = nil, _ handler: @escaping @MainActor () -> Void) -> Int {
+    /// - Parameter onUnchangedRead: Called after each read that found the Dock where it was, so a panel can check
+    ///   its own place without a timer of its own.
+    public func addObserver(
+        owner: AnyObject? = nil,
+        onUnchangedRead: (@MainActor () -> Void)? = nil,
+        _ handler: @escaping @MainActor () -> Void) -> Int
+    {
         self.nextToken += 1
         let token = self.nextToken
-        self.observers.append(Observer(token: token, owner: owner, hasOwner: owner != nil, handler: handler))
+        self.observers.append(Observer(
+            token: token,
+            owner: owner,
+            hasOwner: owner != nil,
+            handler: handler,
+            onUnchangedRead: onUnchangedRead))
         self.startWatching()
         self.refresh()
         return token
@@ -165,6 +178,10 @@ public final class DockGeometryMonitor {
             self.geometry = updated
             for observer in self.observers {
                 observer.handler()
+            }
+        } else {
+            for observer in self.observers {
+                observer.onUnchangedRead?()
             }
         }
         if self.needsAnotherRead {
