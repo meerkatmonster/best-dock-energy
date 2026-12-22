@@ -101,6 +101,25 @@ struct TokenBarAgentWaitNotificationTests {
     }
 
     @Test
+    func `a click that started the app opens its agent once Orca has answered`() throws {
+        let (_, identifier) = try Self.announced([Self.asking])
+        // The click is delivered while the app launches, before the panels run.
+        let notifications = AppNotifications()
+        notifications.handleResponse(
+            categoryIdentifier: TokenBarAgentWaitNotification.categoryIdentifier,
+            actionIdentifier: UNNotificationDefaultActionIdentifier,
+            requestIdentifier: identifier)
+        // As the coordinator starts them. The feed answers later.
+        let harness = Self.justStarted()
+        notifications.agentWait.onClick { harness.controller.openWaitingAgent(key: $0) }
+        #expect(harness.controller.snapshot == nil)
+        #expect(harness.orca.orcaOpened == 0)
+        Self.send([Self.asking], after: 1, to: harness)
+        #expect(harness.orca.opened == ["codex:q1"])
+        #expect(harness.orca.orcaOpened == 0)
+    }
+
+    @Test
     func `a click before the first list brings Orca forward without its agent, or after fifteen seconds`() throws {
         let (_, identifier) = try Self.announced([Self.asking])
         for first in [
