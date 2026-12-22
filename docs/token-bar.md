@@ -240,6 +240,12 @@ saved refresh interval, finished detection, an Accessibility request, or a Codex
 behaviour in full. A warning that is on only by default makes its sound with its notification, so it is silent where
 notifications are not allowed. The switch is Settings → Notifications, and using it counts as a choice.
 
+Under the same switch, every Best Dock Energy install, one that turned the switch on itself included, is also warned
+when a model's own weekly limit will run out before it resets ("Claude Fable weekly pace warning"). It is the limit the
+usage panel names (`TokenBarModelWeek`). The warning always needs two at-risk readings in a row, comes once in a quota
+week, and is left out while the regular week runs out early too. Like upstream's, what was warned of is kept in memory,
+so a relaunch can warn again.
+
 **Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
 on (the one for a long Orca wait in Settings → Dock included), or when the first alert is due
 (`TokenBarNotificationRequest`; `AppNotifications.post` asks, then shows that alert once allowed). The cost: the first
@@ -466,7 +472,9 @@ Hooks in upstream files, to re-check after every upstream merge:
   `refreshFrequency` is written) and uses its default in `loadNotificationDefaults`; `PredictivePaceWarnings.swift`
   asks `tokenBarConfirmsPaceWarning` before `recordObservation`; that file and `UsageStore+BackgroundRefresh.swift`
   clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` asks
-  `playsSoundAtOnce` whether the sound comes with the notification instead.
+  `playsSoundAtOnce` whether the sound comes with the notification instead. For a model's weekly limit,
+  `PredictivePaceWarnings.swift` has `modelName` on the event, in its text and identifier, and one call to
+  `tokenBarWarnOfModelWeek` after the loop.
 - `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
   `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
 - `Sources/CodexBar/StatusItem/StatusItemMenu.swift`: `onCancelTracking`, so a usage menu the Dock panel opened can

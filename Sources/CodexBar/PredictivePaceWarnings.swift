@@ -23,11 +23,14 @@ struct PredictivePaceWarningEvent: Equatable {
     let window: QuotaWarningWindow
     let etaSeconds: TimeInterval
     let accountDisplayName: String?
+    /// Token Bar: the model whose own weekly limit this is about.
+    var modelName: String?
 }
 
 enum PredictivePaceWarningNotificationLogic {
     static func notificationIDPrefix(provider: UsageProvider, event: PredictivePaceWarningEvent) -> String {
         "predictive-pace-warning-\(provider.rawValue)-\(event.window.rawValue)"
+            + (event.modelName.map { "-\($0)" } ?? "")
     }
 
     static func notificationCopy(
@@ -35,7 +38,8 @@ enum PredictivePaceWarningNotificationLogic {
         event: PredictivePaceWarningEvent,
         now: Date = .init()) -> (title: String, body: String)
     {
-        let windowLabel = event.window.localizedNotificationDisplayName
+        let windowLabel = event.modelName.map { String(format: L("%@ weekly"), $0) }
+            ?? event.window.localizedNotificationDisplayName
         let title = L("predictive_pace_warning_notification_title", providerName, windowLabel)
         let durationText = Self.durationText(seconds: event.etaSeconds, now: now)
         let body = if let accountDisplayName = event.accountDisplayName {
@@ -151,6 +155,11 @@ extension UsageStore {
                 provider: provider,
                 now: snapshot.updatedAt)
         }
+        self.tokenBarWarnOfModelWeek(
+            provider: provider,
+            snapshot: snapshot,
+            accountDiscriminator: accountDiscriminator,
+            weekPace: candidates.first { $0.window == .weekly }?.pace)
     }
 
     private func predictivePaceWarningCandidates(
