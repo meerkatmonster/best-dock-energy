@@ -11,6 +11,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
     private let logger = CodexBarLog.logger(LogCategories.notifications)
     private var authorizationTask: Task<Bool, Never>?
     private var openUpdateSettings: (@MainActor () -> Void)?
+    let agentWait = TokenBarAgentWaitNotification()
 
     init(centerProvider: @escaping @Sendable () -> UNUserNotificationCenter = { UNUserNotificationCenter.current() }) {
         self.centerProvider = centerProvider
@@ -23,14 +24,22 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         self.centerProvider().delegate = self
     }
 
-    func handleResponse(categoryIdentifier: String, actionIdentifier: String) {
+    func handleResponse(categoryIdentifier: String, actionIdentifier: String, requestIdentifier: String = "") {
+        if categoryIdentifier == TokenBarAgentWaitNotification.categoryIdentifier,
+           actionIdentifier == UNNotificationDefaultActionIdentifier
+        {
+            self.agentWait.clicked(requestIdentifier: requestIdentifier)
+        }
         guard categoryIdentifier == Self.updateCategoryIdentifier,
               actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         self.openUpdateSettings?()
     }
 
     nonisolated static func presentationOptions(categoryIdentifier: String) -> UNNotificationPresentationOptions {
-        categoryIdentifier == self.updateCategoryIdentifier ? [.banner, .list] : []
+        if categoryIdentifier == TokenBarAgentWaitNotification.categoryIdentifier {
+            return TokenBarAgentWaitNotification.presentationOptions
+        }
+        return categoryIdentifier == self.updateCategoryIdentifier ? [.banner, .list] : []
     }
 
     nonisolated func userNotificationCenter(
@@ -46,7 +55,11 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
     {
         let category = response.notification.request.content.categoryIdentifier
         let action = response.actionIdentifier
-        await self.handleResponse(categoryIdentifier: category, actionIdentifier: action)
+        let request = response.notification.request.identifier
+        await self.handleResponse(
+            categoryIdentifier: category,
+            actionIdentifier: action,
+            requestIdentifier: request)
     }
 
     func requestAuthorizationOnStartup() {

@@ -350,6 +350,16 @@ final class TokenBarAgentsController {
         }
     }
 
+    /// A click on that notification: opens its agent as the Agents menu does. Brings Orca forward when it spoke of
+    /// several agents, and when the agent no longer waits or cannot be found in a current list.
+    func openWaitingAgent(key: String?) {
+        guard let key, !self.reading.isHeldOver, let agent = self.snapshot?.waitingAgent(withKey: key) else {
+            self.orca.openOrca()
+            return
+        }
+        self.orca.openAgent(agent)
+    }
+
     /// Keeps the Mac awake while agents work, when the user asked for that. Paused agents do not work, whatever Orca
     /// still says about them.
     private func updateAwake() {
@@ -1178,6 +1188,8 @@ extension TokenBarAgentsController {
             idPrefix: "orca-agent-waiting",
             title: alert.title,
             body: alert.body,
+            identifier: TokenBarAgentWaitNotification.requestIdentifier(for: alert),
+            categoryIdentifier: TokenBarAgentWaitNotification.categoryIdentifier,
             isCurrent: isCurrent)
     }
 

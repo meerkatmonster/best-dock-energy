@@ -354,6 +354,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
 | `Sources/TokenBarDock/OrcaWaitAlerts.swift` | When an agent's wait for you is worth a notification, and its words. |
+| `Sources/TokenBarDock/OrcaWaitAlertClick.swift`, `Sources/CodexBar/TokenBar/TokenBarAgentWaitNotification.swift` | What a click on that notification opens, and how the notification is told from others. |
 | `Sources/CodexBar/TokenBar/TokenBarAgentsAwake.swift`, `Sources/TokenBarDock/SystemPowerState.swift` | "Stay awake only while agents work": when the Mac is kept awake, and the battery and Low Power Mode it depends on. |
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
 | `Tests/CodexBarTests/TokenBarAppGlueTests.swift` | The feature gate, the update-feed check, the usage-menu choice and the app name. |
@@ -462,6 +463,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   `playsSoundAtOnce` whether the sound comes with the notification instead.
 - `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
   `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
+- `Sources/CodexBar/AppNotifications.swift`: `agentWait`, and one branch each in `handleResponse` (which also gets the
+  request's identifier) and `presentationOptions`, for the notification about a waiting agent.
 - `Sources/CodexBar/StatusItem/StatusItemMenu.swift`: `onCancelTracking`, so a usage menu the Dock panel opened can
   tell a deliberate close from one nobody asked for.
 - `PreferencesAboutPane.swift`, `ShareStatsCardView.swift`, `StatusItemController.swift`: `AppBrand.name` in place of
@@ -1417,6 +1420,11 @@ parks or reopens the pane; an agent in two panes waits since the earlier of the 
 agent was answered before delivery is dropped. Polling stops while the display sleeps or the screen is locked, so an
 agent that crosses the limit then is announced once you are back; this does not reach you when you are away. Orca can
 send notifications of its own, so the two may overlap.
+
+A click on it opens that agent, as the Agents menu does. It brings Orca forward when the notification spoke of several
+agents, and when the agent no longer waits or no current list has it. The notification carries no address: its
+identifier ends in a hash of the agent's ID, which is only compared with the agents in the present feed. It also shows
+while one of Best Dock Energy's own windows is in front.
 
 ### Staying awake while agents work
 

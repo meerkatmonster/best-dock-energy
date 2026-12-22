@@ -165,4 +165,30 @@ struct OrcaWaitAlertsTests {
         #expect(again.waits.map(\.agentID) == ["b"])
         #expect(again.title == "An agent is waiting for you")
     }
+
+    // MARK: - A click
+
+    @Test
+    func `the key of an alert finds its agent after its pane was parked or opened again`() throws {
+        var alerts = OrcaWaitAlerts()
+        let live = Self.agent("term_1", since: 0, pane: "pane:p1")
+        let key = try #require(Self.read(&alerts, [live], at: 6)?.agentKey)
+        #expect(!key.contains("term_1") && !key.contains("p1"))
+        func found(_ agents: [OrcaAgent], status: OrcaFeedStatus = .ready) -> String? {
+            OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now).waitingAgent(withKey: key)?.id
+        }
+        #expect(found([Self.agent("x", since: 0), live]) == "term_1")
+        #expect(found([Self.agent("pane:p1", since: 0, pane: "pane:p1")]) == "pane:p1")
+        #expect(found([Self.agent("term_9", since: 0, pane: "pane:p1")]) == "term_9")
+        #expect(found([Self.agent("term_1", .working, since: 7, pane: "pane:p1")]) == nil)
+        #expect(found([live], status: .unreachable) == nil)
+        #expect(found([]) == nil)
+    }
+
+    @Test
+    func `an alert about several agents has no key`() throws {
+        var alerts = OrcaWaitAlerts()
+        let alert = try #require(Self.read(&alerts, [Self.agent("a", since: 0), Self.agent("b", since: 0)], at: 6))
+        #expect(alert.agentKey == nil)
+    }
 }

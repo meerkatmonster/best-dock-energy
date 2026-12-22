@@ -171,6 +171,7 @@ final class TokenBarDockCoordinator {
         }
         self.usagePanel.onAgentsHover = { [weak self] in self?.agents.pointerEnteredSection() }
         self.agents.start()
+        AppNotifications.shared.agentWait.onClick { [weak self] in self?.agents.openWaitingAgent(key: $0) }
 
         self.refreshUsage()
         self.observePreferences()
