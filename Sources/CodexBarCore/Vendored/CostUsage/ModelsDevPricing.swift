@@ -469,6 +469,15 @@ private final class ModelsDevCacheMemo: @unchecked Sendable {
         if self.entries.count >= 128, self.entries[path] == nil {
             self.entries.removeAll(keepingCapacity: true)
         }
+        var outcome = outcome
+        if case var .decoded(artifact) = outcome {
+            // Account caches hold copies of the same file; keep one decoded catalog (several MB) for all of them.
+            for case let .decoded(held) in self.entries.values.map(\.outcome) where held.catalog == artifact.catalog {
+                artifact.catalog = held.catalog
+                outcome = .decoded(artifact)
+                break
+            }
+        }
         self.entries[path] = Entry(metadata: metadata, outcome: outcome)
     }
 

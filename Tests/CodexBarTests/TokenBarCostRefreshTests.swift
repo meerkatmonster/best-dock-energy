@@ -295,4 +295,32 @@ struct TokenBarCostRefreshTests {
         #expect(await fixture.store.sharedCodexReport == nil)
         #expect(await fixture.store.sharedCodexReportUse == 1)
     }
+
+    // MARK: Price catalog
+
+    @Test
+    func `equal price catalogs in two caches share one copy`() throws {
+        let env = try CostUsageTestEnvironment()
+        defer { env.cleanup() }
+        func storage(_ root: URL) throws -> UInt {
+            let catalog = try #require(ModelsDevCache.load(cacheRoot: root).artifact?.catalog)
+            return unsafeBitCast(catalog.providers, to: UInt.self)
+        }
+        let first = env.cacheRoot
+        let second = first.appendingPathComponent("account")
+        let third = first.appendingPathComponent("other")
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let catalog = try ModelsDevIdenticalRefreshTests.catalog()
+        #expect(ModelsDevCache.save(catalog: catalog, fetchedAt: day, cacheRoot: first))
+        #expect(ModelsDevCache.save(catalog: catalog, fetchedAt: day + 60, cacheRoot: second))
+        let repriced = try ModelsDevIdenticalRefreshTests.catalog(rate: 11)
+        #expect(ModelsDevCache.save(catalog: repriced, fetchedAt: day, cacheRoot: third))
+        // The first load of a file returns its own decode; what stays in memory is what the next one returns.
+        for root in [first, second, third] {
+            _ = try storage(root)
+        }
+        #expect(try storage(first) == storage(second))
+        #expect(try storage(first) != storage(third))
+        #expect(ModelsDevCache.load(cacheRoot: second).artifact?.fetchedAt == day + 60)
+    }
 }
