@@ -430,7 +430,10 @@ Hooks in upstream files, to re-check after every upstream merge:
   - `ModelsDevPricing.swift`: `ModelsDevCacheMemo.store` reuses an equal catalog it already holds.
   - `CodexbarApp.swift`: the last line of `applicationWillTerminate` writes the held memos.
   - Upstream's 347fc425c (lower peak memory for Claude cost refreshes) is cherry-picked ahead of the merge that will
-    bring it. Take upstream's version of those lines then.
+    bring it. Take upstream's version of those lines then. The same goes for 19c598884 (no second decode of the Codex
+    history after a changed save), f4ef8af2e (that history leaves memory 30 seconds after scans stop), e1cd9cf28
+    (Codex weeks used up before an early reset count for the learned pace) and 7e669e329 (Settings lets go of its
+    picker lists). f4ef8af2e covers the scanner's copy and `sharedCodexReport` the reports' copy, in separate stores.
 - `CodexBarSingleInstance.swift`: `relaunchedFrom`, the process ID a clean copy gets from the copy that started it. That
   copy waits for the clean one to check in with LaunchServices, so the clean one must not wait for it to exit.
 - `Scripts/package_app.sh`: one line; `CODEXBAR_SKIP_WIDGET_EXTENSION=1` skips building the widget extension.
