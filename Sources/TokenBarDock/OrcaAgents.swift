@@ -75,6 +75,8 @@ public struct OrcaAgent: Sendable, Equatable, Identifiable, Codable {
     /// True for an orchestration worker supervised by a coordinator agent. Workers count as agents.
     public var isOrchestrationWorker: Bool
     public var workspace: OrcaWorkspaceRef
+    /// For a terminal agent without a session ID, the ID it has while its pane is parked, when known.
+    public var paneID: String?
 
     public init(
         id: String,

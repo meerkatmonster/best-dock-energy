@@ -338,7 +338,7 @@ final class TokenBarAgentsController {
     /// Stops showing `agents`, the failed and stopped ones a control was showing when it was used. Nothing is sent to
     /// Orca. One that has ended again since then is a new event and keeps showing.
     func clear(_ agents: [OrcaAgent]) {
-        let count = self.cleared.clear(agents)
+        let count = self.cleared.clear(agents, now: self.now())
         guard count > 0 else { return }
         self.saveCleared()
         self.snapshot = self.snapshot.map(self.cleared.applied(to:))
@@ -347,11 +347,11 @@ final class TokenBarAgentsController {
         self.announce(DockAgentsText.plural("dock_agents_cleared_count", count: count))
     }
 
-    /// Forgets cleared agents that are gone or have moved on, going only by a complete reading of this poll.
+    /// Forgets cleared agents that have moved on or are long gone, going only by a complete reading of this poll.
     private func pruneCleared(against snapshot: OrcaAgentsSnapshot) {
         guard self.reading.isComplete, !self.reading.isHeldOver, self.reading.failure == nil else { return }
         let before = self.cleared
-        self.cleared.prune(against: snapshot)
+        self.cleared.prune(against: snapshot, now: self.now())
         if self.cleared != before { self.saveCleared() }
     }
 

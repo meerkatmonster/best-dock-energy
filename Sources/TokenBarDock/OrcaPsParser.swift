@@ -277,7 +277,7 @@ public enum OrcaPsParser {
             activityStatus: row.activity?.status,
             workingMode: row.workingMode ?? row.activity?.workingMode,
             outcome: row.mainAgent?.outcome)
-        let agent = OrcaAgent(
+        var agent = OrcaAgent(
             id: id,
             kind: self.kind(row.agentType),
             state: state,
@@ -288,6 +288,7 @@ public enum OrcaPsParser {
             isOrchestrationWorker: row.activity?.foldedChild == true || row.activity?.hasParent == true
                 || row.hasParentPane,
             workspace: workspace)
+        agent.paneID = keys.parkedID
         return (agent, keys)
     }
 
@@ -299,7 +300,12 @@ public enum OrcaPsParser {
 
         /// The session ID; for a terminal agent without one, its handle; for a parked pane, its pane key.
         var preferredID: String? {
-            self.session ?? self.terminal ?? self.pane.map { "pane:" + $0 }
+            self.session ?? self.terminal ?? self.parkedID
+        }
+
+        /// What `preferredID` becomes when a terminal agent's pane is parked. A session ID never changes.
+        var parkedID: String? {
+            self.session == nil ? self.pane.map { "pane:" + $0 } : nil
         }
 
         var all: [String] {
@@ -345,6 +351,7 @@ public enum OrcaPsParser {
                 self.groups[other] = nil
             }
             group.agent.id = group.keys.preferredID ?? group.agent.id
+            group.agent.paneID = group.keys.parkedID
             self.groups[survivor] = group
             for key in group.keys.all {
                 self.groupByKey[key] = survivor
@@ -373,6 +380,10 @@ public enum OrcaPsParser {
     /// One agent listed twice: keep the more urgent reading, and whatever either row knows.
     fileprivate static func merge(_ first: OrcaAgent, _ second: OrcaAgent) -> OrcaAgent {
         var kept = self.urgency(second.state) > self.urgency(first.state) ? second : first
+        if first.state == second.state, first.state.endedBadly {
+            // The later time, whichever row comes first: a cleared agent must not look like a new failure.
+            kept.since = [first.since, second.since].compactMap(\.self).max()
+        }
         kept.unread = first.unread || second.unread
         kept.isOrchestrationWorker = first.isOrchestrationWorker || second.isOrchestrationWorker
         if case .chat = kept.surface {

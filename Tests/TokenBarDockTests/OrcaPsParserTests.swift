@@ -294,6 +294,44 @@ struct OrcaPsParserTests {
         }
     }
 
+    /// A failed terminal agent without a session ID.
+    private static func failedRow(address: Any, startedAt: Double) -> [String: Any] {
+        var row = Self.parkedRow(pane: "tab-1:leaf-1", state: "done", status: "done")
+        row["address"] = address
+        row["mainAgent"] = ["outcome": "failure"]
+        row["stateStartedAt"] = startedAt
+        return row
+    }
+
+    @Test
+    func `one failed run listed twice has the later time in either order`() throws {
+        let rows = [1_700_000_000_000, 1_700_000_060_000].map { Self.failedRow(address: "term_Q1", startedAt: $0) }
+        for rows in [rows, rows.reversed()] {
+            let agents = try Self.agents(OrcaFixtures.result([OrcaFixtures.worktree(agents: rows)]))
+            #expect(agents.map(\.state) == [.failed])
+            #expect(agents.first?.since == Date(timeIntervalSince1970: 1_700_000_060))
+        }
+    }
+
+    @Test
+    func `a cleared terminal agent stays cleared when Orca parks its pane`() throws {
+        func snapshot(address: Any) throws -> OrcaAgentsSnapshot {
+            var agents = try Self.agents(OrcaFixtures.result([
+                OrcaFixtures.worktree(agents: [Self.failedRow(address: address, startedAt: 1_700_000_000_000)]),
+            ]))
+            #expect(agents.map(\.state) == [.failed])
+            agents[0].unread = true
+            return OrcaAgentsSnapshot(status: .ready, agents: agents, takenAt: Date())
+        }
+        let live = try snapshot(address: "term_Q1")
+        let parked = try snapshot(address: NSNull())
+        #expect(live.agents[0].id != parked.agents[0].id)
+        var cleared = OrcaClearedAgents()
+        cleared.clear(live.agents, now: Date())
+        cleared.prune(against: parked, now: Date())
+        #expect(cleared.applied(to: parked).attention.isEmpty)
+    }
+
     @Test
     func `a terminal handle and a pane key seen apart are joined by a row that has both`() throws {
         var byHandle = OrcaFixtures.agent(session: OrcaFixtures.sessionB, address: "term_Q1")

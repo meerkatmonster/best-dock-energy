@@ -139,8 +139,12 @@ struct TokenBarAgentsClearTests {
                 send(Self.failed(1), .ready, Self.live)
                 #expect(Self.attention(harness).isEmpty)
             }
-            // Gone from a full answer: forgotten, on disk too.
+            // Missing for a moment, as while Orca restarts: still cleared.
             send([], .ready, Self.live)
+            send(Self.failed(1), .ready, Self.live)
+            #expect(Self.attention(harness).isEmpty)
+            // Seen working again: forgotten, on disk too.
+            send([Base.agent("f0", .working)], .ready, Self.live)
             send(Self.failed(1), .ready, Self.live)
             #expect(Self.attention(harness) == ["f0"])
             let relaunched = Self.harness(defaults)
@@ -160,5 +164,35 @@ struct TokenBarAgentsClearTests {
         #expect(!menu.items.contains { $0.title.hasPrefix("Clear All") })
         harness.settings.includesEnded = true
         #expect(Self.attention(harness).count == 3)
+    }
+
+    @Test
+    func `polls do not write what is remembered, and a week's absence forgets it`() throws {
+        try Self.withDefaults { defaults in
+            let key = "tokenBarDockClearedOrcaAgents"
+            let harness = Self.harness(defaults)
+            harness.feed.send(Base.snapshot(Self.failed(1)))
+            harness.controller.clear(Self.failed(1))
+            #expect(defaults.data(forKey: key) != nil)
+            // Anything a poll wrote would put the key back.
+            defaults.removeObject(forKey: key)
+            for _ in 0..<20 {
+                harness.now.addTimeInterval(600)
+                harness.feed.send(Base.snapshot(Self.failed(1)))
+                harness.feed.send(Base.snapshot([]))
+            }
+            #expect(defaults.data(forKey: key) == nil)
+            harness.now.addTimeInterval(86400)
+            harness.feed.send(Base.snapshot(Self.failed(1)))
+            #expect(defaults.data(forKey: key) != nil)
+
+            harness.now.addTimeInterval(7 * 86400)
+            harness.feed.send(Base.snapshot([]))
+            harness.feed.send(Base.snapshot(Self.failed(1)))
+            #expect(Self.attention(harness).isEmpty)
+            harness.now.addTimeInterval(9 * 86400)
+            harness.feed.send(Base.snapshot([]))
+            #expect(defaults.data(forKey: key) == nil)
+        }
     }
 }
