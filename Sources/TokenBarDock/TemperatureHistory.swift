@@ -54,7 +54,9 @@ public struct TemperatureHistory: Codable, Equatable, Sendable {
     /// Decodes record by record, so one malformed record is dropped on its own.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        HistoryLoss.check(container, version: .version, known: Self.version, from: decoder)
         let entries = try container.decode([AgentActivityHistory.Lossy<TemperatureDay>].self, forKey: .days)
+        HistoryLoss.note(entries.contains { $0.value == nil }, in: decoder)
         self.init(days: entries.compactMap(\.value))
     }
 
@@ -109,7 +111,8 @@ public struct TemperatureHistory: Codable, Equatable, Sendable {
 
     /// The history without records that are malformed, expired, or more than a day ahead of `now` (left by a clock
     /// that ran fast). A record a day ahead is kept: crossing the date line westward makes yesterday's "tomorrow".
-    func validated(now: Date, calendar: Calendar) -> TemperatureHistory {
+    /// `loss` notes any dropped record that had not expired.
+    func validated(now: Date, calendar: Calendar, loss: HistoryLoss? = nil) -> TemperatureHistory {
         let latest = calendar.date(byAdding: .day, value: 1, to: now).map {
             AgentActivityRecorder.dayKey(for: $0, calendar: calendar)
         }
@@ -121,6 +124,7 @@ public struct TemperatureHistory: Codable, Equatable, Sendable {
                 && day.secondsAt95 <= day.secondsAt90
                 && latest.map { day.day <= $0 } ?? true
         })
+        loss?.note(history.days.count < self.days.count)
         history.prune(now: now, calendar: calendar)
         return history
     }

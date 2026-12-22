@@ -127,7 +127,7 @@ private final class ThermalReads: @unchecked Sendable {
             memory: { (app: 1, wired: 1, compressed: 1) },
             memoryPressure: { .normal },
             swapUsed: { 0 },
-            thermal: {
+            thermal: { _ in
                 self.lock.withLock { self.value += 1 }
                 return ThermalSensors.Reading(hottestDie: 50)
             },

@@ -8,7 +8,7 @@ import Testing
 /// Serialized: termination writes share one process-wide registry and drain one at a time, and a test that holds a
 /// recorder's queue while its drain waits must not have another test's drain block the main actor behind it.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(5)))
 struct CapacitySaveTests {
     private static let gigabyte: UInt64 = 1_073_741_824
     private static let sample = CapacitySample(
@@ -46,11 +46,19 @@ struct CapacitySaveTests {
         CapacityRecorder.load(from: url).map { $0.buckets.reduce(0) { $0 + $1.sampleCount } }
     }
 
-    /// Waits for queued writes and for their results to reach the main actor.
-    private static func settle(_ recorder: CapacityRecorder, until done: () -> Bool = { false }) async {
-        recorder.queue.sync {}
-        for _ in 0..<200 where !done() {
-            try? await Task.sleep(for: .milliseconds(5))
+    /// A recorder whose own timer never delivers a reading: under load a test can outlast the five seconds before
+    /// the timer's first one, which then counted as one of the test's.
+    private static func recorder(
+        _ url: URL,
+        trace: (@MainActor (CapacityRecorderEvent) -> Void)? = nil) -> CapacityRecorder
+    {
+        CapacityRecorder(fileURL: url, trace: trace, makeSampler: { { nil } })
+    }
+
+    /// Waits until every queued write has finished and its result has reached the main actor.
+    private static func settle(_ recorder: CapacityRecorder) async {
+        while recorder.savesInFlight > 0 {
+            await Task.yield()
         }
     }
 
@@ -62,7 +70,7 @@ struct CapacitySaveTests {
         let before = try Data(contentsOf: url)
         var events: [CapacityRecorderEvent] = []
 
-        let recorder = CapacityRecorder(fileURL: url, trace: { events.append($0) })
+        let recorder = Self.recorder(url, trace: { events.append($0) })
 
         #expect(try Self.mode(of: folder) == 0o700)
         #expect(try Self.mode(of: url) == 0o600)
@@ -75,7 +83,7 @@ struct CapacitySaveTests {
 
         // A second launch finds nothing to repair.
         events.removeAll()
-        _ = CapacityRecorder(fileURL: url, trace: { events.append($0) })
+        _ = Self.recorder(url, trace: { events.append($0) })
         #expect(events.isEmpty)
     }
 
@@ -85,7 +93,7 @@ struct CapacitySaveTests {
         let folder = url.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: folder) }
         var events: [CapacityRecorderEvent] = []
-        let recorder = CapacityRecorder(fileURL: url, trace: { events.append($0) })
+        let recorder = Self.recorder(url, trace: { events.append($0) })
         recorder.start()
         defer { recorder.stop() }
 
@@ -112,7 +120,7 @@ struct CapacitySaveTests {
     func `readings since the last save are written when the process is terminated`() async throws {
         let url = try Self.previousBuildFolder()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let recorder = CapacityRecorder(fileURL: url)
+        let recorder = Self.recorder(url)
         recorder.start()
         defer { recorder.stop() }
         // Eight minutes of readings: one saved straight away, seven waiting for the periodic save.
@@ -132,7 +140,7 @@ struct CapacitySaveTests {
     func `a termination write that waited behind a clear does not restore the history`() throws {
         let url = try Self.previousBuildFolder()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let recorder = CapacityRecorder(fileURL: url)
+        let recorder = Self.recorder(url)
         recorder.start()
         defer { recorder.stop() }
         recorder.record(Self.sample)
@@ -159,7 +167,7 @@ struct CapacitySaveTests {
     func `a termination write takes the newest history, not the one present when it started`() async throws {
         let url = try Self.previousBuildFolder()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let recorder = CapacityRecorder(fileURL: url)
+        let recorder = Self.recorder(url)
         recorder.start()
         defer { recorder.stop() }
         recorder.record(Self.sample)
@@ -189,7 +197,7 @@ struct CapacitySaveTests {
             try? FileManager.default.removeItem(at: folder)
         }
         var events: [CapacityRecorderEvent] = []
-        let recorder = CapacityRecorder(fileURL: url, trace: { events.append($0) })
+        let recorder = Self.recorder(url, trace: { events.append($0) })
         events.removeAll()
         let stored = recorder.history
         #expect(!stored.buckets.isEmpty)
@@ -221,14 +229,14 @@ struct CapacitySaveTests {
             .appendingPathComponent("capacity-missing-\(UUID().uuidString)", isDirectory: true)
             .appendingPathComponent("capacity-history.json")
         #expect(CapacityRecorder.remove(url) == nil)
-        #expect(CapacityRecorder(fileURL: url).clear())
+        #expect(Self.recorder(url).clear())
     }
 
     @Test
     func `a recorder that stopped normally leaves nothing for termination to write`() throws {
         let url = try Self.previousBuildFolder()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let recorder = CapacityRecorder(fileURL: url)
+        let recorder = Self.recorder(url)
         recorder.start()
         recorder.record(Self.sample)
         recorder.stop()
@@ -246,7 +254,7 @@ struct CapacitySaveTests {
         let folder = url.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: folder) }
         var events: [CapacityRecorderEvent] = []
-        let recorder = CapacityRecorder(fileURL: url, trace: { events.append($0) })
+        let recorder = Self.recorder(url, trace: { events.append($0) })
         events.removeAll()
         // A non-empty folder in the file's place: every write gets as far as the rename and fails there.
         try FileManager.default.removeItem(at: url)
@@ -255,7 +263,7 @@ struct CapacitySaveTests {
         recorder.start()
 
         recorder.record(Self.sample)
-        await Self.settle(recorder) { !events.isEmpty }
+        await Self.settle(recorder)
         let failure = CapacitySaveFailure(step: .replaceFile, errno: EISDIR)
         #expect(events == [.saveFailed(failure)])
         #expect(events.first?.description.contains("errno 21") == true)
@@ -272,7 +280,7 @@ struct CapacitySaveTests {
             recorder.stop()
         } else {
             recorder.record(Self.sample)
-            await Self.settle(recorder) { events.count > 1 }
+            await Self.settle(recorder)
             recorder.stop()
         }
         #expect(events == [.saveFailed(failure), .saveRecovered])

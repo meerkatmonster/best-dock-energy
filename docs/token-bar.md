@@ -125,6 +125,17 @@ saved sign-ins (see "Credential and sensor defaults" below).
 It also records memory and disk history and, once it holds at least seven days and 24 hours of readings, says
 whether more memory or storage would help ("Is this Mac enough?").
 
+The widget menu also shows:
+- **Heat**, only while macOS reports a serious or critical thermal state: "High: macOS may be slowing this Mac" or
+  "Critical: macOS is slowing this Mac". It is macOS's own verdict (`ProcessInfo.thermalState`), not a sensor reading,
+  so it shows with the temperature switched off too. The strip's hover text and accessibility value then end with the
+  same news.
+- **Battery health** and **Battery cycles** under More Readings, on Macs with a battery. They come from
+  `system_profiler -json SPPowerDataType`, run in the background when the menu opens, stopped after three seconds, at
+  most once a day. Only those two figures are decoded; the rest of the report, serial number included, is dropped.
+- **Memory by Program**: processes with the same kernel name added together, with how many there are. It uses the `ps`
+  list the menu already reads. Shared memory is counted once per process, so a sum says "about".
+
 These features run only in a bundle `Scripts/package_tokenbar.sh` produced: it marks the bundle with
 `TokenBarFeatures` in Info.plist. Any other build of this source, such as upstream's `package_app.sh`,
 `compile_and_run.sh` or a bare `swift run CodexBar`, behaves like CodexBar: no panels, no Settings → Dock, no
@@ -285,7 +296,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar/TokenBarDockReaderHelper.swift` | Runs this executable as the Dock reader helper when started with `--tokenbar-dock-reader`, and names it as the helper the panels may start. |
 | `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
 | `Sources/TokenBarDock/DockAttention.swift` | The attention highlight: which summaries trigger it, what it draws for each display setting, its one fade, and its VoiceOver sentence. |
-| `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, with its catalog key. |
+| `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
 | `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
 | `Sources/CodexBar/TokenBar/UsageStore+TokenBarAdaptiveRefresh.swift` | Adaptive's five-minute limit while the usage panel is watched. |
@@ -387,7 +398,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   `DockAccessibilityNotice.catalog` for the `dock_accessibility_*` ones, `DockTemperatureText` for `dock_temp_*`,
   `DockUsageText.catalog` for the panel's `dock_usage_*` ones (the Settings pane's `dock_usage_width*`,
   `dock_usage_side*` and `dock_usage_panel_footer` are not in it) and `DockWidgetText.catalog` for
-  `dock_widget_strip_*` and `dock_widget_menu_*`; `TokenBarAgentsTextTests`, `TokenBarAccessibilityTextTests`,
+  `dock_widget_strip_*`, `dock_widget_menu_*` and `dock_capacity_advice_*` (the "Is this Mac enough?" sentences,
+  chosen when the advice is computed); `TokenBarAgentsTextTests`, `TokenBarAccessibilityTextTests`,
   `TokenBarTemperatureTextTests`, `TokenBarUsageTextTests` and `TokenBarWidgetTextTests` keep the tables equal to
   them. These are the files
   most likely to conflict in an upstream merge; keep both sides' keys. The non-English values are unreviewed machine
@@ -855,7 +867,7 @@ group container.
 | --- | --- |
 | The app | `/Applications/Best Dock Energy.app` |
 | Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist`; run `defaults delete io.github.meerkatmonster.BestDockEnergy` so the preferences daemon forgets them too |
-| Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
+| Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`*.unreadable.json` is a history file that could not be read whole; `paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
 | Web cache and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
@@ -1096,7 +1108,8 @@ gauge turns red). Fanless MacBook Airs slow down to protect themselves when hot.
 **The switch.** The temperature is off on a fresh install; **Settings → Dock → Temperature → Show CPU temperature
 (uses an undocumented macOS interface)** turns it on (see "Credential and sensor defaults").
 
-**Where it shows.** All figures follow the system's °C or °F setting.
+**Where it shows.** All figures follow the system's °C or °F setting, and the strip changes as soon as the setting
+does.
 
 - A short tick on the temperature gauge's ring marks today's peak. It takes the text colour, not red: a past peak
   needs nothing from you. It is left off when the Dock is set so small that the strip is below 0.7 of its reference
@@ -1433,16 +1446,31 @@ lives in the app's own defaults domain, so a build with another bundle identifie
 - **Widget sampling** reads only the sensors the widgets on screen need, and stops while the displays sleep, the
   screen is locked, the user session is switched away, or the strip is hidden (full-screen Spaces). A strip of
   clocks and the calendar reads no sensor. The widget menu takes a full reading and runs `ps` in the background
-  when it opens.
+  when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
+  and the lock and session again after every wake.
+  The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
+  colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
+  (`DockWidgetsContentView`).
+- **The strip's clocks** redraw as each minute turns. Timers do not count time asleep, so the timer is set again
+  after a wake.
 - **Calendar access** is never requested at launch, although the Calendar widget is on by default. The system
   prompt appears when the user turns the widget on, or chooses "Allow Calendar Access…" in the widget menu. Calendar
   data is read only while the widget is on screen.
 - **Capacity history** is stored at `~/Library/Application Support/Best Dock Energy/capacity-history.json` (folder 0700,
   file 0600, tightened at launch). The first reading after launch is saved within seconds, then every ten
-  readings, on quit, and on SIGTERM; `SIGKILL` or a crash can lose up to ten minutes. Failed saves are retried and
+  readings, on quit, and on SIGTERM; `SIGKILL` or a crash can lose up to ten minutes. Memory is read every minute; free
+  disk space, a slow and costly reading, every ten. Failed saves are retried and
   logged by the `token-bar-capacity` logger with the failing step and errno. If Clear History cannot delete
   everything, it keeps the whole history, says so in Settings, and logs the errno. Swap traffic is recorded per
   hour since this change; older history has only allocated swap, which counts toward advice only under pressure.
+- **Agent peaks** that cannot be saved are logged by the `token-bar-agent-activity` logger, once per failure in a row,
+  and the save is tried again on the next reading.
+- **A history file that cannot be read whole is kept once.** If the capacity, temperature or agent-peak file is
+  corrupt, unreadable, written by a newer version (`version` above 1), or holds records that had to be dropped (such as
+  days still ahead because the clock was turned back), the app loads what it can. Before the first save replaces the
+  file, it is kept beside it as `<name>.unreadable.json` (0600), replacing any earlier one. Without that copy the save
+  fails and is retried. Nothing reads the copy again: to recover it, quit the app and rename it. **Clear History…**
+  deletes it with the history. Expired records do not count as lost.
 - **Orca ends what its agents launch.** `open` passes the caller's environment to the app it opens, and so does
   LaunchServices. A Best Dock Energy opened from an Orca agent's shell therefore carries the session's `ORCA_PROVIDER_TREE`
   marker. When Orca evicts the idle session, about 30 minutes after its last turn, it sends SIGTERM to every process
@@ -1459,6 +1487,8 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   - The copy that exits has not started its panels or touched the pause journal. If agents are paused, the clean
     copy takes the journal over at launch, within the crash helper's 60-second window.
 
+  A child process that exits at the very moment of the signal makes macOS hand over the child's pid instead of the
+  sender's; the log then says the sender is unknown rather than naming the child.
   Every unexpected SIGTERM is logged with its sender's pid, name and path (`TerminationSignalSender`), because Token
   Bar re-sends SIGTERM to itself after saving and launchd then names Best Dock Energy as the sender. Both kinds of line are
   logged at error level, so the unified log keeps them:

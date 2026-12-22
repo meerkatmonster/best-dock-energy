@@ -18,6 +18,14 @@ public struct SystemProcessUsage: Equatable, Sendable {
     }
 }
 
+/// The memory of every process that runs under one name, for the "Memory by Program" list.
+public struct SystemProgramUsage: Equatable, Sendable {
+    public var name: String
+    /// The processes' resident memory added up. Memory they share is counted once for each of them.
+    public var memoryBytes: UInt64
+    public var processCount: Int
+}
+
 /// Lists the busiest processes, read on demand when the system stats menu opens.
 public enum SystemProcessSampler {
     /// Runs `ps` once (tens of milliseconds) and returns every process it lists, named by `ucomm`.
@@ -43,29 +51,11 @@ public enum SystemProcessSampler {
     }
 
     private static func run(timeout: TimeInterval?) -> [SystemProcessUsage]? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-Ao", "pid=,pcpu=,rss=,ucomm="]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-        let deadline = timeout.map { timeout in
-            let box = RunningProcess(process)
-            let item = DispatchWorkItem { box.stop() }
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: item)
-            return item
-        }
-        // Ends when `ps` exits or is stopped, either of which closes its end of the pipe.
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        deadline?.cancel()
-        guard process.terminationReason == .exit, process.terminationStatus == 0,
-              let output = String(data: data, encoding: .utf8)
+        guard let data = SystemToolOutput.read(
+            "/bin/ps",
+            arguments: ["-Ao", "pid=,pcpu=,rss=,ucomm="],
+            timeout: timeout),
+            let output = String(data: data, encoding: .utf8)
         else { return nil }
         return self.parse(output)
     }
@@ -129,6 +119,62 @@ public enum SystemProcessSampler {
         return (cpu.map(named), memory.map(named))
     }
 
+    /// The programs using the most memory: processes with the same `ucomm` name added together, so many small ones
+    /// show up as one large one.
+    static func programsByMemory(
+        _ processes: [SystemProcessUsage],
+        limit: Int,
+        executableName: (Int32) -> String? = SystemProcessSampler.executableName(pid:))
+        -> [SystemProgramUsage]
+    {
+        let groups = Dictionary(grouping: processes, by: \.name).map { name, members in
+            // Saturating, though no Mac has the memory for it to matter.
+            let bytes = members.reduce(UInt64(0)) { sum, member in
+                let (total, overflow) = sum.addingReportingOverflow(member.memoryBytes)
+                return overflow ? .max : total
+            }
+            return (name: name, members: members, bytes: bytes)
+        }
+        return groups
+            .sorted { ($1.bytes, $0.name) < ($0.bytes, $1.name) }
+            .prefix(limit)
+            .map { group in
+                SystemProgramUsage(
+                    name: self.programName(of: group.members, sharedName: group.name, executableName: executableName),
+                    memoryBytes: group.bytes,
+                    processCount: group.members.count)
+            }
+    }
+
+    /// The kernel keeps this many bytes of a process's name; only a name this long can have been cut.
+    private static let nameLimit = 16
+
+    /// A cut name completed from the executables behind it, as far as they agree: "Google Chrome He" becomes
+    /// "Google Chrome Helper" for "Google Chrome Helper (GPU)" and "Google Chrome Helper (Renderer)".
+    private static func programName(
+        of members: [SystemProcessUsage],
+        sharedName: String,
+        executableName: (Int32) -> String?) -> String
+    {
+        guard sharedName.utf8.count >= self.nameLimit else { return sharedName }
+        let names = Set(members.compactMap { member in
+            executableName(member.pid).flatMap { $0.hasPrefix(sharedName) ? $0 : nil }
+        })
+        guard var common = names.first else { return sharedName }
+        for name in names.dropFirst() {
+            common = common.commonPrefix(with: name)
+        }
+        if names.count > 1 {
+            if let open = common.lastIndex(of: "("), !common[open...].contains(")") {
+                common = String(common[..<open])
+            }
+            common = common.trimmingCharacters(in: CharacterSet(charactersIn: " .-_"))
+        }
+        return common.count >= sharedName.trimmingCharacters(in: CharacterSet(charactersIn: " .-_(")).count
+            ? common
+            : sharedName
+    }
+
     /// The process's full executable name, or its `ucomm` name when the path is unavailable.
     ///
     /// The kernel derives `ucomm` from the executable's file name, so a path whose file name does not start
@@ -151,20 +197,5 @@ public enum SystemProcessSampler {
         let bytes = buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }
         let name = (String(decoding: bytes, as: UTF8.self) as NSString).lastPathComponent
         return name.isEmpty || name == "/" ? nil : name
-    }
-}
-
-/// A `ps` run the deadline may stop from another queue.
-private final class RunningProcess: @unchecked Sendable {
-    private let process: Process
-
-    init(_ process: Process) {
-        self.process = process
-    }
-
-    func stop() {
-        if self.process.isRunning {
-            self.process.terminate()
-        }
     }
 }

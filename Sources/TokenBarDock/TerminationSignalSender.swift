@@ -11,8 +11,21 @@ import TokenBarPauseKit
 /// sender and hides the real one (Orca's session watcher, a `pkill`, an installer). The handler installed here keeps
 /// `si_pid` from the signal's info; the Dispatch handler that does the saving then logs that process at error level,
 /// which the unified log keeps.
+///
+/// macOS keeps one `si_pid` per receiving process, not one per signal. When a child of the app exits between the
+/// `kill` and the delivery, the kernel overwrites the sender with the child, and the handler is handed the child's
+/// pid. Such info carries a child-status `si_code` (`CLD_EXITED` and the like) where a `kill` carries 0, so it is
+/// recorded as ``Sender/hidden`` instead of naming a process that sent nothing.
 enum TerminationSignalSender {
-    /// The sender's pid plus one, so zero means "nothing recorded" and the kernel (pid 0) stays distinguishable.
+    enum Sender: Equatable {
+        /// The process that sent the signal; 0 is the kernel.
+        case process(pid_t)
+        /// A child's exit replaced the sender before the signal was delivered, so nobody can tell who it was.
+        case hidden
+    }
+
+    /// The sender's pid plus one, so zero means "nothing recorded" and the kernel (pid 0) stays distinguishable;
+    /// ``hiddenMark`` when the sender was lost.
     /// Written only by the signal handler, as one aligned `sig_atomic_t`: the storage POSIX lets a handler write, and a
     /// single store, so no reader can see half of it.
     private nonisolated(unsafe) static let slot: UnsafeMutablePointer<sig_atomic_t> = {
@@ -20,6 +33,11 @@ enum TerminationSignalSender {
         slot.initialize(to: 0)
         return slot
     }()
+
+    /// Computed, so the signal handler never runs a lazy initialiser.
+    private static var hiddenMark: sig_atomic_t {
+        -1
+    }
 
     private static let logger = Logger(subsystem: TokenBarProduct.logSubsystem, category: "termination")
 
@@ -34,22 +52,37 @@ enum TerminationSignalSender {
         var action = sigaction()
         action.__sigaction_u.__sa_sigaction = { _, info, _ in
             // Async-signal-safe: one store, no allocation, no locks.
-            TerminationSignalSender.slot.pointee = (info?.pointee.si_pid ?? 0) &+ 1
+            TerminationSignalSender.slot.pointee = TerminationSignalSender.mark(
+                pid: info?.pointee.si_pid ?? 0,
+                code: info?.pointee.si_code ?? 0)
         }
         action.sa_flags = SA_SIGINFO | SA_RESTART
         sigemptyset(&action.sa_mask)
         return sigaction(signalNumber, &action, nil) == 0
     }
 
+    /// What to store for a signal whose info carries `pid` and `code`. Async-signal-safe: arithmetic only.
+    static func mark(pid: pid_t, code: Int32) -> sig_atomic_t {
+        code == 0 ? pid &+ 1 : self.hiddenMark
+    }
+
+    /// The sender a stored mark stands for, or nil for no signal.
+    static func sender(fromMark mark: sig_atomic_t) -> Sender? {
+        switch mark {
+        case 0: nil
+        case self.hiddenMark: .hidden
+        default: .process(mark &- 1)
+        }
+    }
+
     /// The recorded sender, or nil if no signal has been recorded.
-    static func recordedSender() -> pid_t? {
-        let stored = self.slot.pointee
-        return stored == 0 ? nil : stored &- 1
+    static func recordedSender() -> Sender? {
+        self.sender(fromMark: self.slot.pointee)
     }
 
     /// The recorded sender, waiting up to `timeout` for the signal handler: Dispatch learns of the signal from the
     /// kernel and can run its handler before the signal handler has run on the thread the signal was delivered to.
-    static func waitForSender(timeout: TimeInterval = 0.2) -> pid_t? {
+    static func waitForSender(timeout: TimeInterval = 0.2) -> Sender? {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             if let sender = self.recordedSender() { return sender }
@@ -61,6 +94,15 @@ enum TerminationSignalSender {
     /// Forgets the recorded sender. For tests.
     static func reset() {
         self.slot.pointee = 0
+    }
+
+    /// The words for a recorded sender, saying so when a child's exit hid it.
+    static func describe(_ sender: Sender?) -> String {
+        switch sender {
+        case let .process(pid): self.describe(pid)
+        case .hidden: "an unknown process (one of the app's own children exited at the same moment and hid it)"
+        case nil: self.describe(pid_t?.none)
+        }
     }
 
     /// "pid 123 (orca-provider-exec, /Applications/…)", "pid 123 (exited)", "the kernel", or "an unknown process".

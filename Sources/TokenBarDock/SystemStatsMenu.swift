@@ -15,6 +15,7 @@ public enum SystemStatsMenu {
         case topMemory = 0x7B04
         case moreReadings = 0x7B05
         case temperatureHistory = 0x7B06
+        case topPrograms = 0x7B07
     }
 
     /// How long the process lists may take before the menu says they are unavailable.
@@ -26,6 +27,8 @@ public enum SystemStatsMenu {
     ///   history submenu. Nil when nothing records them.
     /// - Parameter showsTemperature: False while the temperature is switched off: there is no reading to wait for,
     ///   so its rows are left out. Stored history stays in its submenu.
+    /// - Parameter batteryHealth: Asked once the menu is built, for the battery rows under More Readings. Nil leaves
+    ///   them out.
     public static func make(
         snapshot: SystemStatsSnapshot,
         processes: [SystemProcessUsage]? = nil,
@@ -37,7 +40,8 @@ public enum SystemStatsMenu {
         showCapacityDetails: (@MainActor () -> Void)? = nil,
         temperature: TemperatureOverview? = nil,
         temperatureCalendar: Calendar = .autoupdatingCurrent,
-        showsTemperature: Bool = true)
+        showsTemperature: Bool = true,
+        batteryHealth: SystemBatteryHealthSource? = nil)
         -> NSMenu
     {
         let menu = NSMenu()
@@ -99,6 +103,7 @@ public enum SystemStatsMenu {
         menu.addItem(.separator())
         menu.addItem(self.sectionSubmenu(self.text("dock_widget_menu_top_cpu"), section: .topCPU))
         menu.addItem(self.sectionSubmenu(self.text("dock_widget_menu_top_memory"), section: .topMemory))
+        menu.addItem(self.sectionSubmenu(self.text("dock_widget_menu_programs"), section: .topPrograms))
         if let temperatureContext, temperatureContext.overview.isRecording
             || !temperatureContext.overview.history.days.isEmpty
         {
@@ -121,6 +126,10 @@ public enum SystemStatsMenu {
         self.layOutReadOnlyItems(in: menu)
         if processes == nil {
             self.loadProcesses(into: menu)
+        }
+        batteryHealth?.read { [weak menu] health in
+            guard let menu, let health else { return }
+            self.update(menu, batteryHealth: health)
         }
         return menu
     }
@@ -172,8 +181,8 @@ public enum SystemStatsMenu {
     /// What the process submenus show.
     enum ProcessList: Equatable, Sendable {
         case loading
-        /// The busiest processes by CPU and by memory, already named.
-        case top(cpu: [SystemProcessUsage], memory: [SystemProcessUsage])
+        /// The busiest processes by CPU and by memory, and the programs using the most memory, already named.
+        case top(cpu: [SystemProcessUsage], memory: [SystemProcessUsage], programs: [SystemProgramUsage])
         /// `ps` failed or took too long.
         case unavailable
 
@@ -181,7 +190,10 @@ public enum SystemStatsMenu {
         /// the background loader calls this off the main thread.
         nonisolated init(processes: [SystemProcessUsage]) {
             let top = SystemProcessSampler.topLists(processes, limit: 8, minimumCPU: 0.1)
-            self = .top(cpu: top.cpu, memory: top.memory)
+            self = .top(
+                cpu: top.cpu,
+                memory: top.memory,
+                programs: SystemProcessSampler.programsByMemory(processes, limit: 8))
         }
     }
 
@@ -248,6 +260,12 @@ public enum SystemStatsMenu {
                 items += self.todayTemperatureRows(temperature)
             }
         }
+        // macOS's own verdict, not a sensor reading, so it shows with the temperature switched off too.
+        if let limit = snapshot.heatLimit {
+            items.append(self.row(
+                self.text("dock_widget_menu_heat"),
+                self.text(limit == .critical ? "dock_widget_menu_heat_critical" : "dock_widget_menu_heat_high")))
+        }
         func rates(_ down: Double?, _ up: Double?) -> String {
             let download = SystemStatsFormatting.networkRate(
                 down,
@@ -287,7 +305,35 @@ public enum SystemStatsMenu {
         return self.tagged(items, .readings)
     }
 
+    /// What More Readings shows, kept on its item: readings and the battery's health arrive separately, and either one
+    /// rebuilds the rows.
+    private struct MoreReadings {
+        var snapshot: SystemStatsSnapshot
+        var unit: SystemTemperatureUnit
+        var batteryHealth: SystemBatteryHealth?
+    }
+
+    /// Adds the battery's health to More Readings. Safe while the menu is open.
+    static func update(_ menu: NSMenu, batteryHealth: SystemBatteryHealth) {
+        guard let item = menu.items.first(where: { $0.tag == Section.moreReadings.rawValue }),
+              var readings = item.representedObject as? MoreReadings
+        else { return }
+        readings.batteryHealth = batteryHealth
+        item.representedObject = readings
+        self.fillMoreReadings(of: menu, with: readings)
+    }
+
     private static func fillMoreReadings(of menu: NSMenu, snapshot: SystemStatsSnapshot, unit: SystemTemperatureUnit) {
+        guard let item = menu.items.first(where: { $0.tag == Section.moreReadings.rawValue }) else { return }
+        let health = (item.representedObject as? MoreReadings)?.batteryHealth
+        let readings = MoreReadings(snapshot: snapshot, unit: unit, batteryHealth: health)
+        item.representedObject = readings
+        self.fillMoreReadings(of: menu, with: readings)
+    }
+
+    private static func fillMoreReadings(of menu: NSMenu, with readings: MoreReadings) {
+        let snapshot = readings.snapshot
+        let unit = readings.unit
         self.fill(.moreReadings, of: menu) { submenu in
             if let user = snapshot.cpuUser, let system = snapshot.cpuSystem {
                 submenu.addItem(self.row(self.text("dock_widget_menu_cpu_user"), "\(Int(user.rounded()))%"))
@@ -313,6 +359,14 @@ public enum SystemStatsMenu {
                 submenu.addItem(self.row(
                     self.text("dock_widget_menu_battery_temperature"),
                     SystemStatsFormatting.temperature(battery, unit: unit)))
+            }
+            if let capacity = readings.batteryHealth?.maximumCapacity {
+                submenu.addItem(self.row(
+                    self.text("dock_widget_menu_battery_health"),
+                    DockWidgetText.format("dock_widget_menu_battery_capacity", "\(capacity)%")))
+            }
+            if let cycles = readings.batteryHealth?.cycleCount {
+                submenu.addItem(self.row(self.text("dock_widget_menu_battery_cycles"), "\(cycles)"))
             }
             submenu.addItem(self.row(
                 self.text("dock_widget_menu_thermal_state"),
@@ -400,10 +454,10 @@ public enum SystemStatsMenu {
     }
 
     private static func fillProcessLists(of menu: NSMenu, with processes: ProcessList) {
-        guard case let .top(cpu, memory) = processes else {
+        guard case let .top(cpu, memory, programs) = processes else {
             let text = self.text(
                 processes == .loading ? "dock_widget_menu_loading" : "dock_widget_menu_list_unavailable")
-            for section in [Section.topCPU, .topMemory] {
+            for section in [Section.topCPU, .topMemory, .topPrograms] {
                 self.fill(section, of: menu) { $0.addItem(self.row(text, "", isDetail: true)) }
             }
             return
@@ -417,6 +471,18 @@ public enum SystemStatsMenu {
             for process in memory {
                 submenu.addItem(self.row(process.name, self.memoryText(process.memoryBytes)))
             }
+        }
+        self.fill(.topPrograms, of: menu) { submenu in
+            for program in programs {
+                let memory = self.memoryText(program.memoryBytes)
+                submenu.addItem(self.row(
+                    program.name,
+                    program.processCount > 1
+                        ? DockWidgetText.format("dock_widget_menu_program_memory", memory, program.processCount)
+                        : memory))
+            }
+            submenu.addItem(.separator())
+            submenu.addItem(self.note(self.text("dock_widget_menu_programs_note"), isDetail: true))
         }
     }
 
@@ -609,7 +675,8 @@ struct SystemStatsMenuRow: Equatable {
 /// ellipsis, so a label never runs into its value.
 struct SystemStatsRowLayout: Equatable {
     static let maximumLabelWidth: CGFloat = 180
-    static let maximumValueWidth: CGFloat = 200
+    /// Wide enough for the heat warning in every language.
+    static let maximumValueWidth: CGFloat = 270
     /// The widest any row gets; a row without a value may use all of it.
     static var maximumRowWidth: CGFloat {
         self.maximumLabelWidth + self.gap + self.maximumValueWidth

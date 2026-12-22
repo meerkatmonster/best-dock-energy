@@ -96,6 +96,7 @@ public final class TemperatureRecorder {
     public private(set) var isRecording = false
 
     private let fileURL: URL?
+    private let keeper: HistoryFileKeeper?
     private let calendar: Calendar
     private let trace: (@MainActor (TemperatureRecorderEvent) -> Void)?
     /// Serial: every write and the clear's delete run here in the order they were asked for.
@@ -128,17 +129,26 @@ public final class TemperatureRecorder {
         self.calendar = calendar
         self.trace = trace
         self.history = TemperatureHistory()
-        guard let fileURL else { return }
-        for protection in PrivateFileStore.protect(at: fileURL) {
+        guard let fileURL else {
+            self.keeper = nil
+            return
+        }
+        let protections = PrivateFileStore.protect(at: fileURL)
+        let loss = HistoryLoss()
+        let loaded = Self.load(from: fileURL, now: now, calendar: calendar, loss: loss)
+        let isUnreadable = loaded == nil && PrivateFileStore.itemExists(at: fileURL)
+        self.keeper = HistoryFileKeeper(url: fileURL, needsCopy: isUnreadable || loss.isPartial)
+        self.history = loaded ?? TemperatureHistory()
+        for protection in protections {
             switch protection {
             case let .narrowed(item, previousMode): trace?(.protected(.init(item), previousMode: previousMode))
             case let .failed(item, code): trace?(.protectFailed(.init(item), errno: code))
             }
         }
-        if let loaded = Self.load(from: fileURL, now: now, calendar: calendar) {
-            self.history = loaded
-        } else if PrivateFileStore.itemExists(at: fileURL) {
+        if isUnreadable {
             trace?(.storedHistoryUnreadable)
+        } else if loss.isPartial {
+            trace?(.storedHistoryIncomplete)
         }
     }
 
@@ -171,9 +181,9 @@ public final class TemperatureRecorder {
         if changed {
             self.history.prune(now: now, calendar: self.calendar)
             self.changeCount += 1
-            if let fileURL {
+            if let fileURL, let keeper {
                 TerminationSaves.shared.set(
-                    Self.pendingWrite(of: self.history, to: fileURL, queue: self.queue),
+                    Self.pendingWrite(of: self.history, to: fileURL, keeper: keeper, queue: self.queue),
                     for: ObjectIdentifier(self))
             }
         }
@@ -221,9 +231,11 @@ public final class TemperatureRecorder {
         self.isRecording = false
         self.filter.reset()
         self.generation += 1
-        guard self.changeCount > self.savedCount, let fileURL else { return }
+        guard self.changeCount > self.savedCount, let fileURL, let keeper else { return }
         let history = self.history
-        let failure: CapacitySaveFailure? = self.queue.sync { Self.persist(history, to: fileURL) }
+        let failure: CapacitySaveFailure? = self.queue.sync {
+            keeper.save { Self.persist(history, to: fileURL) }
+        }
         if let failure {
             self.queuedCount = self.savedCount
             self.report(failure)
@@ -237,13 +249,13 @@ public final class TemperatureRecorder {
 
     /// Queues a write of changes not yet saved.
     public func save() {
-        guard self.changeCount > self.queuedCount, let fileURL else { return }
+        guard self.changeCount > self.queuedCount, let fileURL, let keeper else { return }
         let count = self.changeCount
         self.queuedCount = count
         let history = self.history
         let generation = self.generation
         self.queue.async { [weak self] in
-            let failure = Self.persist(history, to: fileURL)
+            let failure = keeper.save { Self.persist(history, to: fileURL) }
             Task { @MainActor in
                 self?.finishSave(covering: count, failure: failure, generation: generation)
             }
@@ -257,10 +269,12 @@ public final class TemperatureRecorder {
     public func clear() -> Bool {
         let id = ObjectIdentifier(self)
         if let fileURL {
+            let keeper = self.keeper
             let failure: Int32? = self.queue.sync {
                 let failure = PrivateFileStore.remove(fileURL)
                 // Withdrawn on the write queue, so a termination write cannot bring the history back.
                 if failure == nil {
+                    keeper?.reset()
                     TerminationSaves.shared.set(nil, for: id)
                 }
                 return failure
@@ -308,9 +322,10 @@ public final class TemperatureRecorder {
     private nonisolated static func pendingWrite(
         of history: TemperatureHistory,
         to url: URL,
+        keeper: HistoryFileKeeper,
         queue: DispatchQueue) -> TerminationSaves.Pending
     {
-        TerminationSaves.Pending(url: url, queue: queue, write: { self.persist(history, to: url) })
+        TerminationSaves.Pending(url: url, queue: queue, write: { keeper.save { self.persist(history, to: url) } })
     }
 
     // MARK: Persistence
@@ -324,13 +339,15 @@ public final class TemperatureRecorder {
     nonisolated static func load(
         from url: URL,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent) -> TemperatureHistory?
+        calendar: Calendar = .autoupdatingCurrent,
+        loss: HistoryLoss? = nil) -> TemperatureHistory?
     {
         guard let data = PrivateFileStore.read(from: url, maximumSize: self.maximumFileSize) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
+        decoder.userInfo[HistoryLoss.key] = loss
         guard let history = try? decoder.decode(TemperatureHistory.self, from: data) else { return nil }
-        return history.validated(now: now, calendar: calendar)
+        return history.validated(now: now, calendar: calendar, loss: loss)
     }
 
     nonisolated static func persist(_ history: TemperatureHistory, to url: URL) -> CapacitySaveFailure? {
@@ -352,14 +369,17 @@ public enum TemperatureRecorderEvent: Equatable, Sendable, CustomStringConvertib
     /// An existing folder or file (`item`) was narrowed to 0700 or 0600 at launch.
     case protected(CapacityRecorderEvent.Item, previousMode: mode_t)
     case protectFailed(CapacityRecorderEvent.Item, errno: Int32)
-    /// A file exists but was refused or could not be decoded; the next save replaces it.
+    /// A file exists but was refused or could not be decoded; the next save keeps a copy and replaces it.
     case storedHistoryUnreadable
+    /// A file was read only in part (a newer version wrote it, or records were impossible); the next save keeps a
+    /// copy and replaces it.
+    case storedHistoryIncomplete
     /// Clearing could not delete the history file or a temporary copy, so the history was kept.
     case clearFailed(errno: Int32)
 
     public var isFailure: Bool {
         switch self {
-        case .saveFailed, .protectFailed, .storedHistoryUnreadable, .clearFailed: true
+        case .saveFailed, .protectFailed, .storedHistoryUnreadable, .storedHistoryIncomplete, .clearFailed: true
         case .saveRecovered, .protected: false
         }
     }
@@ -377,7 +397,9 @@ public enum TemperatureRecorderEvent: Equatable, Sendable, CustomStringConvertib
             "Temperature history \(item.rawValue) could not be narrowed: errno \(code) "
                 + "(\(String(cString: strerror(code))))"
         case .storedHistoryUnreadable:
-            "Temperature history file was refused or unreadable; the next save replaces it"
+            "Temperature history file was refused or unreadable; the next save keeps it as .unreadable.json"
+        case .storedHistoryIncomplete:
+            "Temperature history file was read only in part; the next save keeps it as .unreadable.json"
         case let .clearFailed(code):
             "Temperature history could not be cleared: errno \(code) (\(String(cString: strerror(code)))); "
                 + "the history was kept"

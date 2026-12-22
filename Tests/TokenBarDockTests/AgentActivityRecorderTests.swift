@@ -231,6 +231,48 @@ struct AgentActivityRecorderTests {
     }
 
     @Test
+    func `a failed save is reported once and retried by the next reading, without a new peak`() async throws {
+        let url = try Self.folder()
+        let folder = url.deletingLastPathComponent()
+        defer {
+            chmod(folder.path, 0o700)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        // A folder in the file's place: every write fails at the rename.
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try Data().write(to: url.appendingPathComponent("keep"))
+        var events: [AgentActivityRecorderEvent] = []
+        let recorder = AgentActivityRecorder(
+            fileURL: url, calendar: Self.calendar, now: Self.morning, trace: { events.append($0) })
+        events.removeAll()
+        func settle() async {
+            while recorder.savesInFlight > 0 {
+                await Task.yield()
+            }
+        }
+
+        recorder.record(activeCount: 3, at: Self.morning)
+        await settle()
+        recorder.record(activeCount: 3, at: Self.morning.addingTimeInterval(3))
+        await settle()
+        #expect(events == [.saveFailed(CapacitySaveFailure(step: .replaceFile, errno: EISDIR))])
+
+        try FileManager.default.removeItem(at: url)
+        recorder.record(activeCount: 1, at: Self.morning.addingTimeInterval(6))
+        await settle()
+        #expect(events.last == .saveRecovered)
+        #expect(events.count == 2)
+        #expect(AgentActivityRecorder.load(from: url, now: Self.morning, calendar: Self.calendar)?.days.first?.peak
+            == 3)
+
+        // With nothing unsaved, a reading writes nothing.
+        try FileManager.default.removeItem(at: url)
+        recorder.record(activeCount: 1, at: Self.morning.addingTimeInterval(9))
+        await settle()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test
     func `wider modes left on disk are narrowed at launch`() throws {
         let url = try Self.folder()
         let folder = url.deletingLastPathComponent()

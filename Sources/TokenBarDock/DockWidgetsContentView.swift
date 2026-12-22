@@ -2,7 +2,7 @@ import AppKit
 
 /// Draws the widget strip: a row of small system readouts, in the user's priority order.
 @MainActor
-final class DockWidgetsContentView: DockPanelContentView {
+class DockWidgetsContentView: DockPanelContentView {
     /// The widgets that currently fit, in display order.
     var kinds: [DockWidgetKind] = [] {
         didSet {
@@ -13,11 +13,17 @@ final class DockWidgetsContentView: DockPanelContentView {
     }
 
     var snapshot = SystemStatsSnapshot() {
-        didSet { if self.snapshot != oldValue { self.refreshDescription() } }
+        didSet { self.redrawIfReadingsChanged() }
     }
 
+    /// Drawn by the network widget only.
     var history = SystemStatsHistory() {
-        didSet { if self.history != oldValue { self.needsDisplay = true } }
+        didSet {
+            guard self.kinds.contains(.network), self.history.networkDown != oldValue.networkDown
+                || self.history.networkUp != oldValue.networkUp
+            else { return }
+            self.needsDisplay = true
+        }
     }
 
     var calendar = DockCalendarSnapshot() {
@@ -25,10 +31,12 @@ final class DockWidgetsContentView: DockPanelContentView {
     }
 
     var temperatureOverview: TemperatureOverview? {
-        didSet { if self.temperatureOverview != oldValue { self.refreshDescription() } }
+        didSet { if self.temperatureOverview != oldValue { self.redrawIfReadingsChanged() } }
     }
 
-    var temperatureUnit = SystemTemperatureUnit.current() {
+    /// Follows the system's setting; see
+    /// ``init(frame:notifications:workspaceNotifications:temperatureUnit:defaults:)``.
+    var temperatureUnit = SystemTemperatureUnit.celsius {
         didSet { if self.temperatureUnit != oldValue { self.refreshDescription() } }
     }
 
@@ -43,8 +51,51 @@ final class DockWidgetsContentView: DockPanelContentView {
     /// Date and time formatters for the local zone and locale, rebuilt when either changes.
     private var formatters = LocalFormatters()
     /// Redraws the time-based widgets as each minute turns; the sensor sampler may not be running at all.
-    private var minuteTimer: Timer?
-    private var timeObservers: [NSObjectProtocol] = []
+    private(set) var minuteTimer: Timer?
+    /// Written only in init; removing observers is thread-safe.
+    private nonisolated(unsafe) var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
+    private let temperatureUnitSource: () -> SystemTemperatureUnit
+    private var temperatureUnitObserver: TemperatureUnitObserver?
+    /// What the last redraw for a new reading was asked for.
+    private var drawnReadings: DrawnReadings?
+    /// The area with a hover text; nil while the strip has none to give.
+    private var toolTipBounds: CGRect?
+
+    /// - Parameter notifications: Where time zone, clock and locale changes are posted; injectable for tests, like
+    ///   the rest.
+    /// - Parameter temperatureUnit: The system's unit, asked again whenever it may have changed.
+    /// - Parameter defaults: Where the system keeps the unit the user chose.
+    init(
+        frame: NSRect,
+        notifications: NotificationCenter = .default,
+        workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        temperatureUnit: @escaping () -> SystemTemperatureUnit = { .current() },
+        defaults: UserDefaults = .standard)
+    {
+        self.temperatureUnitSource = temperatureUnit
+        super.init(frame: frame)
+        self.temperatureUnit = temperatureUnit()
+        self.observeSystemSettings(notifications: notifications, workspaceNotifications: workspaceNotifications)
+        self.temperatureUnitObserver = TemperatureUnitObserver(defaults: defaults) { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.temperatureUnit = self.temperatureUnitSource()
+                }
+            }
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    deinit {
+        for observer in self.observers {
+            observer.center.removeObserver(observer.token)
+        }
+    }
 
     override var accessibilityTitle: String {
         DockWidgetText.string("dock_widget_strip_name")
@@ -53,21 +104,116 @@ final class DockWidgetsContentView: DockPanelContentView {
     /// One line per widget on screen, in screen order, read by VoiceOver.
     override var contentDescription: String {
         let now = self.now()
-        return self.kinds.map { self.spokenDescription(of: $0, now: now) }.joined(separator: "\n")
+        return (self.kinds.map { self.spokenDescription(of: $0, now: now) } + self.heatLines).joined(separator: "\n")
     }
 
     /// The tooltip: a short line per widget on screen. The accessibility help stays a hint, so VoiceOver does
     /// not read the readings twice.
     var shortDescription: String {
         let now = self.now()
-        return self.kinds.compactMap { self.shortDescription(of: $0, now: now) }.joined(separator: "\n")
+        return (self.kinds.compactMap { self.shortDescription(of: $0, now: now) } + self.heatLines)
+            .joined(separator: "\n")
     }
 
+    /// A last line while heat is limiting the Mac. Only beside a widget that is sampled: without one the last reading
+    /// may be old.
+    private var heatLines: [String] {
+        guard let limit = self.snapshot.heatLimit,
+              self.kinds.contains(where: { !SystemStatsSources(for: $0).isEmpty })
+        else { return [] }
+        return [DockWidgetText.string(
+            limit == .critical ? "dock_widget_strip_heat_critical" : "dock_widget_strip_heat_high")]
+    }
+
+    // The hover text and the accessibility texts are built when someone asks for them, not on every reading.
+
     override func refreshDescription() {
-        super.refreshDescription()
-        let summary = self.withAccessibilityNotice(self.shortDescription)
-        self.toolTip = summary.isEmpty ? nil : summary
-        self.setAccessibilityHelp(DockWidgetText.string("dock_widget_strip_click_for_details"))
+        self.updateToolTipArea()
+        self.needsDisplay = true
+    }
+
+    override var toolTip: String? {
+        get {
+            let summary = self.withAccessibilityNotice(self.shortDescription)
+            return summary.isEmpty ? nil : summary
+        }
+        set { super.toolTip = newValue }
+    }
+
+    override func accessibilityLabel() -> String? {
+        self.accessibilityTitle
+    }
+
+    override func accessibilityValue() -> Any? {
+        self.withAccessibilityNotice(self.contentDescription)
+    }
+
+    override func accessibilityHelp() -> String? {
+        DockWidgetText.string("dock_widget_strip_click_for_details")
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        self.updateToolTipArea()
+    }
+
+    /// Asks AppKit to come back for the hover text (``view(_:stringForToolTip:point:userData:)``) anywhere on the
+    /// strip. A strip with only a clock has none.
+    private func updateToolTipArea() {
+        let hasText = self.needsAccessibility || self.kinds.contains { $0 != .clock }
+        let area = hasText && !self.bounds.isEmpty ? self.bounds : nil
+        guard area != self.toolTipBounds else { return }
+        self.removeAllToolTips()
+        self.toolTipBounds = area
+        if let area {
+            self.addToolTip(area, owner: self, userData: nil)
+        }
+    }
+
+    /// Everything the strip draws from a system reading, as precisely as it shows. Clocks and the calendar redraw on
+    /// their own.
+    private struct DrawnReadings: Equatable {
+        var gauges: [GaugeReading] = []
+        var battery: SystemBatteryStatus?
+        /// In words, so an estimate or a language that changes counts too.
+        var batteryStatus: String?
+        var networkRates: [String] = []
+    }
+
+    private func currentReadings() -> DrawnReadings {
+        var readings = DrawnReadings()
+        for kind in self.kinds {
+            switch kind {
+            case .battery:
+                readings.battery = self.snapshot.battery
+                readings.batteryStatus = self.snapshot.battery.map {
+                    SystemStatsFormatting.batteryStatus($0, style: .compact)
+                }
+            case .network:
+                readings.networkRates = [self.snapshot.networkDownRate, self.snapshot.networkUpRate].map {
+                    $0.map(SystemStatsFormatting.rate) ?? ""
+                }
+            default:
+                guard var reading = self.gaugeReading(kind) else { continue }
+                // The ring moves in whole percents, like its figure.
+                reading.fraction = reading.fraction.map { ($0 * 100).rounded() }
+                readings.gauges.append(reading)
+            }
+        }
+        return readings
+    }
+
+    /// A reading arrives every two seconds and often shows the same figures; then nothing is redrawn.
+    private func redrawIfReadingsChanged() {
+        let readings = self.currentReadings()
+        guard readings != self.drawnReadings else { return }
+        self.drawnReadings = readings
+        self.needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.needsDisplay = true
     }
 
     /// Offers "Allow Accessibility…" while it is missing, like the notice glyph.
@@ -169,7 +315,7 @@ final class DockWidgetsContentView: DockPanelContentView {
     // MARK: - Gauge
 
     /// What one ring shows.
-    struct GaugeReading {
+    struct GaugeReading: Equatable {
         var value: String?
         var unit: String
         var fraction: Double?
@@ -1013,6 +1159,10 @@ final class DockWidgetsContentView: DockPanelContentView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // A tooltip area belongs to the window it was added in.
+        self.removeAllToolTips()
+        self.toolTipBounds = nil
+        self.updateToolTipArea()
         self.updateMinuteTimer()
     }
 
@@ -1026,22 +1176,37 @@ final class DockWidgetsContentView: DockPanelContentView {
         guard needsTimer != (self.minuteTimer != nil) else { return }
         self.minuteTimer?.invalidate()
         self.minuteTimer = nil
-        for observer in self.timeObservers {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        self.timeObservers = []
         guard needsTimer else { return }
         self.scheduleMinuteTimer()
-        let names: [Notification.Name] = [
-            .NSSystemTimeZoneDidChange, .NSSystemClockDidChange, NSLocale.currentLocaleDidChangeNotification,
-        ]
-        self.timeObservers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.timeSettingsDidChange(name)
-                }
+    }
+
+    /// Watched whatever the strip shows: the temperature's unit follows the locale too.
+    private func observeSystemSettings(notifications: NotificationCenter, workspaceNotifications: NotificationCenter) {
+        func observe(
+            _ center: NotificationCenter,
+            _ name: Notification.Name,
+            _ handle: @escaping @MainActor () -> Void)
+        {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { handle() }
             }
+            self.observers.append((center, token))
         }
+        for name in [
+            .NSSystemTimeZoneDidChange, .NSSystemClockDidChange, NSLocale.currentLocaleDidChangeNotification,
+        ] as [Notification.Name] {
+            observe(notifications, name) { [weak self] in self?.timeSettingsDidChange(name) }
+        }
+        // Timers do not count time asleep, so after a sleep the minute timer fires anywhere in the minute.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            observe(workspaceNotifications, name) { [weak self] in self?.realignClock() }
+        }
+    }
+
+    private func realignClock() {
+        guard self.minuteTimer != nil else { return }
+        self.scheduleMinuteTimer()
+        self.refreshDescription()
     }
 
     private func scheduleMinuteTimer() {
@@ -1067,9 +1232,51 @@ final class DockWidgetsContentView: DockPanelContentView {
             NSTimeZone.resetSystemTimeZone()
         }
         self.formatters = LocalFormatters()
+        self.temperatureUnit = self.temperatureUnitSource()
         // A clock set forwards or back moves the next minute boundary.
-        self.scheduleMinuteTimer()
+        if self.minuteTimer != nil {
+            self.scheduleMinuteTimer()
+        }
         self.refreshDescription()
+    }
+}
+
+extension DockWidgetsContentView: NSViewToolTipOwner {
+    func view(
+        _ view: NSView,
+        stringForToolTip tag: NSView.ToolTipTag,
+        point: NSPoint,
+        userData data: UnsafeMutableRawPointer?) -> String
+    {
+        self.toolTip ?? ""
+    }
+}
+
+/// Watches the °C/°F choice in System Settings → Language & Region. Setting it does not always post a locale change,
+/// but the defaults system reports the changed key, also when another process wrote it.
+private final class TemperatureUnitObserver: NSObject {
+    private let defaults: UserDefaults
+    private let onChange: @Sendable () -> Void
+
+    init(defaults: UserDefaults, onChange: @escaping @Sendable () -> Void) {
+        self.defaults = defaults
+        self.onChange = onChange
+        super.init()
+        defaults.addObserver(self, forKeyPath: SystemTemperatureUnit.defaultsKey, options: [], context: nil)
+    }
+
+    deinit {
+        self.defaults.removeObserver(self, forKeyPath: SystemTemperatureUnit.defaultsKey)
+    }
+
+    // swiftlint:disable:next block_based_kvo
+    override func observeValue(
+        forKeyPath _: String?,
+        of _: Any?,
+        change _: [NSKeyValueChangeKey: Any]?,
+        context _: UnsafeMutableRawPointer?)
+    {
+        self.onChange()
     }
 }
 

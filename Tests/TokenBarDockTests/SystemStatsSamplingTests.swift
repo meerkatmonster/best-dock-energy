@@ -22,7 +22,11 @@ private final class FakeSensors: @unchecked Sendable {
             memory: { self.count("memory"); return (app: 1, wired: 1, compressed: 1) },
             memoryPressure: { .normal },
             swapUsed: { 0 },
-            thermal: { self.count("thermal"); return ThermalSensors.Reading(hottestDie: 50) },
+            thermal: { includingBattery in
+                self.count("thermal")
+                if includingBattery { self.count("battery sensors") }
+                return ThermalSensors.Reading(hottestDie: 50, battery: includingBattery ? 30 : nil)
+            },
             thermalState: { .nominal },
             gpu: { self.count("gpu"); return 10 },
             network: { self.count("network"); return self.network },
@@ -62,6 +66,54 @@ struct SystemStatsSourcesTests {
         // Ranked below a widget that did not fit: it would not get a place anyway.
         #expect(SystemStatsSources.needed(enabled: [.cpu, .disk, .battery], visible: [.cpu]) == [.cpu])
         #expect(!SystemStatsSources.needed(enabled: [.cpu], visible: [.cpu]).contains(.battery))
+    }
+}
+
+struct BatterySensorSamplingTests {
+    @Test
+    func `the strip's temperature never reads the battery's sensors and the menu's full reading does`() {
+        let sensors = FakeSensors()
+        let reader = SystemStatsReader(sensors: sensors.sensors)
+        let strip = reader.sample(sources: .needed(enabled: DockWidgetKind.allCases, visible: DockWidgetKind.allCases))
+        #expect(strip.temperature == 50)
+        #expect(strip.batteryTemperature == nil)
+        #expect(sensors.reads["battery sensors"] == nil)
+
+        let menu = reader.sample(sources: .all)
+        #expect(menu.batteryTemperature == 30)
+        #expect(sensors.reads["battery sensors"] == 1)
+    }
+}
+
+struct CapacityDiskMeterTests {
+    @Test
+    func `free disk space is read every ten minutes and again right after a failure`() {
+        var time: TimeInterval = 5000
+        var reads = 0
+        var available: UInt64? = 400
+        let meter = CapacityRecorder.DiskMeter(
+            read: { reads += 1; return available.map { (total: 1000, available: $0) } },
+            clock: { time })
+        // Twenty-one readings a minute apart: at 0, 10 and 20 minutes.
+        for minute in 0...20 {
+            time = 5000 + Double(minute) * 60
+            #expect(meter.next()?.available == 400)
+        }
+        #expect(reads == 3)
+
+        // The clock counts time asleep: a reading from before is not repeated.
+        available = 300
+        time += 8 * 3600
+        #expect(meter.next()?.available == 300)
+        #expect(reads == 4)
+
+        available = nil
+        time += 600
+        #expect(meter.next() == nil)
+        time += 60
+        available = 200
+        #expect(meter.next()?.available == 200)
+        #expect(reads == 6)
     }
 }
 
@@ -285,12 +337,18 @@ struct SystemStatsMonitorTests {
     @Test
     func `the menu gets a full reading even when the strip samples nothing`() async throws {
         let fake = FakeSensors()
-        let monitor = SystemStatsMonitor(interval: 1000, reader: SystemStatsReader(sensors: fake.sensors))
+        var sensors = fake.sensors
+        // Each sample reads the clock once, first. Advancing it there, on the sampling queue, puts two seconds
+        // between the samples whenever they run; advancing it from the main actor raced the second one.
+        sensors.uptime = {
+            fake.advance()
+            return fake.uptime
+        }
+        let monitor = SystemStatsMonitor(interval: 1000, reader: SystemStatsReader(sensors: sensors))
         let readings = try await withCheckedThrowingContinuation { continuation in
             var collected: [SystemStatsSnapshot] = []
             monitor.sampleForMenu { snapshot in
                 collected.append(snapshot)
-                fake.advance()
                 // The first has no CPU baseline, so a second follows.
                 if collected.count == 2 {
                     continuation.resume(returning: collected)
@@ -312,7 +370,11 @@ struct SystemActivityMonitorTests {
     func `sampling pauses while the displays sleep, the screen is locked, or the session is away`() {
         let workspace = NotificationCenter()
         let distributed = NotificationCenter()
-        let activity = SystemActivityMonitor(workspace: workspace, distributed: distributed)
+        var state = OrcaAgentMonitor.SystemState()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
         var changes: [Bool] = []
         activity.onChange = { changes.append($0) }
         #expect(activity.isActive)
@@ -320,6 +382,7 @@ struct SystemActivityMonitorTests {
         workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
         #expect(!activity.isActive)
         distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+        state.sessionLocked = true
         workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
         // Awake, but still locked.
         #expect(!activity.isActive)
@@ -331,6 +394,53 @@ struct SystemActivityMonitorTests {
         workspace.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         #expect(activity.isActive)
         #expect(changes == [false, true, false, true])
+    }
+
+    @Test(arguments: [
+        OrcaAgentMonitor.SystemState(displayAsleep: true),
+        OrcaAgentMonitor.SystemState(sessionLocked: true),
+        OrcaAgentMonitor.SystemState(sessionInactive: true),
+    ])
+    func `a start behind the lock screen, a sleeping display or another session is paused`(
+        state: OrcaAgentMonitor.SystemState)
+    {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
+        #expect(!activity.isActive)
+        if state.displayAsleep {
+            workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        } else if state.sessionLocked {
+            distributed.post(name: SystemActivityMonitor.screenUnlocked, object: nil)
+        } else {
+            workspace.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        }
+        #expect(activity.isActive)
+    }
+
+    @Test(arguments: [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification])
+    func `a wake reads the lock again, so a missed notification does not freeze or waste sampling`(
+        wake: Notification.Name)
+    {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        var state = OrcaAgentMonitor.SystemState()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
+        distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+        #expect(!activity.isActive)
+        // Unlocked, but the notification never came.
+        workspace.post(name: wake, object: nil)
+        #expect(activity.isActive)
+        // Locked, but the notification never came.
+        state.sessionLocked = true
+        workspace.post(name: wake, object: nil)
+        #expect(!activity.isActive)
     }
 }
 

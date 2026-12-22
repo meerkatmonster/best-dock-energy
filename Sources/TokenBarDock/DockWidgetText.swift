@@ -74,6 +74,8 @@ public enum DockWidgetText {
         "dock_widget_strip_disk_free": "Disk: %@ free",
         "dock_widget_strip_volume_line": "Volume: %@",
         "dock_widget_strip_volume_muted": "Volume: muted",
+        "dock_widget_strip_heat_high": "Heat: high, macOS may be slowing this Mac",
+        "dock_widget_strip_heat_critical": "Heat: critical, macOS is slowing this Mac",
         // The widget menu
         "dock_widget_menu_capacity": "Is this Mac enough?",
         "dock_widget_menu_capacity_memory": "Memory: %@",
@@ -86,6 +88,9 @@ public enum DockWidgetText {
         "dock_widget_menu_memory": "Memory",
         "dock_widget_menu_memory_pressure": "Memory pressure",
         "dock_widget_menu_temperature": "Temperature",
+        "dock_widget_menu_heat": "Heat",
+        "dock_widget_menu_heat_high": "High: macOS may be slowing this Mac",
+        "dock_widget_menu_heat_critical": "Critical: macOS is slowing this Mac",
         "dock_widget_menu_network": "Network",
         "dock_widget_menu_network_peak": "Peak (last 60 s)",
         "dock_widget_menu_battery": "Battery",
@@ -97,6 +102,10 @@ public enum DockWidgetText {
         "dock_widget_menu_pressure_critical": "Critical",
         "dock_widget_menu_top_cpu": "Top Processes by CPU",
         "dock_widget_menu_top_memory": "Top Processes by Memory",
+        "dock_widget_menu_programs": "Memory by Program",
+        "dock_widget_menu_program_memory": "about %1$@ (%2$d)",
+        "dock_widget_menu_programs_note": "In parentheses: how many processes run under that name. Memory they share "
+            + "is counted more than once.",
         "dock_widget_menu_more_readings": "More Readings",
         "dock_widget_menu_loading": "Loading…",
         "dock_widget_menu_list_unavailable": "Unavailable",
@@ -108,6 +117,9 @@ public enum DockWidgetText {
         "dock_widget_menu_swap_used": "Swap used",
         "dock_widget_menu_chip_average": "Chip average",
         "dock_widget_menu_battery_temperature": "Battery temperature",
+        "dock_widget_menu_battery_health": "Battery health",
+        "dock_widget_menu_battery_capacity": "%@ of original capacity",
+        "dock_widget_menu_battery_cycles": "Battery cycles",
         "dock_widget_menu_thermal_state": "Thermal state",
         "dock_widget_menu_thermal_nominal": "Nominal",
         "dock_widget_menu_thermal_fair": "Fair",
@@ -126,5 +138,60 @@ public enum DockWidgetText {
         "dock_widget_menu_open_privacy": "Open Privacy Settings…",
         "dock_widget_menu_calendar_unavailable": "Calendar is unavailable in this build",
         "dock_widget_menu_open_calendar": "Open Calendar",
+        // "Is this Mac enough?", in the menu and in Settings
+        "dock_capacity_advice_summary_off":
+            "Recording is off. Turn it on in Settings to get advice about this Mac.",
+        "dock_capacity_advice_summary_stale":
+            "Recording is off, so this advice uses only history recorded earlier and is not being updated.",
+        "dock_capacity_advice_summary_both":
+            "This Mac is regularly short on both memory and disk space. A model with more of each "
+            + "would help.",
+        "dock_capacity_advice_summary_both_beyond":
+            "This Mac is regularly short on both memory and disk space, and the largest sizes "
+            + "available would not cover all of it.",
+        "dock_capacity_advice_summary_memory":
+            "This Mac is regularly short on memory. A model with more memory would help.",
+        "dock_capacity_advice_summary_memory_beyond":
+            "This Mac is regularly short on memory, and no larger memory size would cover it.",
+        "dock_capacity_advice_summary_disk": "This Mac is running out of disk space. More storage would help.",
+        "dock_capacity_advice_summary_disk_beyond":
+            "This Mac is running out of disk space, and no larger built-in storage size is available.",
+        "dock_capacity_advice_summary_learning":
+            "Still learning how you use this Mac. Advice appears after about a week of use.",
+        "dock_capacity_advice_summary_strain":
+            "This Mac is keeping up, with occasional strain. No upgrade needed yet.",
+        "dock_capacity_advice_summary_comfortable": "This Mac has comfortable headroom for how you use it.",
+        "dock_capacity_advice_collecting": "Collecting data",
+        "dock_capacity_advice_days_recorded": "%1$d of %2$d days recorded so far.",
+        "dock_capacity_advice_off": "Recording is off",
+        "dock_capacity_advice_disk_days_recorded": "%1$d of %2$d days of disk readings recorded so far.",
+        "dock_capacity_advice_typical": "Typical use: %1$@ of %2$d GB.",
+        "dock_capacity_advice_busiest": "Busiest hours needed about %@, counting swap.",
+        "dock_capacity_advice_pressure": "Memory pressure was elevated %@ of the time.",
+        "dock_capacity_advice_swapping": "Heavy swapping on %1$d of %2$d days.",
+        "dock_capacity_advice_based_on": "Based on %d days of use.",
+        "dock_capacity_advice_memory_largest": "Short on memory, and %d GB is already the largest size",
+        "dock_capacity_advice_memory_beyond": "Short on memory, beyond the largest size (%d GB)",
+        "dock_capacity_advice_memory_none": "No larger memory size covers the busiest hours.",
+        "dock_capacity_advice_memory_less_headroom":
+            "%1$d GB is the largest size: it covers the busiest hours, with less headroom than the "
+            + "%2$@ suggested.",
+        "dock_capacity_advice_memory_consider": "Consider %1$d GB of memory (this Mac has %2$d GB)",
+        "dock_capacity_advice_memory_tight": "%d GB is enough, with occasional strain",
+        "dock_capacity_advice_memory_comfortable": "%d GB is comfortable for how you use this Mac",
+        "dock_capacity_advice_disk_used": "%1$@ of %2$@ used (%3$@), not counting space macOS can free up.",
+        "dock_capacity_advice_disk_growing": "Growing by about %@ a month.",
+        "dock_capacity_advice_disk_fills": "At that rate it fills in about %@.",
+        "dock_capacity_advice_disk_steady": "Usage has been steady.",
+        "dock_capacity_advice_disk_largest": "Short on storage, and %@ is already the largest size",
+        "dock_capacity_advice_disk_none":
+            "No larger built-in storage is available: free up space or add external storage.",
+        "dock_capacity_advice_disk_full": "%1$@ is the largest size: it would be about %2$@ full.",
+        "dock_capacity_advice_disk_consider": "Consider %1$@ of storage (this Mac has %2$@)",
+        "dock_capacity_advice_disk_tight": "Disk space is getting tight",
+        "dock_capacity_advice_disk_plenty": "%@ of storage is plenty",
+        "dock_capacity_advice_under_one_percent": "under 1%",
+        "dock_capacity_advice_days": "%d days",
+        "dock_capacity_advice_months": "%d months",
     ]
 }

@@ -82,7 +82,7 @@ public final class SystemStatsMonitor {
         let reader = self.reader
         let queue = self.queue
         let all = SystemStatsSources.all
-        let sources = self.readsTemperature ? all : all.subtracting(.temperature)
+        let sources = self.readsTemperature ? all : all.subtracting([.temperature, .batteryTemperature])
         queue.async {
             let first = reader.sample(sources: sources, generation: generation)
             deliver(first)
@@ -142,13 +142,14 @@ extension SystemStatsSnapshot {
 /// the console. Sampling for the Dock pauses meanwhile.
 @MainActor
 public final class SystemActivityMonitor {
-    public private(set) var isActive = true
+    public private(set) var isActive: Bool
     public var onChange: ((Bool) -> Void)?
 
-    private var screensAsleep = false
+    private let currentState: () -> OrcaAgentMonitor.SystemState
+    private var screensAsleep: Bool
     private var systemAsleep = false
-    private var screenLocked = false
-    private var sessionInactive = false
+    private var screenLocked: Bool
+    private var sessionInactive: Bool
     /// Written only in init; removing observers is thread-safe.
     private nonisolated(unsafe) var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
@@ -159,7 +160,8 @@ public final class SystemActivityMonitor {
     public convenience init() {
         self.init(
             workspace: NSWorkspace.shared.notificationCenter,
-            distributed: DistributedNotificationCenter.default())
+            distributed: DistributedNotificationCenter.default(),
+            currentState: { .live() })
     }
 
     private enum Event: Sendable {
@@ -167,7 +169,19 @@ public final class SystemActivityMonitor {
         case screenLocked, screenUnlocked
     }
 
-    init(workspace: NotificationCenter, distributed: NotificationCenter) {
+    /// - Parameter currentState: The system's state now. Notifications report changes only, so it is read at the
+    ///   start, and the lock and session again after each wake in case the notification for one was missed.
+    init(
+        workspace: NotificationCenter,
+        distributed: NotificationCenter,
+        currentState: @escaping () -> OrcaAgentMonitor.SystemState)
+    {
+        self.currentState = currentState
+        let state = currentState()
+        self.screensAsleep = state.displayAsleep
+        self.screenLocked = state.sessionLocked
+        self.sessionInactive = state.sessionInactive
+        self.isActive = !state.displayAsleep && !state.sessionLocked && !state.sessionInactive
         let workspaceEvents: [(Notification.Name, Event)] = [
             (NSWorkspace.screensDidSleepNotification, .screensSlept),
             (NSWorkspace.screensDidWakeNotification, .screensWoke),
@@ -196,15 +210,26 @@ public final class SystemActivityMonitor {
     private func handle(_ event: Event) {
         switch event {
         case .screensSlept: self.screensAsleep = true
-        case .screensWoke: self.screensAsleep = false
+        case .screensWoke:
+            self.screensAsleep = false
+            self.readSession()
         case .systemSlept: self.systemAsleep = true
-        case .systemWoke: self.systemAsleep = false
+        case .systemWoke:
+            self.systemAsleep = false
+            self.readSession()
         case .sessionResigned: self.sessionInactive = true
         case .sessionActivated: self.sessionInactive = false
         case .screenLocked: self.screenLocked = true
         case .screenUnlocked: self.screenLocked = false
         }
         self.update()
+    }
+
+    /// Not the displays' state: around a wake it can still read asleep after the notification that they woke.
+    private func readSession() {
+        let state = self.currentState()
+        self.screenLocked = state.sessionLocked
+        self.sessionInactive = state.sessionInactive
     }
 
     deinit {
@@ -238,7 +263,8 @@ final class SystemStatsReader: @unchecked Sendable {
         var memory: () -> (app: UInt64, wired: UInt64, compressed: UInt64)?
         var memoryPressure: () -> SystemMemoryPressure
         var swapUsed: () -> UInt64?
-        var thermal: () -> ThermalSensors.Reading
+        /// The chip's sensors, and the battery's when asked for.
+        var thermal: (_ includingBattery: Bool) -> ThermalSensors.Reading
         var thermalState: () -> ProcessInfo.ThermalState
         var gpu: () -> Double?
         var network: () -> [NetworkCounterSource.InterfaceCounters]?
@@ -255,7 +281,7 @@ final class SystemStatsReader: @unchecked Sendable {
                 memory: SystemStatsReader.readMemory,
                 memoryPressure: SystemStatsReader.readMemoryPressure,
                 swapUsed: SystemStatsReader.readSwapUsed,
-                thermal: { thermal.read() },
+                thermal: { thermal.read(includingBattery: $0) },
                 thermalState: { ProcessInfo.processInfo.thermalState },
                 gpu: GPUUsageSource.read,
                 network: NetworkCounterSource.read,
@@ -330,7 +356,7 @@ final class SystemStatsReader: @unchecked Sendable {
         }
 
         if sources.contains(.temperature) {
-            let thermal = self.sensors.thermal()
+            let thermal = self.sensors.thermal(sources.contains(.batteryTemperature))
             snapshot.temperature = thermal.hottestDie
             snapshot.averageTemperature = thermal.averageDie
             snapshot.batteryTemperature = thermal.battery
@@ -478,8 +504,8 @@ final class SystemStatsReader: @unchecked Sendable {
 private final class LazyThermalSensors {
     private lazy var sensors = ThermalSensors()
 
-    func read() -> ThermalSensors.Reading {
-        self.sensors.read()
+    func read(includingBattery: Bool) -> ThermalSensors.Reading {
+        self.sensors.read(includingBattery: includingBattery)
     }
 }
 

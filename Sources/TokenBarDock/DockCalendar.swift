@@ -113,11 +113,7 @@ public enum DockCalendarFormatting {
             ? event.end.addingTimeInterval(-1)
             : event.end
         func format(_ date: Date, template: String) -> String {
-            let formatter = DateFormatter()
-            formatter.locale = locale
-            formatter.timeZone = timeZone
-            formatter.setLocalizedDateFormatFromTemplate(template)
-            return formatter.string(from: date)
+            FormatterCache.shared.string(from: date, template: template, locale: locale, timeZone: timeZone)
         }
 
         if let now, event.start <= now {
@@ -130,18 +126,83 @@ public enum DockCalendarFormatting {
         let endsLaterDay = calendar.startOfDay(for: lastMoment) > calendar.startOfDay(for: event.start)
         let crossesClockChange = timeZone.secondsFromGMT(for: event.start) != timeZone.secondsFromGMT(for: event.end)
         guard endsLaterDay || crossesClockChange else {
-            let formatter = DateIntervalFormatter()
-            formatter.locale = locale
-            formatter.timeZone = timeZone
-            formatter.dateStyle = .none
-            formatter.timeStyle = .short
-            return formatter.string(from: event.start, to: event.end)
+            return FormatterCache.shared.timeRange(
+                from: event.start,
+                to: event.end,
+                locale: locale,
+                timeZone: timeZone)
         }
         let startsAnotherDay = now.map { !calendar.isDate(event.start, inSameDayAs: $0) } ?? false
         let zone = crossesClockChange ? "z" : ""
         let start = format(event.start, template: (endsLaterDay && startsAnotherDay ? "EEE" : "") + "jmm" + zone)
         let end = format(event.end, template: (endsLaterDay ? "EEE" : "") + "jmm" + zone)
         return "\(start) \u{2013} \(end)"
+    }
+}
+
+/// Keeps the formatters behind ``DockCalendarFormatting/timeRange(for:now:locale:timeZone:)``: making one takes about
+/// fifty times as long as using it.
+private final class FormatterCache: @unchecked Sendable {
+    static let shared = FormatterCache()
+
+    private struct Key: Hashable {
+        /// Nil for the formatter of a range of times.
+        var template: String?
+        var locale: Locale
+        var timeZone: TimeZone
+    }
+
+    /// More than any strip and its menu use at once.
+    private static let limit = 16
+
+    private let lock = NSLock()
+    private var dates: [Key: DateFormatter] = [:]
+    private var ranges: [Key: DateIntervalFormatter] = [:]
+
+    private init() {
+        // The 12- or 24-hour choice changes what a formatter writes, but not the locale's identifier. Never removed:
+        // the cache lives as long as the process.
+        for name in [NSLocale.currentLocaleDidChangeNotification, .NSSystemTimeZoneDidChange] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                self?.reset()
+            }
+        }
+    }
+
+    func string(from date: Date, template: String, locale: Locale, timeZone: TimeZone) -> String {
+        let key = Key(template: template, locale: locale, timeZone: timeZone)
+        return self.lock.withLock {
+            if let formatter = self.dates[key] { return formatter.string(from: date) }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.timeZone = timeZone
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            if self.dates.count >= Self.limit { self.dates.removeAll() }
+            self.dates[key] = formatter
+            return formatter.string(from: date)
+        }
+    }
+
+    func timeRange(from start: Date, to end: Date, locale: Locale, timeZone: TimeZone) -> String {
+        let key = Key(locale: locale, timeZone: timeZone)
+        return self.lock.withLock {
+            if let formatter = self.ranges[key] { return formatter.string(from: start, to: end) }
+            let formatter = DateIntervalFormatter()
+            formatter.locale = locale
+            formatter.timeZone = timeZone
+            formatter.dateStyle = .none
+            formatter.timeStyle = .short
+            if self.ranges.count >= Self.limit { self.ranges.removeAll() }
+            self.ranges[key] = formatter
+            return formatter.string(from: start, to: end)
+        }
+    }
+
+    private func reset() {
+        self.lock.withLock {
+            self.dates.removeAll()
+            self.ranges.removeAll()
+        }
     }
 }
 
