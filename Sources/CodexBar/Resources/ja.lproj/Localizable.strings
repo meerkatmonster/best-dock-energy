@@ -3308,3 +3308,10 @@
 "tokenbar_codex_install_detail" = "Codex CLI がインストールされていません。https://github.com/openai/codex からインストールし、codex を一度実行してサインインしてから、再読み込みしてください。";
 "dock_temp_show_title" = "CPU 温度を表示（非公開の macOS インターフェイスを使用）";
 "dock_temp_show_subtitle" = "オフの間は温度センサーを読み取りません。";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "%@ は現在セッションと週ごとの制限を報告していません。";
+"dock_usage_no_limits_any" = "%@ は現在制限を報告していません。";
+"dock_usage_click_for_credits" = "クリックしてクレジットを表示。";
+"dock_usage_credits_left" = "残り%@クレジット";
+"dock_usage_credits" = "クレジット";

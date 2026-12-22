@@ -481,7 +481,8 @@ final class TokenBarDockCoordinator {
                 snapshot: snapshot,
                 isStale: self.store.isStale(provider: provider),
                 sessionLabel: labels?.primary ?? metadata.sessionLabel,
-                weeklyLabel: labels?.secondary ?? metadata.weeklyLabel)
+                weeklyLabel: labels?.secondary ?? metadata.weeklyLabel,
+                details: TokenBarUsageDetails(provider: provider, snapshot: snapshot, store: self.store))
         }
         return TokenBarUsageRow.panelSnapshot(
             rows,
@@ -599,6 +600,7 @@ struct TokenBarUsageRow {
     /// The provider's own names for its two windows, such as "Session" or "Balance".
     let sessionLabel: String
     let weeklyLabel: String
+    var details = TokenBarUsageDetails()
 
     /// The whole panel. A half is titled with the window name most rows share, else "Short" or "Long"; a row whose
     /// window is called something else is named in the hover text.
@@ -637,7 +639,7 @@ struct TokenBarUsageRow {
             weekly = Self.window(from: scoped.window)
             weeklyModel = AccountMenuLayoutPlanner.shortLabel(forWindowTitle: scoped.title)
         }
-        return DockProviderUsage(
+        var usage = DockProviderUsage(
             id: self.id,
             name: self.name,
             tint: self.tint,
@@ -651,6 +653,9 @@ struct TokenBarUsageRow {
             sessionSpokenName: self.sessionLabel == sessionTitle ? nil : self.sessionLabel,
             weeklySpokenName: self.weeklyLabel == weeklyTitle ? nil : self.weeklyLabel,
             weeklySpokenModel: weeklyModel)
+        usage.credits = self.details.credits
+        usage.reportsNoLimits = self.details.reportsNoLimits
+        return usage
     }
 
     private static func window(from rateWindow: RateWindow?) -> DockUsageWindow? {

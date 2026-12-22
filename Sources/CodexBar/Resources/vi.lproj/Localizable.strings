@@ -3309,3 +3309,10 @@
 "tokenbar_codex_install_detail" = "Chưa cài Codex CLI. Cài từ https://github.com/openai/codex, chạy codex một lần để đăng nhập, rồi làm mới.";
 "dock_temp_show_title" = "Hiện nhiệt độ CPU (dùng giao diện macOS không được công bố)";
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "%@ hiện không báo giới hạn phiên hoặc hằng tuần.";
+"dock_usage_no_limits_any" = "%@ hiện không báo giới hạn nào.";
+"dock_usage_click_for_credits" = "Bấm để xem tín dụng.";
+"dock_usage_credits_left" = "còn %@ tín dụng";
+"dock_usage_credits" = "tín dụng";

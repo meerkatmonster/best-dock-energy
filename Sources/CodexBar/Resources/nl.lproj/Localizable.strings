@@ -3305,3 +3305,10 @@
 "tokenbar_codex_install_detail" = "De Codex CLI is niet geïnstalleerd. Installeer die via https://github.com/openai/codex, voer codex eenmaal uit om in te loggen en ververs daarna.";
 "dock_temp_show_title" = "CPU-temperatuur tonen (gebruikt een niet-gedocumenteerde macOS-interface)";
 "dock_temp_show_subtitle" = "Zolang dit uit staat, worden de temperatuursensoren niet gelezen.";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "%@ meldt momenteel geen sessie- of weeklimieten.";
+"dock_usage_no_limits_any" = "%@ meldt momenteel geen limieten.";
+"dock_usage_click_for_credits" = "Klik voor tegoed.";
+"dock_usage_credits_left" = "nog %@ credits";
+"dock_usage_credits" = "tegoed";

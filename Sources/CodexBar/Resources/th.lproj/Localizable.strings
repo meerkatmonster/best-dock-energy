@@ -3310,3 +3310,10 @@
 "tokenbar_codex_install_detail" = "ยังไม่ได้ติดตั้ง Codex CLI ติดตั้งจาก https://github.com/openai/codex เรียกใช้ codex หนึ่งครั้งเพื่อลงชื่อเข้าใช้ แล้วรีเฟรช";
 "dock_temp_show_title" = "แสดงอุณหภูมิ CPU (ใช้อินเทอร์เฟซของ macOS ที่ไม่มีเอกสารเผยแพร่)";
 "dock_temp_show_subtitle" = "เมื่อปิดอยู่ จะไม่มีการอ่านเซ็นเซอร์อุณหภูมิ";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "ขณะนี้ %@ ไม่ได้รายงานขีดจำกัดต่อเซสชันหรือรายสัปดาห์";
+"dock_usage_no_limits_any" = "ขณะนี้ %@ ไม่ได้รายงานขีดจำกัดใดๆ";
+"dock_usage_click_for_credits" = "คลิกเพื่อดูเครดิต";
+"dock_usage_credits_left" = "เหลือ %@ เครดิต";
+"dock_usage_credits" = "เครดิต";

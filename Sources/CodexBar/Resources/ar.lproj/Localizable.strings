@@ -3312,3 +3312,10 @@
 "tokenbar_codex_install_detail" = "Codex CLI غير مثبّت. ثبّته من https://github.com/openai/codex، وشغّل codex مرة واحدة لتسجيل الدخول، ثم حدّث.";
 "dock_temp_show_title" = "إظهار حرارة المعالج (يستخدم واجهة macOS غير موثّقة)";
 "dock_temp_show_subtitle" = "عند إيقاف هذا الخيار لا تُقرأ حساسات الحرارة.";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "لا يعرض %@ حاليًا حدود الجلسة أو الحدود الأسبوعية.";
+"dock_usage_no_limits_any" = "لا يعرض %@ أي حدود حاليًا.";
+"dock_usage_click_for_credits" = "انقر لعرض الرصيد.";
+"dock_usage_credits_left" = "الرصيد المتبقي: %@";
+"dock_usage_credits" = "رصيد";

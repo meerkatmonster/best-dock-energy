@@ -37,6 +37,19 @@ public struct DockUsageWindow: Equatable, Sendable {
     }
 }
 
+/// A credit balance, shown when a provider reports no session or weekly limit. The host formats both amounts.
+public struct DockCreditBalance: Equatable, Sendable {
+    /// The amount in full, for hover text and VoiceOver: "1250.5".
+    public var amount: String
+    /// The amount as drawn: "1.3K".
+    public var shortAmount: String
+
+    public init(amount: String, shortAmount: String) {
+        self.amount = amount
+        self.shortAmount = shortAmount
+    }
+}
+
 /// How a quota window is coloured. Unlike the widgets' ``DockUsageLevel``, a merely low window stays normal.
 enum DockQuotaState: Equatable {
     case normal
@@ -102,6 +115,10 @@ public struct DockProviderUsage: Identifiable {
     public var weeklySpokenName: String?
     /// The model whose week stands in for this row's weekly window, named after it: "weekly (Fable)".
     public var weeklySpokenModel: String?
+    /// The balance to show while neither window is reported.
+    public var credits: DockCreditBalance?
+    /// The provider answered and said that it sets no session or weekly limit, so there is no reading to date.
+    public var reportsNoLimits = false
 
     public init(
         id: String,
@@ -139,6 +156,16 @@ public struct DockProviderUsage: Identifiable {
         if self.isStale { return true }
         guard let updatedAt else { return false }
         return now.timeIntervalSince(updatedAt) >= DockUsageFormatting.outdatedAge
+    }
+
+    /// Whether the row has anything to show: a window, or a credit balance.
+    var hasFigures: Bool {
+        self.session != nil || self.weekly != nil || self.credits != nil
+    }
+
+    /// Whether the last answer held neither window, and was an answer rather than a failure.
+    var omitsBothWindows: Bool {
+        self.session == nil && self.weekly == nil && !self.isStale && (self.updatedAt != nil || self.reportsNoLimits)
     }
 }
 
@@ -185,12 +212,17 @@ enum DockUsageCell: Equatable {
     /// A fresh reading reported the other window but not this one, and the windows are a session and a week: the
     /// provider sets no such limit right now.
     case noLimit
+    /// Neither window was reported, but a credit balance was. It takes both positions.
+    case credits(DockCreditBalance)
     /// Nothing to go on: no reading yet, the one held failed or is out of date, or the missing window is something
     /// like a balance, whose absence does not mean there is no limit.
     case unavailable
 
     var showsTrack: Bool {
-        self != .noLimit
+        switch self {
+        case .measured, .unavailable: true
+        case .noLimit, .credits: false
+        }
     }
 }
 
@@ -204,6 +236,7 @@ extension DockProviderUsage {
 
     func cell(_ kind: DockUsageWindowKind, now: Date) -> DockUsageCell {
         if let window = self.window(kind) { return .measured(window) }
+        if self.session == nil, self.weekly == nil, let credits { return .credits(credits) }
         return self.omitsWindow(kind, now: now) && self.hasSessionAndWeeklyWindows ? .noLimit : .unavailable
     }
 
@@ -316,48 +349,88 @@ public enum DockUsageFormatting {
         }
     }
 
-    /// One line per provider for the tooltip and the accessibility value.
+    /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left to how
+    /// fresh it is: limits, limits not reported, age.
     public static func summary(for snapshot: DockPanelSnapshot, now: Date = Date()) -> String {
         guard !snapshot.providers.isEmpty else { return snapshot.emptyText }
-        let amountKey = snapshot.showsUsed ? "dock_usage_used" : "dock_usage_left"
-        return snapshot.providers.map { provider in
-            let columns: [(DockUsageWindowKind, String)] = [
-                (.session, snapshot.sessionTitle),
-                (.weekly, snapshot.weeklyTitle),
-            ]
-            var limits: [String] = []
-            var omissions: [String] = []
-            for (kind, title) in columns {
-                switch provider.cell(kind, now: now) {
-                case let .measured(window):
-                    let value = window.displayPercent(showsUsed: snapshot.showsUsed)
-                    let ownName = kind == .session ? provider.sessionSpokenName : provider.weeklySpokenName
-                    var name = Self.spokenTitle(ownName ?? title)
-                    if kind == .weekly, let model = provider.weeklySpokenModel {
-                        // "weekly (Fable)", the model's name as written.
-                        name = DockUsageText.format("dock_usage_with_reset", name, model)
-                    }
-                    var text = DockUsageText.format(amountKey, name, Int(value.rounded()))
-                    if let resetsAt = window.resetsAt {
-                        text = DockUsageText.format(
-                            "dock_usage_with_reset", text, Self.resetDescription(at: resetsAt, now: now))
-                    }
-                    limits.append(text)
-                case .noLimit, .unavailable:
-                    if provider.omitsWindow(kind, now: now) {
-                        omissions.append(Self.noLimitDescription(kind, provider: provider))
-                    }
-                }
+        return snapshot.providers
+            .map { self.summary(for: $0, in: snapshot, now: now) }
+            .joined(separator: "\n")
+    }
+
+    private static func summary(
+        for provider: DockProviderUsage,
+        in snapshot: DockPanelSnapshot,
+        now: Date) -> String
+    {
+        guard provider.hasFigures || provider.omitsBothWindows else {
+            return self.missingSummary(for: provider, now: now)
+        }
+        let windows: [DockUsageWindowKind] = [.session, .weekly]
+        var limits = windows.compactMap { kind in
+            provider.window(kind).map {
+                self.limitText($0, name: self.limitName(kind, provider: provider, in: snapshot), in: snapshot, now: now)
             }
-            let detail = limits.dropFirst().reduce(limits.first) { list, next in
-                list.map { DockUsageText.format("dock_usage_list", $0, next) }
-            } ?? DockUsageText.string("dock_usage_no_data")
-            let freshness = Self.freshness(of: provider, now: now)
-            let notes = omissions + [freshness].filter { !$0.isEmpty }
-            let reading = DockUsageText.format("dock_usage_reading", provider.name, detail)
-            return notes.isEmpty ? reading
-                : DockUsageText.format("dock_usage_sentences", reading, notes.joined(separator: " "))
-        }.joined(separator: "\n")
+        }
+        if limits.isEmpty, let credits = provider.credits {
+            limits.append(DockUsageText.format("dock_usage_credits_left", credits.amount))
+        }
+
+        let reading = limits.first.map { first in
+            let list = limits.dropFirst().reduce(first) { DockUsageText.format("dock_usage_list", $0, $1) }
+            return DockUsageText.format("dock_usage_reading", provider.name, list)
+        }
+        var notes: [String] = []
+        if provider.omitsBothWindows {
+            let key = provider.hasSessionAndWeeklyWindows ? "dock_usage_no_limits" : "dock_usage_no_limits_any"
+            notes.append(DockUsageText.format(key, provider.name))
+            if provider.credits != nil { notes.append(DockUsageText.string("dock_usage_click_for_credits")) }
+        } else {
+            notes += windows.filter { provider.omitsWindow($0, now: now) }
+                .map { self.noLimitDescription($0, provider: provider) }
+        }
+        notes.append(self.freshness(of: provider, now: now))
+        let detail = notes.filter { !$0.isEmpty }.joined(separator: " ")
+        guard let reading else { return detail }
+        return detail.isEmpty ? reading : DockUsageText.format("dock_usage_sentences", reading, detail)
+    }
+
+    /// The line of a provider with nothing to show: that there is no reading yet.
+    private static func missingSummary(for provider: DockProviderUsage, now: Date) -> String {
+        let reading = DockUsageText.format(
+            "dock_usage_reading", provider.name, DockUsageText.string("dock_usage_no_data"))
+        let freshness = self.freshness(of: provider, now: now)
+        return freshness.isEmpty ? reading : DockUsageText.format("dock_usage_sentences", reading, freshness)
+    }
+
+    /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose
+    /// week stands in, as written ("weekly (Fable)").
+    private static func limitName(
+        _ kind: DockUsageWindowKind,
+        provider: DockProviderUsage,
+        in snapshot: DockPanelSnapshot) -> String
+    {
+        let name = switch kind {
+        case .session: self.spokenTitle(provider.sessionSpokenName ?? snapshot.sessionTitle)
+        case .weekly: self.spokenTitle(provider.weeklySpokenName ?? snapshot.weeklyTitle)
+        }
+        guard kind == .weekly, let model = provider.weeklySpokenModel else { return name }
+        return DockUsageText.format("dock_usage_with_reset", name, model)
+    }
+
+    /// "weekly 41% left (resets in 2 days)".
+    private static func limitText(
+        _ window: DockUsageWindow,
+        name: String,
+        in snapshot: DockPanelSnapshot,
+        now: Date) -> String
+    {
+        let text = DockUsageText.format(
+            snapshot.showsUsed ? "dock_usage_used" : "dock_usage_left",
+            name,
+            window.shownPercent(showsUsed: snapshot.showsUsed))
+        guard let resetsAt = window.resetsAt else { return text }
+        return DockUsageText.format("dock_usage_with_reset", text, self.resetDescription(at: resetsAt, now: now))
     }
 
     /// Why a window a fresh reading left out is missing. The session and weekly sentences are only used for windows

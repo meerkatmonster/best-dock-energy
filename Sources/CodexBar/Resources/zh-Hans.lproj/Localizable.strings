@@ -3300,3 +3300,10 @@
 "tokenbar_codex_install_detail" = "未安装 Codex CLI。请从 https://github.com/openai/codex 安装，运行一次 codex 登录，然后刷新。";
 "dock_temp_show_title" = "显示 CPU 温度（使用未公开的 macOS 接口）";
 "dock_temp_show_subtitle" = "关闭时不会读取温度传感器。";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "%@ 目前未报告会话或每周限额。";
+"dock_usage_no_limits_any" = "%@ 目前未报告任何限额。";
+"dock_usage_click_for_credits" = "点按查看额度。";
+"dock_usage_credits_left" = "剩余 %@ 额度";
+"dock_usage_credits" = "额度";

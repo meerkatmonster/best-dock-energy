@@ -3286,3 +3286,10 @@
 "tokenbar_codex_install_detail" = "尚未安裝 Codex CLI。請從 https://github.com/openai/codex 安裝，執行一次 codex 登入，然後重新整理。";
 "dock_temp_show_title" = "顯示 CPU 溫度（使用未公開的 macOS 介面）";
 "dock_temp_show_subtitle" = "關閉時不會讀取溫度感測器。";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_no_limits" = "%@ 目前未回報工作階段或每週限額。";
+"dock_usage_no_limits_any" = "%@ 目前未回報任何限額。";
+"dock_usage_click_for_credits" = "按一下以檢視點數。";
+"dock_usage_credits_left" = "剩餘 %@ 點數";
+"dock_usage_credits" = "點數";
