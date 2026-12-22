@@ -753,7 +753,20 @@ else:
     assert info["SUEnableAutomaticChecks"] is info["SUAutomaticallyUpdate"] is False
     assert_icons()
 
-    # Version defaults: 1.0.0, numbered by the commits at HEAD, so a later commit gives a higher build.
+    # Building runs upstream's script without its widget extension, which the rebrand removes.
+    build_script = scripts / "package_app.sh"
+    build_script.write_text('#!/bin/bash\nenv | grep ^CODEXBAR_SKIP_WIDGET_EXTENSION= >&2\nexit 9\n')
+    build_script.chmod(0o755)
+    without_skip = {key: value for key, value in environment.items() if not key.startswith("TOKENBAR_")}
+    built = subprocess.run([str(scripts / "package_tokenbar.sh")], env=dict(without_skip, TOKENBAR_IDENTITY="-"),
+                           capture_output=True, text=True)
+    assert built.returncode == 9 and "CODEXBAR_SKIP_WIDGET_EXTENSION=1" in built.stderr, built.stderr
+    build_script.unlink()
+    upstream_script = (repo / "Scripts/package_app.sh").read_text().splitlines()
+    calls = [line for line in upstream_script if line.endswith("install_widget_extension")]
+    assert calls == ['[[ "${CODEXBAR_SKIP_WIDGET_EXTENSION:-0}" == 1 ]] || install_widget_extension'], calls
+
+    # Version defaults: the version is DEFAULT_VERSION, numbered by the commits at HEAD, so a later commit gives a higher build.
     def version_of(**overrides):
         log = run(None, **overrides)
         info = plistlib.loads((output / "Contents/Info.plist").read_bytes())

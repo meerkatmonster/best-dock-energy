@@ -577,9 +577,10 @@ marker, no widget extension, no test or widget resource bundles, no update feed 
 Korean text, in hyphenated compounds ("CodexBar-owned") and in the Swedish genitive ("CodexBars"). Technical
 names such as `CodexBarCLI`, `CodexBar_CodexBarCore`, `CodexBar.app`, paths and repository URLs are left alone.
 
-Upstream's pipeline runs in full, so expect about 11–12 minutes on an Apple-silicon laptop. It needs full Xcode
-and `python3`; it builds the widget extension with `xcodebuild` (needing `xcodegen` if the generated project is
-missing) even though the rebrand then removes it; it runs `Scripts/verify_packaged_app_launch.sh`, which starts
+Upstream's pipeline runs except for the widget extension, which the rebrand would remove: packaging sets
+`CODEXBAR_SKIP_WIDGET_EXTENSION=1`, so neither `xcodegen` nor the widget's `xcodebuild` run is needed. Before that a build
+took about 11–12 minutes on an Apple-silicon laptop. It needs full Xcode
+and `python3`; it runs `Scripts/verify_packaged_app_launch.sh`, which starts
 the packaged binary several times in a sandbox with a throwaway home folder (with `SWIFT_TESTING=1`, so no panels
 appear and nothing is requested); and it leaves an upstream-branded `CodexBar.app` in the repository root, which
 `TOKENBAR_SKIP_BUILD=1` can reuse.

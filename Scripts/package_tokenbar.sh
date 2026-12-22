@@ -263,7 +263,8 @@ elif [[ "$NOTARIZE" == 0 ]]; then
   printf 'Note: Developer ID signature, not notarized; Gatekeeper on other Macs will block it until it is notarized (TOKENBAR_NOTARIZE=1).\n' >&2
 fi
 if [[ "$SKIP_BUILD" != "1" ]]; then
-  TOKENBAR_PACKAGE=1 CODEXBAR_SIGNING=adhoc APP_TEAM_ID="$GROUP_PREFIX" "$ROOT/Scripts/package_app.sh" "$CONF"
+  # The rebrand removes the widget extension, so it is not built.
+  TOKENBAR_PACKAGE=1 CODEXBAR_SKIP_WIDGET_EXTENSION=1 CODEXBAR_SIGNING=adhoc APP_TEAM_ID="$GROUP_PREFIX" "$ROOT/Scripts/package_app.sh" "$CONF"
 fi
 
 # The pause helper: built for the same architectures as the app (ARCHES, default the host's).

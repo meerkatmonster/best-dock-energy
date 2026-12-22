@@ -75,7 +75,7 @@ jobs:
           ref: ${{ needs.preflight.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Select Xcode 27 and install packaging tools
+      - name: Select Xcode 27
         run: |
           set -euo pipefail
           xcode=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort -V | tail -1)
@@ -88,7 +88,6 @@ jobs:
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
           [[ "$(xcodebuild -version)" == Xcode\ 27* ]]
           arch -x86_64 /usr/bin/true
-          brew install xcodegen
       - name: Run offline packaging tests
         run: |
           set -euo pipefail
@@ -111,7 +110,6 @@ jobs:
           TOKENBAR_NOTARIZE: '1'
           TOKENBAR_NOTARY_PROFILE: tokenbar-ci
           TOKENBAR_DMG: '1'
-          CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS: '3600'
         run: |
           set -euo pipefail
           Scripts/package_tokenbar.sh release
