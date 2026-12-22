@@ -3187,3 +3187,21 @@
 "Mistral billing budget request failed." = "La richiesta del budget di fatturazione di Mistral non è riuscita.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ addebitati · %2$d richiesta (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ addebitati · %2$d richieste (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "L’helper di sicurezza si è interrotto";
+"dock_agents_helper_lost_message" = "I tuoi agenti sono ancora in pausa. Se ora Best Dock Energy si blocca o viene chiuso forzatamente, resteranno in pausa finché non lo riapri. L’app continua a provare a riavviare l’helper.";
+"dock_agents_helper_lost_keep" = "Lascia in pausa";
+"dock_agents_menu_finished" = "Finiti, non ancora aperti (%d)";
+"dock_agents_menu_busiest" = "Momenti più intensi";
+"dock_agents_menu_busiest_at" = "%1$@ alle %2$@";
+"dock_agents_menu_busiest_none" = "Nessun dato registrato";
+"dock_agents_menu_busiest_note" = "Conteggio attivo mentre Best Dock Energy è aperto.";
+"dock_agents_menu_usage" = "Usano di più questo Mac";
+"dock_agents_wait_title" = "Un agente ti sta aspettando";
+"dock_agents_wait_body" = "%1$@. In attesa da %2$@.";
+"dock_agents_wait_longest" = "Quello che aspetta di più è in attesa da %@.";
+"dock_orca_wait_alert_title" = "Avvisami quando un agente aspetta da 5 minuti";
+"dock_orca_wait_alert_subtitle" = "Una notifica per ogni domanda o approvazione, senza nomi degli spazi di lavoro. Nessuna mentre gli agenti sono in pausa.";
+"dock_orca_awake_title" = "Resta sveglio solo mentre gli agenti lavorano";
+"dock_orca_awake_subtitle" = "Tiene sveglio questo Mac finché Orca segnala agenti al lavoro e lo lascia dormire appena nessuno lavora, in modalità risparmio energetico o con la batteria sotto il 20%%. Lo schermo può comunque spegnersi. “%1$@”, nelle impostazioni %2$@, resta attivo finché un agente è aperto, anche se inattivo.";

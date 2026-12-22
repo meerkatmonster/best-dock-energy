@@ -3185,3 +3185,21 @@
 "Mistral billing budget request failed." = "Permintaan anggaran penagihan Mistral gagal.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ ditagih · %2$d permintaan (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ ditagih · %2$d permintaan (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Pembantu keamanan berhenti";
+"dock_agents_helper_lost_message" = "Agen Anda masih dijeda. Jika Best Dock Energy mogok atau dipaksa keluar sekarang, agen tetap dijeda sampai Anda membukanya lagi. Aplikasi terus mencoba memulai ulang pembantu itu.";
+"dock_agents_helper_lost_keep" = "Tetap Dijeda";
+"dock_agents_menu_finished" = "Selesai, Belum Dibuka (%d)";
+"dock_agents_menu_busiest" = "Saat Tersibuk";
+"dock_agents_menu_busiest_at" = "%1$@ pukul %2$@";
+"dock_agents_menu_busiest_none" = "Tidak ada catatan";
+"dock_agents_menu_busiest_note" = "Dihitung selama Best Dock Energy berjalan.";
+"dock_agents_menu_usage" = "Paling Banyak Memakai Mac Ini";
+"dock_agents_wait_title" = "Sebuah agen menunggu Anda";
+"dock_agents_wait_body" = "%1$@. Menunggu %2$@.";
+"dock_agents_wait_longest" = "Yang terlama sudah menunggu %@.";
+"dock_orca_wait_alert_title" = "Beri tahu saya jika agen sudah menunggu 5 menit";
+"dock_orca_wait_alert_subtitle" = "Satu notifikasi per pertanyaan atau persetujuan, tanpa nama ruang kerja. Tidak ada selama agen dijeda.";
+"dock_orca_awake_title" = "Tetap terjaga hanya saat agen bekerja";
+"dock_orca_awake_subtitle" = "Menjaga Mac ini tetap terjaga selama Orca melaporkan agen yang bekerja, dan membiarkannya tidur begitu tidak ada yang bekerja, dalam Mode Daya Rendah, atau saat baterai di bawah 20%%. Layar tetap bisa tidur. “%1$@” di pengaturan %2$@ tetap aktif selama ada agen yang terbuka, meskipun menganggur.";

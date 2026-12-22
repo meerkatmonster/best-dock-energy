@@ -3173,3 +3173,21 @@
 "Mistral billing budget request failed." = "Mistral 计费预算请求失败。";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot：%1$@ 已计费 · %2$d 次请求（%3$@）";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot：%1$@ 已计费 · %2$d 次请求（%3$@）";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "安全辅助程序已停止";
+"dock_agents_helper_lost_message" = "你的代理仍处于暂停状态。如果 Best Dock Energy 现在崩溃或被强制退出，它们会一直暂停，直到你再次打开它。应用会继续尝试重新启动辅助程序。";
+"dock_agents_helper_lost_keep" = "保持暂停";
+"dock_agents_menu_finished" = "已完成，尚未打开（%d）";
+"dock_agents_menu_busiest" = "最繁忙的时刻";
+"dock_agents_menu_busiest_at" = "%1$@（%2$@）";
+"dock_agents_menu_busiest_none" = "没有记录";
+"dock_agents_menu_busiest_note" = "在 Best Dock Energy 运行时统计。";
+"dock_agents_menu_usage" = "占用此 Mac 最多";
+"dock_agents_wait_title" = "有代理在等你";
+"dock_agents_wait_body" = "%1$@。已等待 %2$@。";
+"dock_agents_wait_longest" = "等待最久的已等了 %@。";
+"dock_orca_wait_alert_title" = "代理等待 5 分钟时通知我";
+"dock_orca_wait_alert_subtitle" = "每个问题或批准请求只通知一次，不含工作区名称。代理暂停期间不通知。";
+"dock_orca_awake_title" = "仅在代理工作时保持唤醒";
+"dock_orca_awake_subtitle" = "只要 Orca 报告有代理在工作，就让这台 Mac 保持唤醒；一旦没有代理在工作、处于低电量模式或电池电量低于 20%%，就立即允许睡眠。显示器仍可睡眠。“%2$@”设置中的“%1$@”则在代理打开期间一直有效，即使它处于空闲状态。";

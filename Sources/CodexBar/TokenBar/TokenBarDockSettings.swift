@@ -63,11 +63,29 @@ final class TokenBarDockSettings {
         }
     }
 
+    /// Posts a notification when an agent has waited for the user for five minutes. Off by default.
+    var notifiesLongOrcaWaits: Bool {
+        didSet {
+            guard self.notifiesLongOrcaWaits != oldValue else { return }
+            self.defaults.set(self.notifiesLongOrcaWaits, forKey: Self.notifiesLongOrcaWaitsKey)
+        }
+    }
+
+    /// Keeps the Mac from idle sleep while Orca reports working agents. Off by default.
+    var staysAwakeWhileOrcaAgentsWork: Bool {
+        didSet {
+            guard self.staysAwakeWhileOrcaAgentsWork != oldValue else { return }
+            self.defaults.set(self.staysAwakeWhileOrcaAgentsWork, forKey: Self.staysAwakeWhileOrcaAgentsWorkKey)
+        }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     static let showsOrcaAgentsKey = "tokenBarDockShowsOrcaAgents"
     static let includesEndedOrcaAgentsKey = "tokenBarDockIncludesEndedOrcaAgents"
     static let highlightsOrcaAttentionKey = "tokenBarDockHighlightsOrcaAttention"
+    static let notifiesLongOrcaWaitsKey = "tokenBarDockNotifiesLongOrcaWaits"
+    static let staysAwakeWhileOrcaAgentsWorkKey = "tokenBarDockStaysAwakeWhileOrcaAgentsWork"
 
     init(defaults: UserDefaults = .standard, isOrcaInstalled: () -> Bool = { OrcaActions.isInstalled }) {
         self.defaults = defaults
@@ -81,6 +99,8 @@ final class TokenBarDockSettings {
             || defaults.bool(forKey: Self.includesEndedOrcaAgentsKey)
         self.highlightsOrcaAttention = defaults.object(forKey: Self.highlightsOrcaAttentionKey) == nil
             || defaults.bool(forKey: Self.highlightsOrcaAttentionKey)
+        self.staysAwakeWhileOrcaAgentsWork = defaults.bool(forKey: Self.staysAwakeWhileOrcaAgentsWorkKey)
+        self.notifiesLongOrcaWaits = defaults.bool(forKey: Self.notifiesLongOrcaWaitsKey)
     }
 
     /// Whether the clear action has anything to act on: a recorder to clear.

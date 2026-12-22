@@ -198,6 +198,80 @@ struct AgentPauseHelperIntegrationTests {
         #expect(store.isHelperRunning() == false)
     }
 
+    /// A copy of `/bin/sleep`, signed afresh so that each identifier is an identity of its own, as an app to move.
+    private static func app(at url: URL, identifier: String) throws {
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: url)
+        let sign = Process()
+        sign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        sign.arguments = ["--force", "--sign", "-", "--identifier", identifier, url.path]
+        sign.standardError = FileHandle.nullDevice
+        try sign.run()
+        sign.waitUntilExit()
+        try #require(sign.terminationStatus == 0)
+    }
+
+    private static func start(_ url: URL) throws -> (process: Process, identity: ProcessIdentity) {
+        let process = Process()
+        process.executableURL = url
+        process.arguments = ["300"]
+        try process.run()
+        // The start time settles with the exec.
+        usleep(200_000)
+        return try (process, #require(KernelProcessTable.process(process.processIdentifier)).identity)
+    }
+
+    private static func acknowledged(_ store: PauseJournalStore, _ owner: ProcessIdentity) async throws -> Bool {
+        for _ in 0..<20 {
+            if store.readAcknowledgement()?.owner == owner { return true }
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        return false
+    }
+
+    /// The journal holds no process, so nothing is signalled whatever the helper decides.
+    @Test
+    func `the helper follows its app after a move, and only its own app may take over`() async throws {
+        let directory = pauseTestDirectory("helper-moved")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = PauseJournalStore(directory: directory)
+        try store.prepareDirectory()
+        let original = directory.appendingPathComponent("original")
+        let moved = directory.appendingPathComponent("moved")
+        let stranger = directory.appendingPathComponent("stranger")
+        try Self.app(at: original, identifier: "example.app")
+        try Self.app(at: stranger, identifier: "example.stranger")
+        let first = try Self.start(original)
+        defer { first.process.terminate() }
+
+        let boot = try #require(KernelProcessTable.bootSessionID())
+        func record(_ owner: ProcessIdentity) throws {
+            try store.writeOwner(PauseOwnerRecord(
+                pid: owner.pid, startTime: owner.startTime, generation: "G1", keepPaused: false))
+        }
+        try store.writeJournal(PauseJournal(
+            generation: "G1", bootID: boot, since: Date(), resumesAt: nil, agentCount: 0, processes: []))
+        try record(first.identity)
+        defer { store.clear() }
+        let launcher = BundledPauseHelperLauncher(executable: Self.helperURL)
+        #expect(await launcher.arm(store: store, owner: first.identity, generation: "G1"))
+
+        // Moved while running: still the owner, which a fresh acknowledgement shows.
+        try FileManager.default.moveItem(at: original, to: moved)
+        try? FileManager.default.removeItem(at: store.acknowledgementURL)
+        #expect(try await Self.acknowledged(store, first.identity))
+
+        let other = try Self.start(stranger)
+        defer { other.process.terminate() }
+        try record(other.identity)
+        #expect(try await !(Self.acknowledged(store, other.identity)))
+
+        // The same app, started from where it is now.
+        let second = try Self.start(moved)
+        defer { second.process.terminate() }
+        try record(second.identity)
+        #expect(try await Self.acknowledged(store, second.identity))
+    }
+
     @Test
     func `the production launcher refuses to arm for an owner that does not match its record`() async throws {
         let directory = pauseTestDirectory("helper-mismatch")

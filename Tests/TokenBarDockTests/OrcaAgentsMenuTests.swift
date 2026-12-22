@@ -332,3 +332,170 @@ struct OrcaAgentsMenuTests {
         #expect(!text.contains("session-secret-id"))
     }
 }
+
+// MARK: - Finished agents
+
+extension OrcaAgentsMenuTests {
+    @Test
+    func `finished agents not opened yet are listed newest first, without workers or agents already seen`() throws {
+        var undated = Self.agent("undated", .finished, workspace: Self.workspace("undated"))
+        undated.since = nil
+        let agents = [
+            undated,
+            Self.agent("old", .finished, minutesAgo: 90, workspace: Self.workspace("old")),
+            Self.agent("new", .finished, minutesAgo: 12, workspace: Self.workspace("new")),
+            Self.agent("seen", .finished, unread: false),
+            Self.agent("worker", .finished, worker: true),
+            Self.agent("busy", .working),
+        ]
+        let recorder = Recorder()
+        let menu = Self.menu(agents, recorder: recorder)
+        let lines = Self.lines(menu)
+        let index = try #require(lines.firstIndex(of: "Finished, Not Opened Yet (3)"))
+        #expect(lines[index - 1] == "Working (1)")
+        let submenu = try #require(menu.items[index].submenu)
+        #expect(submenu.items.map(\.title) == ["Lighthouse / new", "Lighthouse / old", "Lighthouse / undated"])
+        if #available(macOS 14.4, *) {
+            #expect(Self.subtitle(submenu.items[0]) == "Claude finished · 12 min ago")
+        }
+        Self.choose(submenu.items[0])
+        #expect(recorder.opened == ["new"])
+    }
+
+    @Test
+    func `many finished agents end in a more submenu, and none means no submenu`() throws {
+        func submenu(_ count: Int) throws -> NSMenu {
+            let agents = (0..<count).map { Self.agent("f\($0)", .finished, minutesAgo: Double($0)) }
+            return try #require(Self.item(Self.menu(agents), titled: "Finished, Not Opened Yet (\(count))")?.submenu)
+        }
+        #expect(try submenu(13).numberOfItems == 13)
+        let long = try submenu(20)
+        #expect(long.numberOfItems == 13)
+        #expect(long.items.last?.title == "8 More")
+        #expect(long.items.last?.submenu?.numberOfItems == 8)
+        #expect(!Self.lines(Self.menu([Self.agent("w", .working)])).contains { $0.hasPrefix("Finished") })
+    }
+
+    @Test
+    func `finished agents never light the panel or count as needing attention`() {
+        let snapshot = OrcaAgentsSnapshot(status: .ready, agents: [Self.agent("f", .finished)], takenAt: Self.now)
+        #expect(snapshot.finishedUnread.count == 1)
+        #expect(snapshot.attention.isEmpty)
+        #expect(snapshot.activeCount == 0)
+        let summary = DockAgentsSummary(
+            status: .ready,
+            activeCount: 0,
+            peakToday: 0,
+            peakAt: nil,
+            attention: snapshot.attention,
+            pause: .running,
+            takenAt: Self.now)
+        #expect(DockAttentionLevel(summary: summary) == .none)
+    }
+}
+
+// MARK: - Busiest moments
+
+extension OrcaAgentsMenuTests {
+    private static func rows(_ menu: NSMenu?) -> [String] {
+        (menu?.items ?? []).compactMap { item in
+            guard let readOnly = item as? SystemStatsReadOnlyItem else { return nil }
+            return switch readOnly.content {
+            case let .row(row): "\(row.label): \(row.value)"
+            case let .note(text, _): text.replacingOccurrences(of: "\n", with: " ")
+            }
+        }
+    }
+
+    private static func menu(busiest: [OrcaAgentsBusyDay], status: OrcaFeedStatus = .ready) -> NSMenu {
+        OrcaAgentsMenu.make(
+            snapshot: OrcaAgentsSnapshot(status: status, agents: [], takenAt: self.now),
+            peak: .none,
+            pause: .running,
+            busiest: busiest,
+            now: self.now,
+            actions: self.actions(Recorder()))
+    }
+
+    @Test
+    func `busiest moments list the recent days, and stay out of the menu without any history`() throws {
+        let calendar = Calendar.autoupdatingCurrent
+        let today = calendar.startOfDay(for: Self.now)
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let before = try #require(calendar.date(byAdding: .day, value: -2, to: today))
+        let at = Self.now.addingTimeInterval(-60)
+        let days = [
+            OrcaAgentsBusyDay(date: today, peak: OrcaAgentsPeak(count: 12, at: at)),
+            OrcaAgentsBusyDay(date: yesterday, peak: nil),
+            OrcaAgentsBusyDay(date: before, peak: OrcaAgentsPeak(count: 1, at: nil)),
+        ]
+        for status in [OrcaFeedStatus.ready, .notRunning] {
+            let menu = Self.menu(busiest: days, status: status)
+            let rows = Self.rows(Self.item(menu, titled: "Busiest Moments")?.submenu)
+            #expect(rows.count == 4)
+            #expect(rows[0] == "Today: 12 agents at \(AgentMenuFormatting.time(at))")
+            #expect(rows[1] == "Yesterday: Nothing recorded")
+            #expect(rows[2].hasSuffix(": 1 agent"))
+            #expect(rows[3] == "Counted while Best Dock Energy runs.")
+        }
+        let empty = Self.menu(busiest: [OrcaAgentsBusyDay(date: today, peak: nil)])
+        #expect(Self.item(empty, titled: "Busiest Moments") == nil)
+    }
+}
+
+// MARK: - Which agents use this Mac most
+
+extension OrcaAgentsMenuTests {
+    private static func plan(_ targets: [(String, Double)]) -> AgentPausePlan {
+        AgentPausePlan(
+            targets: targets.map { name, cpu in
+                AgentPauseTarget(
+                    id: name,
+                    kind: .claude,
+                    workspaceName: name,
+                    isTerminalAgent: false,
+                    processCount: 2,
+                    cpuPercent: cpu,
+                    residentBytes: 1_073_741_824)
+            },
+            takenAt: self.now)
+    }
+
+    private static func menu(usage: OrcaAgentsMenuUsage?, pause: AgentPauseState = .running) -> NSMenu {
+        OrcaAgentsMenu.make(
+            snapshot: OrcaAgentsSnapshot(status: .ready, agents: [self.agent("w", .working)], takenAt: self.now),
+            peak: .none,
+            pause: pause,
+            usage: usage,
+            now: self.now,
+            actions: self.actions(Recorder()))
+    }
+
+    @Test
+    func `usage fills its submenu in without touching the rest of the open menu`() throws {
+        let menu = Self.menu(usage: .measuring)
+        let item = try #require(Self.item(menu, titled: "Using This Mac Most"))
+        let submenu = try #require(item.submenu)
+        #expect(Self.rows(submenu) == ["Checking agents…"])
+
+        let before = menu.items
+        OrcaAgentsMenu.updateUsage(.measured(Self.plan([("harbor-fix", 40), ("tidal-docs", 330)])), in: menu)
+        #expect(menu.items.elementsEqual(before, by: ===))
+        #expect(item.submenu === submenu)
+        #expect(Self.rows(submenu) == [
+            "tidal-docs · Claude: 330% CPU · 1.0 GB",
+            "harbor-fix · Claude: 40% CPU · 1.0 GB",
+        ])
+
+        // Nothing measurable: an empty submenu is no use.
+        OrcaAgentsMenu.updateUsage(.measured(Self.plan([])), in: menu)
+        #expect(item.isHidden)
+    }
+
+    @Test
+    func `usage is left out while paused and when nobody asked for it`() {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 1)
+        #expect(Self.item(Self.menu(usage: .measuring, pause: paused), titled: "Using This Mac Most") == nil)
+        #expect(Self.item(Self.menu(usage: nil), titled: "Using This Mac Most") == nil)
+    }
+}

@@ -53,10 +53,22 @@ protocol OrcaAgentReadingProviding: AnyObject {
 
 extension OrcaAgentMonitor: OrcaAgentReadingProviding {}
 
+/// A feed that remembers each recent day's busiest moment.
+@MainActor
+protocol OrcaAgentHistoryProviding: AnyObject {
+    func recentBusyDays() -> [OrcaAgentsBusyDay]
+}
+
+extension OrcaAgentMonitor: OrcaAgentHistoryProviding {}
+
 /// The Orca choices from Settings → Dock that the controller reads.
 struct TokenBarAgentsSettings: Equatable {
     var showsAgents: Bool
     var includesEnded: Bool
+    /// Notify when an agent has waited for the user for five minutes.
+    var notifiesLongWaits = false
+    /// Keep the Mac from idle sleep while agents work.
+    var staysAwakeWhileWorking = false
 }
 
 // MARK: - Controller
@@ -80,12 +92,16 @@ final class TokenBarAgentsController {
     private let now: @MainActor () -> Date
     /// Asks the user what to do about paused agents before a deliberate quit.
     private let askBeforeQuit: @MainActor (AgentPauseState) -> AgentQuitPrompt.Choice
-    /// Quits the app again once the quit prompt's choice has been carried out.
-    private let terminate: @MainActor () -> Void
     /// Tells VoiceOver users once that an untimed pause has run long.
     private let announce: @MainActor (String) -> Void
     /// Asks whether to quit anyway after the quit prompt's choice could not be carried out. True quits.
     private let askAfterQuitProblem: @MainActor (QuitProblem) -> Bool
+    /// Says that the crash helper died while paused and could not be replaced. True when the user chose to resume.
+    private let askAboutLostHelper: @MainActor () -> Bool
+    /// Posts a notification: the alert, whether it still holds just before delivery, and what became of it.
+    private let postWaitAlert: WaitAlertPoster
+    private var waitAlerts = OrcaWaitAlerts()
+    private let awake: TokenBarAgentsAwake
     /// Runs work after menus close: the run loop in the app, a task in tests.
     private let scheduleAfterMenus: @MainActor (@escaping @MainActor () -> Void) -> Void
 
@@ -102,12 +118,17 @@ final class TokenBarAgentsController {
     private var isStarted = false
     /// A deliberate quit while a pause may hold agents, from the prompt to the real quit.
     private var quit: QuitStage = .none
+    /// Says whether the quit being held open goes ahead. Set exactly while `quit` is `.working`.
+    private var quitSettled: (@MainActor (Bool) -> Void)?
     /// Counts pause and resume requests; a result arriving after a newer request, or after `stop()`, is dropped.
     private var generation = 0
     /// A pause or resume this controller started is still running. Its result, not the engine's own reports, sets
     /// the state until it ends.
     private var operationInFlight = false
     private var reminderAnnounced = false
+    private var helperCheckInFlight = false
+    /// The user knows about this pause's lost crash helper; cleared once a helper runs again or the pause ends.
+    private var lostHelperReported = false
     private var pauseTimer: Timer?
     /// Delivers the engine's own state changes in order; finished by `stop()`.
     private var engineStates: AsyncStream<AgentPauseState>.Continuation?
@@ -123,6 +144,8 @@ final class TokenBarAgentsController {
     /// The Agents menu while it is open, so newer readings can reach it.
     private var agentsMenu: NSMenu?
     private var agentsMenuContent: AgentsMenuContent?
+    /// What the open Agents menu's usage submenu shows. A new plan fills in that submenu only.
+    private var agentsMenuUsage: OrcaAgentsMenuUsage?
 
     /// Seconds between republishing a paused state, so the panel's elapsed time and reminder stay current.
     static let pausedTick: TimeInterval = 30
@@ -148,18 +171,23 @@ final class TokenBarAgentsController {
         now: @escaping @MainActor () -> Date = Date.init,
         askBeforeQuit: @escaping @MainActor (AgentPauseState) -> AgentQuitPrompt.Choice = TokenBarAgentsController
             .runQuitAlert,
-        terminate: @escaping @MainActor () -> Void = { NSApp.terminate(nil) },
         announce: @escaping @MainActor (String) -> Void = TokenBarAgentsController.postAnnouncement,
         askAfterQuitProblem: @escaping @MainActor (QuitProblem) -> Bool = TokenBarAgentsController.runQuitProblemAlert,
         scheduleAfterMenus: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = TokenBarAgentsController
             .performOnRunLoop,
-        showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert)
+        showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert,
+        askAboutLostHelper: @escaping @MainActor () -> Bool = TokenBarAgentsController.runLostHelperAlert,
+        postWaitAlert: @escaping WaitAlertPoster = TokenBarAgentsController.postWaitNotification,
+        awake: TokenBarAgentsAwake.Environment = TokenBarAgentsAwake.Environment())
     {
         self.feed = feed
         self.engine = engine
         self.workspaces = workspaces
         self.canPause = canPause
         self.showPauseError = showPauseError
+        self.askAboutLostHelper = askAboutLostHelper
+        self.postWaitAlert = postWaitAlert
+        self.awake = TokenBarAgentsAwake(environment: awake, refresh: { [weak feed] in feed?.refreshNow() }, now: now)
         self.orca = orca
         self.panel = panel
         self.settings = settings
@@ -168,7 +196,6 @@ final class TokenBarAgentsController {
         self.onChange = onChange
         self.now = now
         self.askBeforeQuit = askBeforeQuit
-        self.terminate = terminate
         self.announce = announce
         self.askAfterQuitProblem = askAfterQuitProblem
         self.scheduleAfterMenus = scheduleAfterMenus
@@ -204,6 +231,7 @@ final class TokenBarAgentsController {
     /// Stops polling. Never resumes agents: the quit prompt or the crash helper decides that.
     func stop() {
         self.isStarted = false
+        self.awake.update(agentsWork: false)
         self.generation += 1
         self.operationInFlight = false
         self.stopFeed()
@@ -241,6 +269,7 @@ final class TokenBarAgentsController {
             self.stopFeed()
             self.snapshot = nil
         }
+        self.updateAwake()
         self.onChange()
     }
 
@@ -261,15 +290,73 @@ final class TokenBarAgentsController {
     func receive(_ snapshot: OrcaAgentsSnapshot, peak: OrcaAgentsPeak) {
         guard self.isFeedRunning else { return }
         let orcaWasRunning = self.snapshot.map { Self.isOrcaRunning($0.status) } ?? false
+        let shown = self.summary.map(Self.withoutHiddenAge)
         self.snapshot = snapshot
         self.peak = peak
         self.reading = (self.feed as? OrcaAgentReadingProviding)?.reading ?? .none
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
-        self.onChange()
+        self.checkLongWaits()
+        self.awake.noteReading()
+        self.updateAwake()
+        // Orca is read every few seconds and mostly says the same: redrawing the panel for that is wasted work.
+        if self.summary.map(Self.withoutHiddenAge) != shown {
+            self.onChange()
+        }
         if orcaWasRunning, !Self.isOrcaRunning(snapshot.status) {
             self.orcaQuit()
         }
+    }
+
+    typealias WaitAlertPoster = @MainActor (
+        _ alert: OrcaWaitAlerts.Alert,
+        _ isCurrent: @escaping @MainActor () -> Bool) -> Void
+
+    private var notifiesLongWaits: Bool {
+        let settings = self.settings()
+        return settings.notifiesLongWaits && settings.showsAgents && self.isFeedRunning
+    }
+
+    /// Notifies when agents have waited for the user long enough. A paused agent cannot be answered, so nothing is
+    /// said until agents run again.
+    private func checkLongWaits() {
+        guard self.notifiesLongWaits else {
+            self.waitAlerts = OrcaWaitAlerts()
+            return
+        }
+        guard self.pauseState == .running, let snapshot = self.snapshot,
+              let alert = self.waitAlerts.alert(
+                  for: snapshot,
+                  isComplete: self.reading.gap == nil,
+                  isHeldOver: self.reading.isHeldOver)
+        else { return }
+        self.postWaitAlert(alert) { [weak self] in
+            guard let self else { return false }
+            if self.notifiesLongWaits, self.pauseState == .running, self.waitAlerts.isCurrent(alert) { return true }
+            // Answered meanwhile. Any others in the same alert still wait, and get one of their own.
+            self.waitAlerts.withdraw(alert)
+            return false
+        }
+    }
+
+    /// Keeps the Mac awake while agents work, when the user asked for that. Paused agents do not work, whatever Orca
+    /// still says about them.
+    private func updateAwake() {
+        let settings = self.settings()
+        let wanted = settings.staysAwakeWhileWorking && settings.showsAgents && self.isFeedRunning
+            && self.pauseState == .running
+        self.awake.update(agentsWork: wanted && self.snapshot?.agents.contains {
+            $0.state == .working || $0.state == .monitoring
+        } == true)
+    }
+
+    /// `summary` without the reading's time where the panel does not show it: a fresh, complete answer. Every other
+    /// state shows how old its figures are.
+    private static func withoutHiddenAge(_ summary: DockAgentsSummary) -> DockAgentsSummary {
+        guard summary.status == .ready, !summary.isHeldOver else { return summary }
+        var summary = summary
+        summary.takenAt = .distantPast
+        return summary
     }
 
     private static func isOrcaRunning(_ status: OrcaFeedStatus) -> Bool {
@@ -333,6 +420,9 @@ final class TokenBarAgentsController {
         }
         // The Agents menu leads to Pause All Agents…; measure now so that menu opens filled in.
         self.prefetchPlan(maximumAge: Self.planFreshness)
+        self.agentsMenuUsage = self.plan.map { plan in
+            self.now().timeIntervalSince(plan.takenAt) < Self.planFreshness ? .measured(plan) : .measuring
+        } ?? .measuring
         let content = self.currentMenuContent
         let menu = OrcaAgentsMenu.make(
             snapshot: content.snapshot,
@@ -340,6 +430,8 @@ final class TokenBarAgentsController {
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
+            usage: self.agentsMenuUsage,
+            busiest: content.busiest,
             now: self.now(),
             actions: self.agentsMenuActions)
         self.agentsMenu = menu
@@ -347,6 +439,7 @@ final class TokenBarAgentsController {
         defer {
             self.agentsMenu = nil
             self.agentsMenuContent = nil
+            self.agentsMenuUsage = nil
         }
         self.panel?.popUp(menu: menu)
     }
@@ -358,13 +451,14 @@ final class TokenBarAgentsController {
         var pause: AgentPauseState
         var freshness: OrcaAgentsMenuFreshness
         var includesEnded: Bool
+        var busiest: [OrcaAgentsBusyDay]
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             // The reading's time alone changes on every poll; ignore it unless the menu shows it.
             lhs.snapshot.status == rhs.snapshot.status && lhs.snapshot.agents == rhs.snapshot.agents
                 && (lhs.snapshot.status != .unreachable || lhs.snapshot.takenAt == rhs.snapshot.takenAt)
                 && lhs.peak == rhs.peak && lhs.pause == rhs.pause && lhs.includesEnded == rhs.includesEnded
-                && lhs.freshness == rhs.freshness
+                && lhs.freshness == rhs.freshness && lhs.busiest == rhs.busiest
         }
     }
 
@@ -379,13 +473,19 @@ final class TokenBarAgentsController {
                 gap: self.reading.gap,
                 isHeldOver: self.reading.isHeldOver,
                 isSlow: self.reading.isSlow),
-            includesEnded: self.settings().includesEnded)
+            includesEnded: self.settings().includesEnded,
+            busiest: (self.feed as? OrcaAgentHistoryProviding)?.recentBusyDays() ?? [])
     }
 
     private func refreshOpenAgentsMenu() {
         guard let menu = self.agentsMenu else { return }
         let content = self.currentMenuContent
         guard content != self.agentsMenuContent else { return }
+        if content.pause != self.agentsMenuContent?.pause {
+            // What was measured before a pause says nothing about what runs after it.
+            self.agentsMenuUsage = .measuring
+            self.prefetchPlan(maximumAge: Self.planFreshness)
+        }
         self.agentsMenuContent = content
         OrcaAgentsMenu.update(
             menu,
@@ -394,6 +494,8 @@ final class TokenBarAgentsController {
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
+            usage: self.agentsMenuUsage,
+            busiest: content.busiest,
             now: self.now(),
             actions: self.agentsMenuActions)
     }
@@ -475,6 +577,10 @@ final class TokenBarAgentsController {
             self.planTask = nil
             self.plan = plan
             self.refreshOpenPauseMenu()
+            if let menu = self.agentsMenu {
+                self.agentsMenuUsage = .measured(plan)
+                OrcaAgentsMenu.updateUsage(.measured(plan), in: menu)
+            }
         }
     }
 
@@ -580,6 +686,9 @@ final class TokenBarAgentsController {
         if !state.isPaused || !wasPaused {
             self.reminderAnnounced = false
         }
+        if !self.mayHoldAgents {
+            self.lostHelperReported = false
+        }
         if state != .running {
             // What was measured before a pause says nothing about what runs after it.
             self.plan = nil
@@ -632,6 +741,48 @@ final class TokenBarAgentsController {
             self.onChange()
         }
         self.reconcileWithEngine()
+        self.checkHelper()
+    }
+
+    /// Paused, or failed in a way that may have left agents frozen, with nothing being done about it right now.
+    private var mayHoldAgents: Bool {
+        switch self.pauseState {
+        case .paused, .failed: true
+        case .running, .pausing, .resuming: false
+        }
+    }
+
+    /// Makes sure a crash helper still covers the pause, starting a new one when it died. When that fails, says so
+    /// once and keeps trying on later ticks. The agents stay paused unless the user chooses to resume them.
+    func checkHelper() {
+        guard let checking = self.engine as? AgentPauseHelperChecking, self.isStarted, self.mayHoldAgents,
+              !self.helperCheckInFlight, !self.operationInFlight, case .none = self.quit
+        else { return }
+        self.helperCheckInFlight = true
+        let generation = self.generation
+        Task { @MainActor [weak self] in
+            let health = await checking.checkHelper()
+            guard let self else { return }
+            self.helperCheckInFlight = false
+            guard generation == self.generation else { return }
+            switch health {
+            case .running, .rearmed: self.lostHelperReported = false
+            case .failed: self.reportLostHelper()
+            case .notNeeded, .unknown: break
+            }
+        }
+    }
+
+    private func reportLostHelper() {
+        guard !self.lostHelperReported, self.mayHoldAgents else { return }
+        self.lostHelperReported = true
+        // Never on top of an open menu.
+        self.afterMenusClose { [weak self] in
+            guard let self, self.isStarted, self.mayHoldAgents, case .none = self.quit else { return }
+            if self.askAboutLostHelper() {
+                self.resumeAll()
+            }
+        }
     }
 
     /// Runs `action` once AppKit has left every menu's tracking loop, from the run loop rather than from a Swift task:
@@ -727,102 +878,134 @@ final class TokenBarAgentsController {
         case keepPausedNotSaved
     }
 
-    /// Called from the app's `applicationShouldTerminate`. Nil lets the quit go on; otherwise the reply to give.
+    /// Called from the app's `applicationShouldTerminate`. Nil lets the quit go on at once; otherwise the reply to
+    /// give.
     ///
-    /// While a pause may hold agents, asks first. "Resume and Quit" resumes, then quits again; "Keep Paused and
-    /// Quit" tells the engine the quit is deliberate, so its crash helper leaves the agents paused. If either cannot
-    /// be carried out, the user decides whether to quit anyway; a quit never goes ahead silently on a failure. While
-    /// a resume is still running, the quit waits for it and then asks if anything stayed frozen.
-    func terminationReply() -> NSApplication.TerminateReply? {
+    /// While a pause may hold agents, asks first. "Resume and Quit" resumes the agents; "Keep Paused and Quit" tells
+    /// the engine the quit is deliberate, so its crash helper leaves them paused. Either way the reply is
+    /// `.terminateLater`: AppKit holds this very quit open, so a restart, shutdown or logout that asked for it goes on
+    /// afterwards. Only Cancel, or Don't Quit after a problem, cancels it.
+    ///
+    /// `whenSettled` is called exactly once for each quit held open, never before this returns: true to go ahead,
+    /// false to cancel. Asking again meanwhile returns `.terminateLater` without a second call.
+    ///
+    /// While a resume is still running, the quit waits for it and then asks if anything stayed frozen.
+    func terminationReply(whenSettled: @escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply? {
         switch self.quit {
         case .approved: return nil
-        case .working: return .terminateCancel
+        case .working: return .terminateLater
         case .none: break
         }
         if self.pauseState == .resuming {
-            self.quit = .working
-            self.waitForSettledPause { [weak self] in
-                self?.quit = .none
-                self?.terminate()
-            }
-            return .terminateCancel
+            self.holdQuit(whenSettled)
+            self.finishResumingThenQuit()
+            return .terminateLater
         }
         guard AgentQuitPrompt.isNeeded(for: self.pauseState) else { return nil }
-        switch self.askBeforeQuit(self.pauseState) {
-        case .cancel:
-            return .terminateCancel
-        case .resumeAndQuit:
-            self.quit = .working
-            self.resumeThenQuit()
-            return .terminateCancel
-        case .keepPausedAndQuit:
-            self.quit = .working
-            self.keepPausedThenQuit()
-            return .terminateCancel
+        let choice = self.askBeforeQuit(self.pauseState)
+        guard choice != .cancel else { return .terminateCancel }
+        self.holdQuit(whenSettled)
+        self.carryOut(choice)
+        return .terminateLater
+    }
+
+    private func holdQuit(_ whenSettled: @escaping @MainActor (Bool) -> Void) {
+        self.quit = .working
+        self.quitSettled = whenSettled
+    }
+
+    private func carryOut(_ choice: AgentQuitPrompt.Choice) {
+        switch choice {
+        case .cancel: self.settleQuit(false)
+        case .resumeAndQuit: self.resumeThenQuit()
+        case .keepPausedAndQuit: self.keepPausedThenQuit()
         }
     }
 
     private func resumeThenQuit() {
-        let generation = self.beginOperation(.resuming)
-        let engine = self.engine
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let state = await Self.value(within: self.resumeBeforeQuitTimeout) { await engine.resume() }
-            if let state {
-                self.finishOperation(generation, state: state)
-            }
+        self.resumeForQuit { [weak self] state in
             if state == .running {
-                self.approveQuit()
+                self?.settleQuit(true)
             } else {
                 // Partial or too slow: the journal still holds what is frozen. Say so before going on.
-                self.quitHitProblem(.resumeIncomplete)
+                self?.quitHitProblem(.resumeIncomplete)
             }
+        }
+    }
+
+    /// The user had already asked to resume. Nothing left frozen: quit without a word. Otherwise ask as usual.
+    private func finishResumingThenQuit() {
+        self.resumeForQuit { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .running: self.settleQuit(true)
+            case nil: self.quitHitProblem(.resumeIncomplete)
+            case .paused, .pausing, .resuming, .failed: self.carryOut(self.askBeforeQuit(self.pauseState))
+            }
+        }
+    }
+
+    /// Resumes, then hands over the state, or nil when it took too long. Safe while another resume runs: the engine
+    /// does one at a time, and the second finds nothing left to do.
+    private func resumeForQuit(_ done: @escaping @MainActor (AgentPauseState?) -> Void) {
+        let generation = self.beginOperation(.resuming)
+        let engine = self.engine
+        self.whileQuitting {
+            await engine.resume()
+        } then: { [weak self] state in
+            if let state {
+                self?.finishOperation(generation, state: state)
+            }
+            done(state)
         }
     }
 
     private func keepPausedThenQuit() {
-        guard let handler = self.engine as? AgentPauseQuitHandling else {
-            self.quitHitProblem(.keepPausedNotSaved)
-            return
-        }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let saved = await Self.value(within: self.resumeBeforeQuitTimeout) { await handler.keepPausedForQuit() }
+        let handler = self.engine as? AgentPauseQuitHandling
+        self.whileQuitting {
+            await handler?.keepPausedForQuit() ?? false
+        } then: { [weak self] saved in
             if saved == true {
-                self.approveQuit()
+                self?.settleQuit(true)
             } else {
-                self.quitHitProblem(.keepPausedNotSaved)
+                self?.quitHitProblem(.keepPausedNotSaved)
             }
         }
     }
 
+    /// Runs `work` off the main actor and hands its result, or nil after `resumeBeforeQuitTimeout`, to `done`.
+    ///
+    /// AppKit waits for the reply inside a modal loop that may have been entered from the main dispatch queue. A
+    /// main-actor task cannot run there, so nothing on this path may need one: `done` comes through the run loop.
+    private func whileQuitting<T: Sendable>(
+        _ work: @escaping @Sendable () async -> T,
+        then done: @escaping @MainActor (T?) -> Void)
+    {
+        let timeout = self.resumeBeforeQuitTimeout
+        let done = MainRunLoopCallback(done)
+        Task.detached {
+            await done.deliver(Self.value(within: timeout, of: work))
+        }
+    }
+
     private func quitHitProblem(_ problem: QuitProblem) {
-        if self.askAfterQuitProblem(problem) {
-            self.approveQuit()
-        } else {
-            self.quit = .none
+        let quits = self.askAfterQuitProblem(problem)
+        self.settleQuit(quits)
+        if !quits {
             // Show whatever the engine now knows, for example a partial resume.
             self.reconcileWithEngine()
         }
     }
 
-    private func approveQuit() {
-        self.quit = .approved
-        self.terminate()
-    }
-
-    /// Runs `done` once the pause state is no longer resuming (or pausing), checking every few hundred milliseconds.
-    private func waitForSettledPause(_ done: @escaping @MainActor () -> Void) {
-        Task { @MainActor [weak self] in
-            while let self, self.pauseState == .resuming || self.pauseState == .pausing {
-                try? await Task.sleep(for: .milliseconds(200))
-            }
-            done()
-        }
+    private func settleQuit(_ approved: Bool) {
+        self.quit = approved ? .approved : .none
+        let settled = self.quitSettled
+        self.quitSettled = nil
+        settled?(approved)
     }
 
     /// `work`'s result, or nil when it takes longer than `timeout`. The work itself keeps running.
-    static func value<T: Sendable>(
+    nonisolated static func value<T: Sendable>(
         within timeout: TimeInterval,
         of work: @escaping @Sendable () async -> T) async -> T?
     {
@@ -835,14 +1018,18 @@ final class TokenBarAgentsController {
                 }
                 if first { continuation.resume(returning: value) }
             }
-            Task { await finish(work()) }
-            Task {
+            Task.detached { await finish(work()) }
+            Task.detached {
                 try? await Task.sleep(for: .seconds(timeout))
                 finish(nil)
             }
         }
     }
+}
 
+// MARK: - Alerts, notifications and announcements
+
+extension TokenBarAgentsController {
     static func runQuitAlert(_ state: AgentPauseState) -> AgentQuitPrompt.Choice {
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -883,6 +1070,28 @@ final class TokenBarAgentsController {
         alert.runModal()
     }
 
+    static func runLostHelperAlert() -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = DockAgentsText.string("dock_agents_helper_lost_title")
+        alert.informativeText = DockAgentsText.string("dock_agents_helper_lost_message")
+        alert.addButton(withTitle: DockAgentsText.string("dock_agents_helper_lost_keep"))
+        alert.addButton(withTitle: DockAgentsText.string("dock_agents_menu_resume_all"))
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    static func postWaitNotification(
+        _ alert: OrcaWaitAlerts.Alert,
+        isCurrent: @escaping @MainActor () -> Bool)
+    {
+        AppNotifications.shared.post(
+            idPrefix: "orca-agent-waiting",
+            title: alert.title,
+            body: alert.body,
+            isCurrent: isCurrent)
+    }
+
     static func performOnRunLoop(_ action: @escaping @MainActor () -> Void) {
         RunLoop.main.perform(inModes: [.default]) {
             MainActor.assumeIsolated { action() }
@@ -897,6 +1106,23 @@ final class TokenBarAgentsController {
                 .announcement: text,
                 .priority: NSAccessibilityPriorityLevel.medium.rawValue,
             ])
+    }
+}
+
+/// A main-actor callback that background work can call. It goes through the main run loop rather than the main
+/// dispatch queue, so it also arrives while AppKit waits in a modal loop for the reply to a quit.
+private struct MainRunLoopCallback<Value: Sendable>: @unchecked Sendable {
+    private let body: @MainActor (Value) -> Void
+
+    init(_ body: @escaping @MainActor (Value) -> Void) {
+        self.body = body
+    }
+
+    func deliver(_ value: Value) {
+        RunLoop.main.perform(inModes: [.default, .modalPanel]) {
+            MainActor.assumeIsolated { self.body(value) }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 }
 

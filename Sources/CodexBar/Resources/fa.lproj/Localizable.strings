@@ -3187,3 +3187,21 @@
 "Mistral billing budget request failed." = "درخواست بودجهٔ صورتحساب Mistral ناموفق بود.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ صورت‌حساب · %2$d درخواست (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ صورت‌حساب · %2$d درخواست (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "دستیار ایمنی متوقف شد";
+"dock_agents_helper_lost_message" = "عامل‌های شما هنوز متوقف‌اند. اگر Best Dock Energy اکنون از کار بیفتد یا به‌اجبار بسته شود، تا وقتی دوباره بازش کنید متوقف می‌مانند. برنامه همچنان می‌کوشد دستیار را دوباره اجرا کند.";
+"dock_agents_helper_lost_keep" = "متوقف بماند";
+"dock_agents_menu_finished" = "تمام‌شده، هنوز باز نشده (%d)";
+"dock_agents_menu_busiest" = "شلوغ‌ترین لحظه‌ها";
+"dock_agents_menu_busiest_at" = "%1$@ در %2$@";
+"dock_agents_menu_busiest_none" = "چیزی ثبت نشده";
+"dock_agents_menu_busiest_note" = "تا وقتی Best Dock Energy اجرا می‌شود شمرده می‌شود.";
+"dock_agents_menu_usage" = "بیشترین استفاده از این Mac";
+"dock_agents_wait_title" = "یک عامل منتظر شماست";
+"dock_agents_wait_body" = "%1$@. %2$@ در انتظار.";
+"dock_agents_wait_longest" = "طولانی‌ترین انتظار %@ است.";
+"dock_orca_wait_alert_title" = "وقتی عاملی ۵ دقیقه منتظر ماند خبرم کن";
+"dock_orca_wait_alert_subtitle" = "یک اعلان برای هر پرسش یا تأیید، بدون نام فضای کاری. هنگام توقف عامل‌ها اعلانی نمی‌آید.";
+"dock_orca_awake_title" = "بیدار ماندن فقط هنگام کار عامل‌ها";
+"dock_orca_awake_subtitle" = "تا وقتی Orca عامل‌های در حال کار گزارش می‌کند این Mac را بیدار نگه می‌دارد و همین که هیچ‌کدام کار نکنند، در حالت کم‌مصرف، یا با باتری کمتر از 20%% اجازهٔ خواب می‌دهد. نمایشگر همچنان می‌تواند خاموش شود. «%1$@» در تنظیمات «%2$@» تا وقتی عاملی باز باشد روشن می‌ماند، حتی اگر بی‌کار باشد.";

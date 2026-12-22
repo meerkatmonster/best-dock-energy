@@ -3181,3 +3181,21 @@
 "Mistral billing budget request failed." = "Die Anfrage nach dem Mistral-Abrechnungsbudget ist fehlgeschlagen.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ berechnet · %2$d Anfrage (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ berechnet · %2$d Anfragen (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Der Sicherheitshelfer wurde beendet";
+"dock_agents_helper_lost_message" = "Deine Agenten sind weiterhin pausiert. Wenn Best Dock Energy jetzt abstürzt oder sofort beendet wird, bleiben sie pausiert, bis du es wieder öffnest. Es versucht weiter, den Helfer neu zu starten.";
+"dock_agents_helper_lost_keep" = "Pausiert lassen";
+"dock_agents_menu_finished" = "Fertig, noch nicht geöffnet (%d)";
+"dock_agents_menu_busiest" = "Spitzenzeiten";
+"dock_agents_menu_busiest_at" = "%1$@ um %2$@";
+"dock_agents_menu_busiest_none" = "Nichts aufgezeichnet";
+"dock_agents_menu_busiest_note" = "Gezählt, während Best Dock Energy läuft.";
+"dock_agents_menu_usage" = "Lasten diesen Mac am meisten aus";
+"dock_agents_wait_title" = "Ein Agent wartet auf dich";
+"dock_agents_wait_body" = "%1$@. Wartet seit %2$@.";
+"dock_agents_wait_longest" = "Am längsten wartet einer seit %@.";
+"dock_orca_wait_alert_title" = "Benachrichtigen, wenn ein Agent 5 Minuten gewartet hat";
+"dock_orca_wait_alert_subtitle" = "Eine Mitteilung pro Frage oder Freigabe, ohne Namen von Arbeitsbereichen. Keine, solange Agenten pausiert sind.";
+"dock_orca_awake_title" = "Nur wach bleiben, solange Agenten arbeiten";
+"dock_orca_awake_subtitle" = "Hält diesen Mac wach, solange Orca arbeitende Agenten meldet, und lässt ihn schlafen, sobald keiner mehr arbeitet, im Stromsparmodus oder bei unter 20 %% Batterie. Der Bildschirm darf sich ausschalten. „%1$@“ in den Einstellungen unter „%2$@“ bleibt aktiv, solange ein Agent geöffnet ist, auch wenn er nichts tut.";

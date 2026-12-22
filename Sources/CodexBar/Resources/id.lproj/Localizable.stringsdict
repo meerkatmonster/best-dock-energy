@@ -283,5 +283,19 @@
       <string>%d penyedia lagi di menu pemakaian</string>
     </dict>
   </dict>
+  <key>dock_agents_wait_count_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>other</key>
+      <string>%d agen menunggu Anda</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

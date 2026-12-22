@@ -40,6 +40,16 @@ struct TokenBarAgentsTextTests {
                 }
             }
         }
+        // What went wrong with a pause is never left in English.
+        let errors = DockAgentsText.catalog.filter {
+            $0.key.hasPrefix("dock_agents_error_") || $0.key.hasPrefix("dock_agents_engine_")
+        }
+        #expect(errors.count == 11)
+        for language in Self.locales {
+            for (key, english) in errors {
+                #expect(L(key, language: language) != english, "\(language) \(key)")
+            }
+        }
         // Russian picks a different form for one, a few and many.
         let format = L("dock_agents_frozen_count", language: "ru")
         let ru = Locale(identifier: "ru")

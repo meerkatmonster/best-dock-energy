@@ -3183,3 +3183,21 @@
 "Mistral billing budget request failed." = "Mistralの請求予算の取得に失敗しました。";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ 課金 · %2$d リクエスト (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ 課金 · %2$d リクエスト (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "安全用ヘルパーが停止しました";
+"dock_agents_helper_lost_message" = "エージェントは一時停止したままです。いま Best Dock Energy がクラッシュしたり強制終了されたりすると、次に開くまで停止したままになります。ヘルパーの再起動は引き続き試みます。";
+"dock_agents_helper_lost_keep" = "一時停止のままにする";
+"dock_agents_menu_finished" = "完了・未確認 (%d)";
+"dock_agents_menu_busiest" = "最も混み合った時間";
+"dock_agents_menu_busiest_at" = "%1$@（%2$@）";
+"dock_agents_menu_busiest_none" = "記録なし";
+"dock_agents_menu_busiest_note" = "Best Dock Energy の起動中に数えます。";
+"dock_agents_menu_usage" = "この Mac を最も使用中";
+"dock_agents_wait_title" = "エージェントがあなたを待っています";
+"dock_agents_wait_body" = "%1$@。%2$@待機中。";
+"dock_agents_wait_longest" = "最も長いものは %@ 待っています。";
+"dock_orca_wait_alert_title" = "エージェントが 5 分待ったら通知";
+"dock_orca_wait_alert_subtitle" = "質問または承認ごとに 1 回通知します。ワークスペース名は含みません。エージェントの一時停止中は通知しません。";
+"dock_orca_awake_title" = "エージェントの作業中のみスリープを防ぐ";
+"dock_orca_awake_subtitle" = "Orca が作業中のエージェントを報告している間、この Mac をスリープさせません。作業中のものがなくなるか、低電力モードのとき、またはバッテリー残量が 20%% 未満になると、すぐスリープできるようになります。ディスプレイはスリープします。%2$@設定の「%1$@」は、待機中でもエージェントが開いている限り有効です。";

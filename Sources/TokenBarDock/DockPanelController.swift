@@ -776,7 +776,7 @@ public final class DockPanelController {
     /// AGENTS section's accessibility value reads out.
     private func updateCountdownTimer() {
         let agentsNeedTimer = self.snapshot.agents.map { agents in
-            agents.pause != .running || !agents.attention.isEmpty || agents.status == .unreachable
+            agents.pause != .running || !agents.attention.isEmpty || agents.status == .unreachable || agents.isHeldOver
         } ?? false
         let needsTimer = self.isVisible && (agentsNeedTimer || self.snapshot.providers.contains { provider in
             provider.session?.resetsAt != nil || provider.weekly?.resetsAt != nil || provider.updatedAt != nil

@@ -326,3 +326,31 @@ struct AgentActivityRecorderTests {
         #expect(!AgentActivityHistory.isDayKey("2026-1-01"))
     }
 }
+
+// MARK: - Recent days
+
+extension AgentActivityRecorderTests {
+    @Test
+    func `recent days run newest first, keep days without a record, and change nothing`() throws {
+        let recorder = Self.recorder()
+        func day(_ offset: Int) throws -> Date {
+            try #require(Self.calendar.date(byAdding: .day, value: offset, to: Self.morning))
+        }
+        try recorder.record(activeCount: 4, at: day(-8))
+        try recorder.record(activeCount: 9, at: day(-2))
+        try recorder.record(activeCount: 3, at: day(0))
+        let history = recorder.history
+
+        let days = recorder.recentDays(now: Self.morning)
+        #expect(days.count == 7)
+        #expect(days.map(\.date) == days.map(\.date).sorted(by: >))
+        #expect(days.first?.date == Self.calendar.startOfDay(for: Self.morning))
+        #expect(days.map { $0.peak?.count } == [3, nil, 9, nil, nil, nil, nil])
+        #expect(try days[2].peak?.at == day(-2))
+        #expect(recorder.history == history)
+
+        // The clock was turned back: the count stands, its impossible time does not.
+        let earlier = Self.morning.addingTimeInterval(-60)
+        #expect(recorder.recentDays(now: earlier).first?.peak == OrcaAgentsPeak(count: 3, at: nil))
+    }
+}

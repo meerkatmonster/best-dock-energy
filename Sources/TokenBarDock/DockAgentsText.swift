@@ -75,22 +75,11 @@ public enum DockAgentsText {
 
     // MARK: Pause engine wording
 
-    /// The engine's plain-English failure messages, by the key that translates each. A message not listed (a newer
-    /// engine) is shown as it is.
-    static let engineMessageKeys: [String: String] = [
-        "No agents could be paused.": "dock_agents_engine_none_paused",
-        "Some agents could not be paused. Resume restarts the ones that were.": "dock_agents_engine_partial_pause",
-        "Some agents could not be resumed. Choose Resume to try again.": "dock_agents_engine_partial_resume",
-        "Best Dock Energy is still finishing a pause. Choose Resume again in a moment.":
-            "dock_agents_engine_busy_resume",
-        AgentPauseEngine.unreadableMessage: "dock_agents_engine_unreadable",
-        "Best Dock Energy cannot use its record of paused agents safely.": "dock_agents_engine_unsafe",
-    ]
-
-    /// `state` with a failure message in the app's language.
+    /// `state` with a failure message in the app's language. A message the engine does not know is shown as it is.
     public static func localized(_ state: AgentPauseState) -> AgentPauseState {
-        guard case let .failed(message) = state, let key = self.engineMessageKeys[message] else { return state }
-        return .failed(message: self.string(key))
+        guard case let .failed(message) = state,
+              let failure = AgentPauseFailure(rawValue: message) else { return state }
+        return .failed(message: self.string(failure.stringKey))
     }
 
     /// Why a pause was refused, in the app's language.
@@ -212,6 +201,15 @@ public enum DockAgentsText {
         "dock_agents_menu_ended": "Failed or Stopped (%d)",
         "dock_agents_menu_working": "Working (%d)",
         "dock_agents_menu_working_title": "Working",
+        "dock_agents_menu_finished": "Finished, Not Opened Yet (%d)",
+        "dock_agents_menu_busiest": "Busiest Moments",
+        "dock_agents_menu_busiest_at": "%1$@ at %2$@",
+        "dock_agents_menu_busiest_none": "Nothing recorded",
+        "dock_agents_menu_busiest_note": "Counted while Best Dock Energy runs.",
+        "dock_agents_menu_usage": "Using This Mac Most",
+        "dock_agents_wait_title": "An agent is waiting for you",
+        "dock_agents_wait_body": "%1$@. Waiting %2$@.",
+        "dock_agents_wait_longest": "The longest has waited %@.",
         "dock_agents_menu_nothing_needs_you": "Nothing needs you",
         "dock_agents_menu_more": "%d More",
         "dock_agents_menu_open_orca": "Open Orca",
@@ -281,6 +279,10 @@ public enum DockAgentsText {
         "dock_agents_pause_error_title": "Agents were not paused",
         "dock_agents_pause_no_helper": "This build has no safety helper, so it cannot pause agents. "
             + "Package Best Dock Energy to use Pause All Agents.",
+        "dock_agents_helper_lost_title": "The safety helper stopped",
+        "dock_agents_helper_lost_message": "Your agents are still paused. If Best Dock Energy crashes or is forced to "
+            + "quit now, they stay paused until you open it again. It keeps trying to restart the helper.",
+        "dock_agents_helper_lost_keep": "Keep Paused",
     ]
 
     /// Count phrases, in English: the singular and the general form. The count is the only argument; the app's
@@ -296,6 +298,7 @@ public enum DockAgentsText {
         "dock_agents_more_need_attention": ("%d more needs attention", "%d more need attention"),
         "dock_agents_need_you_count": ("%d needs you", "%d need you"),
         "dock_agents_need_attention_count": ("%d needs attention", "%d need attention"),
+        "dock_agents_wait_count_title": ("%d agent is waiting for you", "%d agents are waiting for you"),
         "dock_agents_pause_count": ("Pause %d agent", "Pause %d agents"),
         "dock_agents_pause_for_minutes": ("Pause for %d Minute", "Pause for %d Minutes"),
         "dock_agents_pause_for_hours": ("Pause for %d Hour", "Pause for %d Hours"),

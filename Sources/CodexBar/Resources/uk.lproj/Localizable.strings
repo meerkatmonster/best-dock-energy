@@ -3183,3 +3183,21 @@
 "Mistral billing budget request failed." = "Не вдалося отримати бюджет розрахунків Mistral.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ списано · %2$d запит (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ списано · %2$d запитів (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Захисний помічник зупинився";
+"dock_agents_helper_lost_message" = "Ваші агенти досі призупинені. Якщо Best Dock Energy зараз аварійно завершиться або буде закритий примусово, вони залишаться призупиненими, доки ви не відкриєте його знову. Програма й далі намагається перезапустити помічника.";
+"dock_agents_helper_lost_keep" = "Залишити призупиненими";
+"dock_agents_menu_finished" = "Завершені, ще не відкриті (%d)";
+"dock_agents_menu_busiest" = "Найзавантаженіші моменти";
+"dock_agents_menu_busiest_at" = "%1$@ о %2$@";
+"dock_agents_menu_busiest_none" = "Немає записів";
+"dock_agents_menu_busiest_note" = "Рахується, поки працює Best Dock Energy.";
+"dock_agents_menu_usage" = "Найбільше навантажують цей Mac";
+"dock_agents_wait_title" = "Агент чекає на вас";
+"dock_agents_wait_body" = "%1$@. Чекає %2$@.";
+"dock_agents_wait_longest" = "Найдовше очікування: %@.";
+"dock_orca_wait_alert_title" = "Сповіщати, коли агент чекає 5 хвилин";
+"dock_orca_wait_alert_subtitle" = "Одне сповіщення на кожне запитання чи запит дозволу, без назв робочих просторів. Поки агенти призупинені, сповіщень немає.";
+"dock_orca_awake_title" = "Не засинати, лише поки агенти працюють";
+"dock_orca_awake_subtitle" = "Не дає цьому Mac заснути, поки Orca повідомляє про агентів, що працюють, і дозволяє сон, щойно ніхто не працює, у режимі низького енергоспоживання або коли заряд батареї нижчий за 20 %%. Екран і далі може гаснути. «%1$@» у параметрах «%2$@» діє, поки агент відкритий, навіть якщо він простоює.";

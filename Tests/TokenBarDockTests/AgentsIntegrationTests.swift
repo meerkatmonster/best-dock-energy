@@ -304,21 +304,14 @@ struct AgentsIntegrationTests {
 
     @Test
     func `the engine's failure messages and errors have translatable text`() {
-        #expect(DockAgentsText.engineMessageKeys[AgentPauseEngine.unreadableMessage] == "dock_agents_engine_unreadable")
-        for (english, key) in DockAgentsText.engineMessageKeys {
-            #expect(DockAgentsText.catalog[key] == english, "\(key)")
-            #expect(DockAgentsText.localized(.failed(message: english)) == .failed(message: english))
+        for failure in AgentPauseFailure.allCases {
+            #expect(DockAgentsText.catalog[failure.stringKey] == failure.rawValue)
+            #expect(DockAgentsText.localized(.failed(message: failure.rawValue)) == .failed(message: failure.rawValue))
         }
         let unknown = AgentPauseState.failed(message: "A newer engine's words.")
         #expect(DockAgentsText.localized(unknown) == unknown)
-        let errors: [AgentPauseError] = [
-            .alreadyPaused,
-            .nothingToPause,
-            .journalUnavailable,
-            .recoveryUnavailable,
-            .busy,
-        ]
-        for error in errors {
+        for error in AgentPauseError.allCases {
+            #expect(DockAgentsText.catalog.values.contains(DockAgentsText.message(for: error)), "\(error)")
             #expect(DockAgentsText.message(for: error) == error.errorDescription)
         }
     }

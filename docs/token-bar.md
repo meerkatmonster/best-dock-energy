@@ -315,6 +315,8 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar/TokenBarPaceWarnings.swift` | Pace warnings in a fresh install: the default, the two readings, and no permission request. |
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
+| `Sources/TokenBarDock/OrcaWaitAlerts.swift` | When an agent's wait for you is worth a notification, and its words. |
+| `Sources/CodexBar/TokenBar/TokenBarAgentsAwake.swift`, `Sources/TokenBarDock/SystemPowerState.swift` | "Stay awake only while agents work": when the Mac is kept awake, and the battery and Low Power Mode it depends on. |
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
 | `Tests/CodexBarTests/TokenBarAppGlueTests.swift` | The feature gate, the update-feed check, the usage-menu choice and the app name. |
 | `Tests/CodexBarTests/TokenBarAboutTests.swift` | About's links and strings, the notices, documentation links, and the Homebrew and CLI gates. |
@@ -367,9 +369,11 @@ Hooks in upstream files, to re-check after every upstream merge:
   `TokenBarRenameLaunch.migrateIfNeeded()`, that runs the one-time rename migration (see "The name, and what keeps the
   old one"). Keep that order: the copy that hands over must not hold the lock the clean copy needs, and a second copy
   must not migrate anything. Next, `TokenBarResponseCache.removeAtLaunch()` (see the next entry). Then `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
-  one line at the top of `applicationShouldTerminate` that asks `tokenBarDockCoordinator?.terminationReply()` first,
-  so a deliberate quit while Orca agents are paused can ask to resume them (nil, the default, lets upstream's quit
-  path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`, in a fork
+  in `applicationShouldTerminate`, a call to `tokenBarDockCoordinator?.terminationReply(whenSettled:)` (tests replace
+  it through `tokenBarTerminationReply`) before upstream's quit work, now in `finishBeforeTermination`, so a deliberate
+  quit while Orca agents are paused can ask to resume them. Nil, the default, runs that work at once; when the quit is
+  held open (`.terminateLater`), it runs once the choice has been carried out, and the app replies to AppKit exactly
+  once; and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`, in a fork
   build only one with our own key (packaging removes the feed unless given ours, so even a Developer ID–signed Best Dock
   Energy gets the disabled updater). `SparkleUpdaterController` calls `UpdaterPreferenceSync.applySavedChecks` and
   `TokenBarUpdates.allowedChannels` (see "Signed updates"). `makeUpdaterController` asks
@@ -1181,9 +1185,10 @@ reads or writes the history file. Tests: `Scripts/tokenbar_dock_test.sh --filter
 
 When Orca (`com.stablyai.orca`) is installed, the usage panel gains an AGENTS section: how many of Orca's Claude
 Code and Codex agents are active now, today's peak, and which ones need you. **Settings → Dock → Orca Agents** has
-three switches: **Show Orca agents** (on by default when Orca is installed; saved only once you change it, so
-installing Orca later turns it on), **Include failed and stopped agents** (on by default) and **Highlight the panel
-when agents need you** (on by default; see "The attention highlight" below). The section, its hover previews,
+these switches: **Show Orca agents** (on by default when Orca is installed; saved only once you change it, so
+installing Orca later turns it on), **Include failed and stopped agents** (on by default), **Highlight the panel
+when agents need you** (on by default; see "The attention highlight" below), **Notify me when an agent has waited 5
+minutes** and **Stay awake only while agents work** (both off by default; see their sections below). The section, its hover previews,
 VoiceOver text and both menus follow the app's language.
 
 ### What the section shows
@@ -1258,7 +1263,12 @@ print as `<folder>` in any log or description.
 **The Agents menu** (click the AGENTS section) lists, in this order: the counts and peak (the peak alone while
 paused, because Orca still counts paused agents as working, as in the hover text); agents that need you
 (approvals first, then questions, longest-waiting first); failed or stopped agents you have not looked at in Orca;
-a Working submenu grouped by workspace; then Pause All Agents… (or Resume All Agents), Open Orca and Agent
+a Working submenu grouped by workspace; a **Finished, Not Opened Yet** submenu of agents that finished and that you
+have not looked at in Orca (newest first, without orchestration workers; it never changes the panel's highlight);
+a **Using This Mac Most** submenu with each agent's CPU and memory, busiest first (measured when the menu opens, a
+second or so, and filled in without rebuilding the open menu; not shown while paused); a **Busiest Moments** submenu with each of the last seven days' peak and when it was reached (left out until
+something has been recorded);
+then Pause All Agents… (or Resume All Agents), Open Orca and Agent
 Settings…. It updates while open. Choosing an agent opens it:
 
 | Agent | What Best Dock Energy runs | Lands on |
@@ -1274,6 +1284,32 @@ regular file owned by you or root, and is writable by nobody else; the feed's fa
 off the main thread from `/`, with a fixed argument list, no shell, a 10-second limit and a fixed environment (`PATH`
 set to the system folders, plus `HOME`, `USER`, `LOGNAME`, `TMPDIR` and `LANG`), so no `ORCA_*`, `NODE_OPTIONS` or
 shell setting from wherever Best Dock Energy was started can redirect it. Orca is brought forward afterwards.
+
+### Notifying about a long wait
+
+With **Notify me when an agent has waited 5 minutes** on, Best Dock Energy posts one notification per agent and wait,
+keyed by the agent and when the wait began (`Sources/TokenBarDock/OrcaWaitAlerts.swift`). Agents that become due
+together share one. It names the kind of agent and what it wants, never the workspace, because Orca can derive that
+name from a prompt and notifications show on the lock screen. When Orca does not say when a wait began, it counts from
+the first reading that showed it. Held-over readings and paused agents are never announced, and a notification whose
+agent was answered before delivery is dropped. Polling stops while the display sleeps or the screen is locked, so an
+agent that crosses the limit then is announced once you are back; this does not reach you when you are away. Orca can
+send notifications of its own, so the two may overlap.
+
+### Staying awake while agents work
+
+**Stay awake only while agents work** holds one `PreventUserIdleSystemSleep` assertion ("Best Dock Energy: Orca agents
+are working" in `pmset -g assertions`) while Orca reports an agent working or waiting on its own job. It lets go as soon
+as none is, when agents are paused, when Orca cannot be read, in Low Power Mode, on a battery below 20% (or one that
+cannot be read), when switched off, and when the app quits. The display still sleeps, and closing the lid still sleeps
+the Mac.
+
+It differs from upstream's **Stay Awake** (Settings → Menu), which holds for as long as a local agent process exists,
+even an idle one, and at any battery level. The two are independent; with both on, the Mac stays awake if either says so.
+
+Orca's feed normally stops polling while the display sleeps or the screen is locked. While the assertion is held,
+`TokenBarAgentsAwake` asks for a reading every 30 seconds, or it would never learn that the work had ended, and it lets
+go after three minutes without any. With the option on, a Mac on battery uses more of it while agents work.
 
 ### Pause All Agents
 
@@ -1319,10 +1355,15 @@ What pausing does and does not free:
   - Keep Paused and Quit tells the crash helper to stand down, so the agents stay frozen until Best Dock Energy is opened
     again, which restores PAUSED at launch (a timed pause still ends at its time). If that cannot be recorded, it
     asks before quitting, because the helper would resume the agents.
+  - A restart, shutdown or logout goes on by itself after either choice: Best Dock Energy holds that same quit open
+    while it works, instead of cancelling it and quitting again. Only Cancel and Don't Quit stop it.
   - A second ⌘Q while either is being carried out waits for it. Quitting while agents are resuming waits for the
     resume, then asks only if something stayed frozen.
 - **If Best Dock Energy crashes or is killed** while agents are paused, a small helper the pause started outside Best Dock Energy
   resumes every agent it froze, unless Best Dock Energy is running again within about a minute.
+- **If that helper dies** while agents are paused, Best Dock Energy notices within 30 seconds and starts another. If it
+  cannot, it says so once and offers Keep Paused or Resume All Agents, and keeps trying. Agents are never resumed
+  just because the helper is gone.
 - **If Orca quits** while agents are paused, Best Dock Energy resumes them: quitting Orca ends its agents, but a frozen
   process cannot act on that until it is resumed, so it would otherwise sit frozen in memory for nothing.
 - **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds.
@@ -1391,6 +1432,11 @@ else, reaped and its pid reissued within microseconds.
 
 **Time.** Timed pauses and the helper's one-minute grace run on the boot clock, which counts sleep and ignores
 wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch.
+
+**Whom the helper trusts.** It keeps trusting the Best Dock Energy process it was started for by pid and start time, so
+moving or renaming the app while agents are paused does not look like a crash. A new process that takes the pause
+over must run the same executable or meet the first one's designated code-signing requirement (`PauseOwnerTrust`).
+An ad-hoc signed build has no lasting identity: a *different* ad-hoc build started from another path is not accepted.
 
 The helper's `--journal-dir` option is for tests only (it needs `TOKENBAR_PAUSE_TEST_DIRECTORY=1`).
 

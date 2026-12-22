@@ -189,6 +189,8 @@ final class TokenBarDockCoordinator {
             _ = self.dockSettings.showsOrcaAgents
             _ = self.dockSettings.includesEndedOrcaAgents
             _ = self.dockSettings.highlightsOrcaAttention
+            _ = self.dockSettings.staysAwakeWhileOrcaAgentsWork
+            _ = self.dockSettings.notifiesLongOrcaWaits
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isStarted else { return }
@@ -625,7 +627,9 @@ final class TokenBarDockCoordinator {
             settings: { [dockSettings] in
                 TokenBarAgentsSettings(
                     showsAgents: dockSettings.showsOrcaAgents,
-                    includesEnded: dockSettings.includesEndedOrcaAgents)
+                    includesEnded: dockSettings.includesEndedOrcaAgents,
+                    notifiesLongWaits: dockSettings.notifiesLongOrcaWaits,
+                    staysAwakeWhileWorking: dockSettings.staysAwakeWhileOrcaAgentsWork)
             },
             setShowsAgents: { [dockSettings] in dockSettings.showsOrcaAgents = $0 },
             openSettings: { [weak self] in self?.openSettings() },
@@ -633,8 +637,8 @@ final class TokenBarDockCoordinator {
     }
 
     /// The app's quit path asks here first: nil lets the quit go on.
-    func terminationReply() -> NSApplication.TerminateReply? {
-        self.agents.terminationReply()
+    func terminationReply(whenSettled: @escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply? {
+        self.agents.terminationReply(whenSettled: whenSettled)
     }
 
     // MARK: - Menus

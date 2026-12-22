@@ -156,6 +156,16 @@ struct TokenBarAgentsControllerTests {
         }
     }
 
+    /// Answers for a crash helper that can die while paused.
+    final class HelperCheckingEngine: FakeEngine, AgentPauseHelperChecking, @unchecked Sendable {
+        var health: AgentPauseHelperHealth = .running
+
+        func checkHelper() async -> AgentPauseHelperHealth {
+            self.record("checkHelper")
+            return self.health
+        }
+    }
+
     @MainActor
     final class FakeOrca: TokenBarOrcaOpening {
         var isOrcaInstalled = true
@@ -201,13 +211,22 @@ struct TokenBarAgentsControllerTests {
         var changes = 0
         var quitChoice: AgentQuitPrompt.Choice = .cancel
         var prompts = 0
-        var terminations = 0
+        /// What each quit held open came to, in order: true went ahead.
+        var settled: [Bool] = []
+        var terminations: Int {
+            self.settled.count(where: { $0 })
+        }
+
         var announcements: [String] = []
         var settingsOpened = 0
         var problems: [TokenBarAgentsController.QuitProblem] = []
         var quitAnyway = true
         var pauseErrors: [String] = []
         var canPause = true
+        var lostHelperAlerts = 0
+        var resumesAfterLostHelper = false
+        var waitAlerts: [(alert: OrcaWaitAlerts.Alert, isCurrent: @MainActor () -> Bool)] = []
+        let power = FakePower()
         let workspaces = OrcaWorkspaceDirectory()
         lazy var controller = TokenBarAgentsController(
             feed: self.feed,
@@ -225,17 +244,27 @@ struct TokenBarAgentsControllerTests {
                 self.prompts += 1
                 return self.quitChoice
             },
-            terminate: { [unowned self] in self.terminations += 1 },
             announce: { [unowned self] in self.announcements.append($0) },
             askAfterQuitProblem: { [unowned self] problem in
                 self.problems.append(problem)
                 return self.quitAnyway
             },
             scheduleAfterMenus: { action in Task { @MainActor in action() } },
-            showPauseError: { [unowned self] in self.pauseErrors.append($0) })
+            showPauseError: { [unowned self] in self.pauseErrors.append($0) },
+            askAboutLostHelper: { [unowned self] in
+                self.lostHelperAlerts += 1
+                return self.resumesAfterLostHelper
+            },
+            postWaitAlert: { [unowned self] alert, isCurrent in self.waitAlerts.append((alert, isCurrent)) },
+            awake: self.power.environment)
 
         init(engine: FakeEngine = FakeEngine()) {
             self.engine = engine
+        }
+
+        /// A quit request, as the app's `applicationShouldTerminate` makes it.
+        func quit() -> NSApplication.TerminateReply? {
+            self.controller.terminationReply { [unowned self] in self.settled.append($0) }
         }
     }
 
@@ -389,7 +418,7 @@ struct TokenBarAgentsControllerTests {
 
         #expect(harness.controller.pauseState == .running)
         #expect(harness.pauseErrors == ["Agents could not be paused."])
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
 
         // The engine's own refusals are explained in its words, translated.
         let refusing = FakeEngine()
@@ -552,7 +581,7 @@ struct TokenBarAgentsControllerTests {
     func `quitting while running asks nothing`() {
         let harness = Harness()
         harness.controller.start()
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
         #expect(harness.prompts == 0)
     }
 
@@ -564,7 +593,7 @@ struct TokenBarAgentsControllerTests {
         await Self.settle { harness.controller.pauseState == paused }
 
         harness.quitChoice = .cancel
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateCancel)
         #expect(harness.prompts == 1)
         #expect(!harness.engine.calls.contains("resume"))
         #expect(harness.terminations == 0)
@@ -578,12 +607,12 @@ struct TokenBarAgentsControllerTests {
         await Self.settle { harness.controller.pauseState == paused }
 
         harness.quitChoice = .resumeAndQuit
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.engine.calls.contains("resume"))
         #expect(harness.terminations == 1)
         // The second pass through the quit path goes straight on.
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
         #expect(harness.prompts == 1)
     }
 
@@ -594,7 +623,7 @@ struct TokenBarAgentsControllerTests {
         aware.controller.start()
         await Self.settle { aware.controller.pauseState == paused }
         aware.quitChoice = .keepPausedAndQuit
-        #expect(aware.controller.terminationReply() == .terminateCancel)
+        #expect(aware.quit() == .terminateLater)
         await Self.settle { aware.terminations > 0 }
         #expect(aware.engine.calls.contains("keepPausedForQuit"))
         #expect(!aware.engine.calls.contains("resume"))
@@ -605,10 +634,10 @@ struct TokenBarAgentsControllerTests {
         // An engine that cannot keep agents paused across a quit: the user decides, and Don't Quit stays.
         plain.quitChoice = .keepPausedAndQuit
         plain.quitAnyway = false
-        #expect(plain.controller.terminationReply() == .terminateCancel)
+        #expect(plain.quit() == .terminateLater)
         await Self.settle { !plain.problems.isEmpty }
         #expect(plain.problems == [.keepPausedNotSaved])
-        #expect(plain.terminations == 0)
+        #expect(plain.settled == [false])
         #expect(!plain.engine.calls.contains("resume"))
     }
 
@@ -643,7 +672,7 @@ struct TokenBarAgentsControllerTests {
         #expect(harness.controller.contextMenuItems().map(\.title).contains("Resume All Agents"))
         // A quit now asks first.
         harness.quitChoice = .cancel
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateCancel)
         #expect(harness.prompts == 1)
 
         harness.controller.stop()
@@ -746,7 +775,7 @@ struct TokenBarAgentsControllerTests {
         harness.controller.tick()
         await Self.settle { harness.controller.pauseState == .running }
         #expect(harness.controller.pauseState == .running)
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
     }
 
     @Test
@@ -807,21 +836,21 @@ struct TokenBarAgentsControllerTests {
 
         harness.quitChoice = .resumeAndQuit
         harness.quitAnyway = false
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         // A second quit while the first is being carried out neither asks nor quits.
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { !harness.problems.isEmpty }
         #expect(harness.problems == [.resumeIncomplete])
-        #expect(harness.terminations == 0)
+        #expect(harness.settled == [false])
         #expect(harness.prompts == 1)
         #expect(harness.controller.pauseState == partial)
 
         // Asked again, the user quits anyway.
         harness.quitAnyway = true
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.problems == [.resumeIncomplete, .resumeIncomplete])
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
     }
 
     @Test
@@ -835,7 +864,7 @@ struct TokenBarAgentsControllerTests {
 
         harness.quitChoice = .resumeAndQuit
         harness.quitAnyway = true
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.problems == [.resumeIncomplete])
         #expect(harness.terminations == 1)
@@ -852,7 +881,7 @@ struct TokenBarAgentsControllerTests {
 
         harness.quitChoice = .keepPausedAndQuit
         harness.quitAnyway = true
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.problems == [.keepPausedNotSaved])
         #expect(engine.calls.contains("keepPausedForQuit"))
@@ -869,7 +898,7 @@ struct TokenBarAgentsControllerTests {
 
         harness.controller.resumeAll()
         #expect(harness.controller.pauseState == .resuming)
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         // The resume finished, so the quit went on without a prompt.
         #expect(harness.terminations == 1)
@@ -976,5 +1005,439 @@ extension TokenBarAgentsControllerTests {
         harness.orca.isOrcaRunning = false
         let resume = harness.controller.contextMenuItems().first { $0.title == "Resume All Agents" }
         #expect(resume?.isEnabled == true)
+    }
+}
+
+// MARK: - A crash helper that died
+
+extension TokenBarAgentsControllerTests {
+    /// One tick and the helper check it starts.
+    private static func tick(_ harness: Harness) async {
+        let before = harness.engine.count("checkHelper")
+        harness.controller.tick()
+        await self.settle { harness.engine.count("checkHelper") > before }
+        // The answer, and the alert it may schedule.
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    @Test
+    func `a lost crash helper is reported once, and only the user resumes`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let engine = HelperCheckingEngine(state: paused)
+        let harness = Harness(engine: engine)
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        await Self.tick(harness)
+        engine.health = .rearmed
+        await Self.tick(harness)
+        engine.health = .unknown
+        await Self.tick(harness)
+        #expect(harness.lostHelperAlerts == 0)
+
+        engine.health = .failed
+        await Self.tick(harness)
+        await Self.tick(harness)
+        #expect(harness.lostHelperAlerts == 1)
+        #expect(harness.controller.pauseState == paused)
+        #expect(engine.count("resume") == 0)
+
+        // It came back and died again: worth saying again. This time the user resumes.
+        engine.health = .rearmed
+        await Self.tick(harness)
+        engine.health = .failed
+        harness.resumesAfterLostHelper = true
+        await Self.tick(harness)
+        await Self.settle { harness.controller.pauseState == .running }
+        #expect(harness.lostHelperAlerts == 2)
+        #expect(engine.count("resume") == 1)
+    }
+
+    @Test
+    func `the crash helper is not checked while agents run`() async {
+        let engine = HelperCheckingEngine()
+        let harness = Harness(engine: engine)
+        harness.controller.start()
+        await Self.settle { engine.count("currentState") > 0 }
+        harness.controller.tick()
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(engine.count("checkHelper") == 0)
+    }
+}
+
+// MARK: - Telling the panel
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `an unchanged reading does not redraw the panel, and every visible change does`() {
+        let harness = Harness()
+        harness.controller.start()
+        /// How many times the panel was told about one more reading.
+        func changes(
+            _ agents: [OrcaAgent],
+            status: OrcaFeedStatus = .ready,
+            at seconds: TimeInterval,
+            peak: OrcaAgentsPeak = .none,
+            reading: OrcaAgentMonitor.Reading = .none) -> Int
+        {
+            let before = harness.changes
+            harness.feed.reading = reading
+            harness.feed.send(
+                OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now.addingTimeInterval(seconds)),
+                peak: peak)
+            return harness.changes - before
+        }
+        let working = Self.agent("w", .working)
+        let asking = Self.agent("q", .needsAnswer)
+        #expect(changes([working], at: 0) == 1)
+        // Only the reading's time moved, which a fresh answer does not show.
+        #expect(changes([working], at: 3) == 0)
+        #expect(changes([working, Self.agent("w2", .working)], at: 6) == 1)
+        #expect(changes([working, asking], at: 9) == 1)
+        let peak = OrcaAgentsPeak(count: 4, at: Self.now)
+        #expect(changes([working, asking], at: 12, peak: peak) == 1)
+        #expect(changes([working, asking], at: 15, peak: peak) == 0)
+        let partial = OrcaAgentMonitor.Reading(source: .socket, lastSuccessAt: nil, gap: .agents, isHeldOver: false)
+        #expect(changes([working, asking], at: 18, peak: peak, reading: partial) == 1)
+        // Held over: the panel says how old the list is, so a new date matters.
+        let heldOver = OrcaAgentMonitor.Reading(source: .cli, lastSuccessAt: nil, isHeldOver: true)
+        #expect(changes([working, asking], at: 21, peak: peak, reading: heldOver) == 1)
+        #expect(changes([working, asking], at: 21, peak: peak, reading: heldOver) == 0)
+        #expect(changes([working, asking], at: 81, peak: peak, reading: heldOver) == 1)
+        #expect(changes([], status: .unreachable, at: 90, peak: peak) == 1)
+        #expect(changes([], status: .unreachable, at: 93, peak: peak) == 1)
+    }
+}
+
+// MARK: - A quit held open
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `a quit while agents are resuming can still be cancelled when some stayed frozen`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let harness = Harness(engine: FakeEngine(state: paused))
+        harness.engine.resumeResult = .failed(message: "Some agents could not be resumed.")
+        harness.engine.resumeDelay = .milliseconds(50)
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.controller.resumeAll()
+        harness.quitChoice = .cancel
+        #expect(harness.quit() == .terminateLater)
+        #expect(harness.settled.isEmpty)
+        await Self.settle { !harness.settled.isEmpty }
+        #expect(harness.settled == [false])
+        #expect(harness.prompts == 1)
+        // Cancelled for good: the next quit asks again.
+        #expect(harness.quit() == .terminateCancel)
+        #expect(harness.prompts == 2)
+    }
+
+    /// AppKit waits for the reply in a modal loop. When the quit came in on the main dispatch queue, as this test
+    /// body does, no main-actor task runs until that loop ends, so the choice must be carried out without one.
+    @Test(arguments: [AgentQuitPrompt.Choice.resumeAndQuit, .keepPausedAndQuit])
+    func `a quit settles inside the modal loop that waits for it`(_ choice: AgentQuitPrompt.Choice) async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let harness = Harness(engine: QuitAwareEngine(state: paused))
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.quitChoice = choice
+        #expect(harness.quit() == .terminateLater)
+        #expect(harness.settled.isEmpty, "The answer must never come before the reply")
+        Self.runModalLoop { !harness.settled.isEmpty }
+        #expect(harness.settled == [true])
+    }
+
+    /// Spins the main run loop the way AppKit does while a quit is held open.
+    static func runModalLoop(until condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(10)
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(mode: .modalPanel, before: Date().addingTimeInterval(0.05))
+        }
+    }
+}
+
+// MARK: - Staying awake while agents work
+
+extension TokenBarAgentsControllerTests {
+    /// A power assertion, a battery and a timer that only the test moves.
+    @MainActor
+    final class FakePower {
+        private final class Assertions: @unchecked Sendable {
+            var held: Set<UInt32> = []
+            var acquired: UInt32 = 0
+        }
+
+        private let assertions = Assertions()
+        var state = SystemPowerState(isLowPowerMode: false, isOnBattery: false, batteryPercent: 80)
+        private var onChange: (@MainActor () -> Void)?
+        private var onCheck: (@MainActor () -> Void)?
+
+        var isHeld: Bool {
+            !self.assertions.held.isEmpty
+        }
+
+        var acquisitions: UInt32 {
+            self.assertions.acquired
+        }
+
+        var isObserving: Bool {
+            self.onChange != nil
+        }
+
+        var isChecking: Bool {
+            self.onCheck != nil
+        }
+
+        func change(_ state: SystemPowerState) {
+            self.state = state
+            self.onChange?()
+        }
+
+        func check() {
+            self.onCheck?()
+        }
+
+        var environment: TokenBarAgentsAwake.Environment {
+            let assertions = self.assertions
+            return TokenBarAgentsAwake.Environment(
+                assertion: AgentSessionPowerAssertion(
+                    acquire: {
+                        assertions.acquired += 1
+                        assertions.held.insert(assertions.acquired)
+                        return assertions.acquired
+                    },
+                    release: { assertions.held.remove($0) }),
+                power: { self.state },
+                observePower: { onChange in
+                    self.onChange = onChange
+                    return { self.onChange = nil }
+                },
+                every: { _, action in
+                    self.onCheck = action
+                    return { self.onCheck = nil }
+                })
+        }
+    }
+
+    private static func awakeHarness(engine: FakeEngine = FakeEngine()) -> Harness {
+        let harness = Harness(engine: engine)
+        harness.settings.staysAwakeWhileWorking = true
+        harness.controller.start()
+        return harness
+    }
+
+    @Test
+    func `the mac stays awake exactly while agents work`() {
+        let harness = Self.awakeHarness()
+        #expect(!harness.power.isHeld)
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        #expect(harness.power.isHeld)
+        harness.feed.send(Self.snapshot([Self.agent("w", .monitoring)]))
+        #expect(harness.power.isHeld)
+        #expect(harness.power.acquisitions == 1)
+
+        // Waiting for the user is not work, and neither is an agent that merely exists.
+        harness.feed.send(Self.snapshot([Self.agent("w", .needsAnswer), Self.agent("f", .finished)]))
+        #expect(!harness.power.isHeld)
+        #expect(!harness.power.isChecking)
+        #expect(!harness.power.isObserving)
+
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        #expect(harness.power.isHeld)
+        harness.feed.send(.unavailable(.unreachable, at: Self.now))
+        #expect(!harness.power.isHeld)
+    }
+
+    @Test
+    func `it is off by default, and lets go when switched off or when the app quits`() throws {
+        let off = Harness()
+        off.controller.start()
+        off.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        #expect(off.power.acquisitions == 0)
+
+        for change in [
+            { $0.settings.staysAwakeWhileWorking = false; $0.controller.settingsChanged() },
+            { $0.settings.showsAgents = false; $0.controller.settingsChanged() },
+            { $0.controller.stop() },
+        ] as [@MainActor (Harness) -> Void] {
+            let harness = Self.awakeHarness()
+            harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+            #expect(harness.power.isHeld)
+            change(harness)
+            #expect(!harness.power.isHeld)
+        }
+
+        let suite = "TokenBarAgentsControllerTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true })
+        #expect(!settings.staysAwakeWhileOrcaAgentsWork)
+        settings.staysAwakeWhileOrcaAgentsWork = true
+        #expect(TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true }).staysAwakeWhileOrcaAgentsWork)
+    }
+
+    @Test
+    func `low power mode and a low battery let the mac sleep at once`() {
+        let harness = Self.awakeHarness()
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        func isHeld(lowPower: Bool = false, onBattery: Bool = true, percent: Double?) -> Bool {
+            harness.power.change(SystemPowerState(
+                isLowPowerMode: lowPower, isOnBattery: onBattery, batteryPercent: percent))
+            return harness.power.isHeld
+        }
+        #expect(isHeld(percent: 20))
+        #expect(!isHeld(percent: 19.9))
+        #expect(isHeld(onBattery: false, percent: 5))
+        #expect(!isHeld(lowPower: true, onBattery: false, percent: 100))
+        #expect(isHeld(percent: 80))
+        // A battery that cannot be read counts as an empty one; a desktop Mac has none and is not on one.
+        #expect(!isHeld(percent: nil))
+        #expect(isHeld(onBattery: false, percent: nil))
+    }
+
+    @Test
+    func `pausing agents lets the mac sleep, and resuming them keeps it awake again`() async {
+        let harness = Self.awakeHarness()
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        harness.controller.pause(FakeEngine.samplePlan, duration: .untilResumed)
+        #expect(!harness.power.isHeld)
+        await Self.settle { harness.controller.pauseState.isPaused }
+        // Orca still calls paused agents working.
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        #expect(!harness.power.isHeld)
+        harness.controller.resumeAll()
+        await Self.settle { harness.controller.pauseState == .running }
+        #expect(harness.power.isHeld)
+    }
+
+    /// The feed does not poll while the display sleeps, which this option allows.
+    @Test
+    func `while holding, it asks for readings itself and gives up without any`() {
+        let harness = Self.awakeHarness()
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        let before = harness.feed.refreshes
+        harness.now.addTimeInterval(30)
+        harness.power.check()
+        #expect(harness.feed.refreshes == before + 1)
+        #expect(harness.power.isHeld)
+
+        harness.now.addTimeInterval(180)
+        harness.power.check()
+        #expect(!harness.power.isHeld)
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        #expect(harness.power.isHeld)
+    }
+}
+
+// MARK: - Notifying about a long wait
+
+extension TokenBarAgentsControllerTests {
+    /// A reading this many seconds after `now`. `agent(_:_:)` has been in its state since two minutes before it.
+    private static func send(_ agents: [OrcaAgent], after seconds: TimeInterval, to harness: Harness) {
+        harness.feed.send(OrcaAgentsSnapshot(
+            status: .ready, agents: agents, takenAt: self.now.addingTimeInterval(seconds)))
+    }
+
+    @Test
+    func `a long wait is announced only when switched on, and only while the section shows`() {
+        let harness = Harness()
+        harness.controller.start()
+        let asking = Self.agent("q", .needsAnswer)
+        Self.send([asking], after: 600, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+
+        harness.settings.notifiesLongWaits = true
+        harness.settings.showsAgents = false
+        Self.send([asking], after: 603, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+
+        harness.settings.showsAgents = true
+        Self.send([asking], after: 606, to: harness)
+        Self.send([asking], after: 609, to: harness)
+        #expect(harness.waitAlerts.map(\.alert.body) == ["Codex asks a question. Waiting 12 min."])
+        #expect(harness.waitAlerts.first?.isCurrent() == true)
+    }
+
+    @Test
+    func `nothing is announced for held-over readings or while agents are paused`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 1)
+        let harness = Harness(engine: FakeEngine(state: paused))
+        harness.settings.notifiesLongWaits = true
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+        let asking = Self.agent("q", .needsAnswer)
+        Self.send([asking], after: 600, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+
+        harness.controller.resumeAll()
+        await Self.settle { harness.controller.pauseState == .running }
+        harness.feed.reading = OrcaAgentMonitor.Reading(source: .cli, lastSuccessAt: nil, isHeldOver: true)
+        Self.send([asking], after: 603, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+        harness.feed.reading = .none
+        Self.send([asking], after: 606, to: harness)
+        #expect(harness.waitAlerts.count == 1)
+    }
+
+    @Test
+    func `an answer before delivery drops the notification, and the rest are announced again`() {
+        let harness = Harness()
+        harness.settings.notifiesLongWaits = true
+        harness.controller.start()
+        let first = Self.agent("q1", .needsAnswer)
+        let second = Self.agent("q2", .needsApproval)
+        Self.send([first, second], after: 600, to: harness)
+        #expect(harness.waitAlerts.first?.alert.title == "2 agents are waiting for you")
+        Self.send([second], after: 603, to: harness)
+        #expect(harness.waitAlerts.first?.isCurrent() == false)
+        Self.send([second], after: 606, to: harness)
+        #expect(harness.waitAlerts.map(\.alert.waits.count) == [2, 1])
+        // Switched off before delivery.
+        harness.settings.notifiesLongWaits = false
+        #expect(harness.waitAlerts.last?.isCurrent() == false)
+    }
+
+    @Test
+    func `the wait notification is off until switched on, and the choice is saved`() throws {
+        let suite = "TokenBarAgentsControllerTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true })
+        #expect(!settings.notifiesLongOrcaWaits)
+        settings.notifiesLongOrcaWaits = true
+        #expect(TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true }).notifiesLongOrcaWaits)
+    }
+}
+
+// MARK: - The Agents menu's usage submenu
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `the open agents menu starts with usage being measured, and with fresh figures when there are some`() async {
+        let harness = Harness()
+        harness.controller.start()
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        func usage() -> [String] {
+            let submenu = harness.panel.menus.last?.items.first { $0.title == "Using This Mac Most" }?.submenu
+            return submenu?.items.map(\.title) ?? []
+        }
+        harness.controller.presentAgentsMenu()
+        #expect(usage() == ["Checking agents…"])
+        await Self.settle { harness.controller.plan != nil }
+        #expect(harness.engine.count("plan") == 1)
+
+        // Within five seconds the same plan is used again, and nothing is measured.
+        harness.controller.presentAgentsMenu()
+        #expect(usage().first?.contains("harbor-fix · Claude") == true)
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(harness.engine.count("plan") == 1)
+        // Older figures are not shown as current.
+        harness.now.addTimeInterval(60)
+        harness.controller.presentAgentsMenu()
+        #expect(usage() == ["Checking agents…"])
+        await Self.settle { harness.engine.count("plan") == 2 }
+        #expect(harness.engine.count("plan") == 2)
     }
 }

@@ -3186,3 +3186,21 @@
 "Mistral billing budget request failed." = "Mistral faturalandırma bütçesi isteği başarısız oldu.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ ücretlendirildi · %2$d istek (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ ücretlendirildi · %2$d istek (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Güvenlik yardımcısı durdu";
+"dock_agents_helper_lost_message" = "Ajanların hâlâ duraklatılmış durumda. Best Dock Energy şimdi çökerse veya çıkmaya zorlanırsa, sen yeniden açana kadar duraklatılmış kalırlar. Uygulama yardımcıyı yeniden başlatmayı denemeyi sürdürüyor.";
+"dock_agents_helper_lost_keep" = "Duraklatılmış Bırak";
+"dock_agents_menu_finished" = "Biten, Henüz Açılmayan (%d)";
+"dock_agents_menu_busiest" = "En Yoğun Anlar";
+"dock_agents_menu_busiest_at" = "%1$@, saat %2$@";
+"dock_agents_menu_busiest_none" = "Kayıt yok";
+"dock_agents_menu_busiest_note" = "Best Dock Energy çalışırken sayılır.";
+"dock_agents_menu_usage" = "Bu Mac’i En Çok Kullananlar";
+"dock_agents_wait_title" = "Bir ajan seni bekliyor";
+"dock_agents_wait_body" = "%1$@. %2$@ bekliyor.";
+"dock_agents_wait_longest" = "En uzun bekleyen: %@.";
+"dock_orca_wait_alert_title" = "Bir ajan 5 dakika beklediğinde bildir";
+"dock_orca_wait_alert_subtitle" = "Her soru veya onay için tek bildirim, çalışma alanı adı olmadan. Ajanlar duraklatılmışken bildirim gelmez.";
+"dock_orca_awake_title" = "Yalnızca ajanlar çalışırken uyanık kal";
+"dock_orca_awake_subtitle" = "Orca çalışan ajan bildirdiği sürece bu Mac’i uyanık tutar; hiçbiri çalışmadığında, Düşük Güç Modu’nda veya pil %%20’nin altındayken hemen uyumasına izin verir. Ekran yine de kapanabilir. %2$@ ayarlarındaki “%1$@” ise bir ajan boşta olsa bile açık olduğu sürece etkin kalır.";

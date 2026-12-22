@@ -3151,3 +3151,21 @@
 "Mistral billing budget request failed." = "Mistral 청구 예산 요청에 실패했습니다.";
 "Grok Bot: %@ charged · %d request (%@)" = "Grok Bot: %1$@ 청구 · %2$d회 요청 (%3$@)";
 "Grok Bot: %@ charged · %d requests (%@)" = "Grok Bot: %1$@ 청구 · %2$d회 요청 (%3$@)";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "안전 도우미가 중지됨";
+"dock_agents_helper_lost_message" = "에이전트는 아직 일시 정지되어 있습니다. 지금 Best Dock Energy가 충돌하거나 강제 종료되면 다시 열 때까지 정지된 상태로 남습니다. 앱이 도우미를 다시 시작하려고 계속 시도합니다.";
+"dock_agents_helper_lost_keep" = "일시 정지 유지";
+"dock_agents_menu_finished" = "완료됨, 아직 열지 않음 (%d)";
+"dock_agents_menu_busiest" = "가장 바빴던 순간";
+"dock_agents_menu_busiest_at" = "%1$@ (%2$@)";
+"dock_agents_menu_busiest_none" = "기록 없음";
+"dock_agents_menu_busiest_note" = "Best Dock Energy가 실행 중일 때 셉니다.";
+"dock_agents_menu_usage" = "이 Mac을 가장 많이 사용 중";
+"dock_agents_wait_title" = "에이전트가 기다리고 있습니다";
+"dock_agents_wait_body" = "%1$@. %2$@째 대기 중.";
+"dock_agents_wait_longest" = "가장 오래 기다린 시간은 %@입니다.";
+"dock_orca_wait_alert_title" = "에이전트가 5분 동안 기다리면 알림";
+"dock_orca_wait_alert_subtitle" = "질문이나 승인마다 한 번만 알리며 작업 공간 이름은 표시하지 않습니다. 에이전트가 일시 정지된 동안에는 알리지 않습니다.";
+"dock_orca_awake_title" = "에이전트가 작업하는 동안만 잠자기 방지";
+"dock_orca_awake_subtitle" = "Orca가 작업 중인 에이전트를 보고하는 동안 이 Mac을 깨어 있게 하고, 작업 중인 에이전트가 없거나 저전력 모드이거나 배터리가 20%% 미만이면 바로 잠자기를 허용합니다. 디스플레이는 잠들 수 있습니다. %2$@ 설정의 ‘%1$@’는 에이전트가 쉬고 있어도 열려 있는 동안 계속 켜져 있습니다.";

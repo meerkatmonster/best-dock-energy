@@ -397,5 +397,25 @@
       <string>%d dostawcy więcej w menu użycia</string>
     </dict>
   </dict>
+  <key>dock_agents_wait_count_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>%d agent czeka na Ciebie</string>
+      <key>few</key>
+      <string>%d agenci czekają na Ciebie</string>
+      <key>many</key>
+      <string>%d agentów czeka na Ciebie</string>
+      <key>other</key>
+      <string>%d agenta czeka na Ciebie</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

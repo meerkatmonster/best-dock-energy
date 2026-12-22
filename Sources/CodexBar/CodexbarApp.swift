@@ -460,6 +460,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         application.reply(toApplicationShouldTerminate: shouldTerminate)
     }
 
+    /// Stands in for `TokenBarDockCoordinator.terminationReply(whenSettled:)` in tests.
+    var tokenBarTerminationReply: ((@escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply?)?
+
     #if DEBUG
     func _test_configureSettings(_ settings: SettingsStore) {
         self.settings = settings
@@ -569,8 +572,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !self.isWaitingForConfigPersistence else { return .terminateLater }
-        // Token Bar: asks before quitting while Orca agents are paused.
-        if let reply = self.tokenBarDockCoordinator?.terminationReply() { return reply }
+        // Token Bar: asks before quitting while Orca agents are paused, and holds the quit open until that is done.
+        let settled: @MainActor (Bool) -> Void = { [weak self] approved in
+            guard let self else { return }
+            // Saving below replies by itself when it needs longer.
+            if approved, self.finishBeforeTermination(sender) == .terminateLater { return }
+            self.replyToApplicationShouldTerminate(sender, approved)
+        }
+        let reply = self.tokenBarTerminationReply.map { $0(settled) }
+            ?? self.tokenBarDockCoordinator?.terminationReply(whenSettled: settled)
+        return reply ?? self.finishBeforeTermination(sender)
+    }
+
+    /// Stops the server and saves pending settings; replies to `sender` itself after `.terminateLater`.
+    private func finishBeforeTermination(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let serverStop = self.settings?.httpServer.stopForTermination()
         let save = self.settings?.persistPendingConfigForTermination()
         guard save != nil || serverStop != nil else { return .terminateNow }

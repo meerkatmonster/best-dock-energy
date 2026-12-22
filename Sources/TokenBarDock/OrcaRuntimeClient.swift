@@ -378,6 +378,8 @@ public final class OrcaRuntimeClient: Sendable {
         let maximumSize: Int
         private var buffer = Data()
         private var total = 0
+        /// How much of `buffer`, from its start, is known to hold no line end.
+        private(set) var searchedCount = 0
 
         init(maximumSize: Int) {
             self.maximumSize = maximumSize
@@ -403,15 +405,29 @@ public final class OrcaRuntimeClient: Sendable {
             }
         }
 
+        /// Every complete, non-blank line received so far. Only bytes that arrived since the last call are searched:
+        /// an answer comes in small pieces, and searching it from the start each time costs the square of its size.
         private mutating func takeLines() -> [Data] {
             var lines: [Data] = []
-            while let newline = self.buffer.firstIndex(of: 0x0A) {
-                let line = self.buffer[self.buffer.startIndex..<newline]
-                if line.contains(where: { $0 != 0x20 && $0 != 0x09 && $0 != 0x0D }) {
-                    lines.append(Data(line))
+            var lineStart = 0
+            let from = self.searchedCount
+            self.buffer.withUnsafeBytes { bytes in
+                guard let base = bytes.baseAddress else { return }
+                var position = from
+                while position < bytes.count,
+                      let found = memchr(base + position, 0x0A, bytes.count - position)
+                {
+                    let newline = base.distance(to: UnsafeRawPointer(found))
+                    let line = UnsafeRawBufferPointer(rebasing: bytes[lineStart..<newline])
+                    if line.contains(where: { $0 != 0x20 && $0 != 0x09 && $0 != 0x0D }) {
+                        lines.append(Data(line))
+                    }
+                    lineStart = newline + 1
+                    position = lineStart
                 }
-                self.buffer.removeSubrange(self.buffer.startIndex...newline)
             }
+            if lineStart > 0 { self.buffer.removeFirst(lineStart) }
+            self.searchedCount = self.buffer.count
             return lines
         }
     }

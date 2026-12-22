@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Security
 import TokenBarPauseKit
 
 // MARK: - Token Bar pause helper
@@ -134,20 +135,40 @@ private func resumeNow(_ store: PauseJournalStore) -> Int32 {
 
 // MARK: Watching
 
-/// Resolves owner identities against the live process table, trusting only the same executable as the original owner.
-private struct OwnerTrust {
-    let uid = getuid()
+/// What makes a later process the same app as the original owner: its executable's path, or its signing identity, so
+/// the app is still recognised after it was moved.
+private struct OwnerApp {
     let executable: String
-    let lookup = LiveProcessLookup()
+    /// The original owner's designated requirement; nil when it is unsigned or could not be read.
+    let requirement: SecRequirement?
 
-    func status(_ identity: ProcessIdentity) -> PauseHelperWatch.OwnerStatus {
-        switch self.lookup.liveness(identity, uid: self.uid) {
-        case .gone: return .gone
-        case .unknown: return .unknown
-        case .alive:
-            guard let path = executablePath(identity.pid) else { return .unknown }
-            return path == self.executable ? .alive : .gone
-        }
+    init?(_ owner: Int32) {
+        guard let executable = executablePath(owner) else { return nil }
+        self.executable = executable
+        self.requirement = Self.designatedRequirement(of: owner)
+    }
+
+    func matches(_ identity: ProcessIdentity) -> Bool? {
+        guard let path = executablePath(identity.pid) else { return nil }
+        if path == self.executable { return true }
+        guard let requirement, let code = Self.code(identity.pid) else { return false }
+        return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+    }
+
+    private static func code(_ pid: Int32) -> SecCode? {
+        var code: SecCode?
+        let attributes = [kSecGuestAttributePid: pid] as CFDictionary
+        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess else { return nil }
+        return code
+    }
+
+    private static func designatedRequirement(of pid: Int32) -> SecRequirement? {
+        guard let code = self.code(pid), SecCodeCheckValidity(code, [], nil) == errSecSuccess else { return nil }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return nil }
+        var requirement: SecRequirement?
+        guard SecCodeCopyDesignatedRequirement(staticCode, [], &requirement) == errSecSuccess else { return nil }
+        return requirement
     }
 }
 
@@ -191,14 +212,18 @@ private func watch(_ options: Options, store: PauseJournalStore) -> Int32 {
     // The trusted handshake: the arguments, the owner record on disk and the live process must all agree.
     let owner = ProcessIdentity(pid: pid, startTime: start)
     guard let record = store.readOwner(), record.identity == owner, record.generation == generation,
-          LiveProcessLookup().isAlive(owner, uid: getuid()), let executable = executablePath(pid),
+          LiveProcessLookup().isAlive(owner, uid: getuid()), let app = OwnerApp(pid),
           case let .journal(journal) = store.readJournal(), journal.generation == generation,
           let me = KernelProcessTable.process(getpid())
     else {
         log("the owner, its record and the journal do not agree; not arming")
         return ExitCode.unavailable
     }
-    let trust = OwnerTrust(executable: executable)
+    let lookup = LiveProcessLookup()
+    let trust = PauseOwnerTrust(
+        owner: owner,
+        liveness: { lookup.liveness($0, uid: getuid()) },
+        isSameApp: app.matches)
     var state = PauseHelperWatch(watching: owner)
     let queue = kqueue()
     guard queue >= 0 else {
@@ -214,7 +239,7 @@ private func run(
     _ state: inout PauseHelperWatch,
     store: PauseJournalStore,
     queue: Int32,
-    trust: OwnerTrust,
+    trust: PauseOwnerTrust,
     me: ProcessIdentity) -> Int32
 {
     var failedResumes = 0
