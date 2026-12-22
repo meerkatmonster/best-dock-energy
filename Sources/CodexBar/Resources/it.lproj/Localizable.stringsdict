@@ -328,9 +328,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>d</string>
       <key>one</key>
-      <string>%d agente cancellato</string>
+      <string>%d agente nascosto</string>
       <key>other</key>
-      <string>%d agenti cancellati</string>
+      <string>%d agenti nascosti</string>
     </dict>
   </dict>
 </dict>

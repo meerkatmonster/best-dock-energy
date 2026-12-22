@@ -3307,8 +3307,8 @@
 "tokenbar_codex_install_detail" = "La CLI de Codex no está instalada. Instálala desde https://github.com/openai/codex, ejecuta codex una vez para iniciar sesión y después actualiza.";
 "dock_temp_show_title" = "Mostrar la temperatura de la CPU (usa una interfaz de macOS no documentada)";
 "dock_temp_show_subtitle" = "Mientras esté desactivado, no se leen los sensores de temperatura.";
-"dock_agents_clear_button" = "Borrar";
-"dock_agents_clear_failed" = "Borrar todos los fallidos (%d)";
-"dock_agents_clear_failed_stopped" = "Borrar todos los fallidos y detenidos (%d)";
-"dock_agents_clear_stopped" = "Borrar todos los detenidos (%d)";
+"dock_agents_clear_button" = "Ocultar";
+"dock_agents_clear_failed" = "Ocultar todos los fallidos (%d)";
+"dock_agents_clear_failed_stopped" = "Ocultar todos los fallidos y detenidos (%d)";
+"dock_agents_clear_stopped" = "Ocultar todos los detenidos (%d)";
 "dock_agents_clear_tip" = "Orca los sigue mostrando. Si un agente vuelve a fallar o a detenerse, aparecerá de nuevo.";

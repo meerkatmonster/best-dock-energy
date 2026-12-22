@@ -3310,8 +3310,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI belum terpasang. Pasang dari https://github.com/openai/codex, jalankan codex sekali untuk masuk, lalu segarkan.";
 "dock_temp_show_title" = "Tampilkan suhu CPU (memakai antarmuka macOS yang tidak terdokumentasi)";
 "dock_temp_show_subtitle" = "Selama ini nonaktif, sensor suhu tidak dibaca.";
-"dock_agents_clear_button" = "Hapus";
-"dock_agents_clear_failed" = "Hapus semua yang gagal (%d)";
-"dock_agents_clear_failed_stopped" = "Hapus semua yang gagal dan dihentikan (%d)";
-"dock_agents_clear_stopped" = "Hapus semua yang dihentikan (%d)";
+"dock_agents_clear_button" = "Sembunyikan";
+"dock_agents_clear_failed" = "Sembunyikan semua yang gagal (%d)";
+"dock_agents_clear_failed_stopped" = "Sembunyikan semua yang gagal dan dihentikan (%d)";
+"dock_agents_clear_stopped" = "Sembunyikan semua yang dihentikan (%d)";
 "dock_agents_clear_tip" = "Orca masih menampilkannya. Agen yang gagal atau berhenti lagi akan muncul lagi.";

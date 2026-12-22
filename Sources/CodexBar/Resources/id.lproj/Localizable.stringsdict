@@ -294,7 +294,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>d</string>
       <key>other</key>
-      <string>%d agen dihapus dari tampilan</string>
+      <string>%d agen disembunyikan</string>
     </dict>
   </dict>
 </dict>

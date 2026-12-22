@@ -3310,7 +3310,7 @@
 "dock_temp_show_title" = "Показывать температуру процессора (используется недокументированный интерфейс macOS)";
 "dock_temp_show_subtitle" = "Пока выключено, датчики температуры не опрашиваются.";
 "dock_agents_clear_button" = "Убрать";
-"dock_agents_clear_failed" = "Убрать все со сбоем (%d)";
-"dock_agents_clear_failed_stopped" = "Убрать все со сбоем и остановленные (%d)";
-"dock_agents_clear_stopped" = "Убрать все остановленные (%d)";
+"dock_agents_clear_failed" = "Убрать всех со сбоем (%d)";
+"dock_agents_clear_failed_stopped" = "Убрать всех со сбоем и остановленных (%d)";
+"dock_agents_clear_stopped" = "Убрать всех остановленных (%d)";
 "dock_agents_clear_tip" = "Orca по-прежнему показывает их. Если агент снова даст сбой или остановится, он появится опять.";

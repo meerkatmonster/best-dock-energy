@@ -294,7 +294,7 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>d</string>
       <key>other</key>
-      <string>Đã xóa %d tác tử khỏi bảng</string>
+      <string>Đã ẩn %d tác tử</string>
     </dict>
   </dict>
 </dict>

@@ -287,7 +287,7 @@ public enum DockAgentsText {
         "dock_agents_clear_failed": "Clear All Failed (%d)",
         "dock_agents_clear_failed_stopped": "Clear All Failed and Stopped (%d)",
         "dock_agents_clear_stopped": "Clear All Stopped (%d)",
-        "dock_agents_clear_tip": "Orca still lists them. An agent that fails or stops again shows again.",
+        "dock_agents_clear_tip": "Orca still lists them. If one fails or stops again, it reappears here.",
     ]
 
     /// Count phrases, in English: the singular and the general form. The count is the only argument; the app's
