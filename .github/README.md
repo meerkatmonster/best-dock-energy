@@ -19,10 +19,9 @@ Best Dock Energy is an **unofficial fork of [CodexBar](https://github.com/steipe
 (MIT License). It keeps what CodexBar does in the menu bar and adds the Dock panels. It is not affiliated with,
 endorsed by or supported by CodexBar or its author: please report Best Dock Energy problems here, not upstream.
 
-<!-- TODO(coordinator): add a screenshot of the Dock panels here, saved under docs/ with a name that does not
-     include the product name (for example docs/screenshots/dock-panels.png). Use synthetic or your own usage data,
-     and keep provider logos out of it: no marketing image should carry another company's marks. Then replace this
-     comment with: ![The usage panel and widget strip beside the Dock](/docs/screenshots/dock-panels.png) -->
+![The widget strip and the usage panel at either end of the Dock, drawn with sample data](/docs/screenshots/dock-panels.png)
+
+*Drawn by the app's own code with made-up figures and providers.*
 
 ## Requirements
 

@@ -386,8 +386,13 @@ With only Command Line Tools installed, add `--build-system native` to the `swif
 frames once the first layout has settled. Use `--weekly-only-claude` to preview an omitted session limit
 beside a Codex session with 21% remaining.
 
-`swiftformat` and `swiftlint` are not installed on the original development Mac, so `make check` has not been run
-against the fork's code.
+`swift run --disable-sandbox TokenBarDockDemo --readme-image docs/screenshots/dock-panels.png` draws the README's
+picture again (`Sources/TokenBarDockDemo/ReadmeImage.swift`): the panels' real drawing with made-up figures and
+fictitious providers. It opens no window and reads no screen, Dock, sensor or calendar. Keep it that way: no provider
+logo, desktop or real name belongs in that picture.
+
+`Scripts/install_lint_tools.sh` installs the pinned `swiftformat` and `swiftlint` into `.build/lint-tools/bin`. The
+fork's code is formatted with that SwiftFormat; run both on the files you touch.
 
 ## About, notices and upstream pointers
 
