@@ -110,6 +110,8 @@ enum OrcaFixtures {
     }
 
     static func data(_ object: Any) -> Data {
+        // Fixtures are literals; one that is not JSON is a mistake in the test itself.
+        // swiftlint:disable:next force_try
         try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 
@@ -642,33 +644,38 @@ struct OrcaPsParserTests {
 
     // MARK: State mapping
 
+    struct StateCase: Sendable {
+        var state: String
+        var status: String?
+        var mode: String?
+        var outcome: String?
+        var expected: OrcaAgentState
+    }
+
     @Test(arguments: [
-        ("working", "working", nil, nil, OrcaAgentState.working),
-        ("working", "monitoring", nil, nil, .monitoring),
-        ("working", "working", "monitoring", nil, .monitoring),
-        ("blocked", "permission", nil, nil, .needsApproval),
-        ("waiting", "waiting", nil, nil, .needsAnswer),
-        ("done", "done", nil, "success", .finished),
-        ("done", "done", nil, "failure", .failed),
-        ("done", "interrupted", nil, "interruption", .failed),
-        ("done", "interrupted", nil, "cancellation", .stopped),
-        ("done", "done", nil, "superseded", .stopped),
-        ("done", "done", nil, "unconfirmed", .stopped),
-        ("done", "failed", nil, nil, .failed),
-        ("done", "interrupted", nil, nil, .stopped),
-        ("done", "done", nil, nil, .finished),
-        ("done", "done", nil, "a-new-outcome", .finished),
-        ("sleeping", "done", nil, "success", .unknown),
-    ] as [(String, String?, String?, String?, OrcaAgentState)])
-    func `Orca's states map to Token Bar's`(
-        state: String,
-        status: String?,
-        mode: String?,
-        outcome: String?,
-        expected: OrcaAgentState)
-    {
-        #expect(OrcaPsParser.state(state: state, activityStatus: status, workingMode: mode, outcome: outcome)
-            == expected)
+        StateCase(state: "working", status: "working", expected: .working),
+        StateCase(state: "working", status: "monitoring", expected: .monitoring),
+        StateCase(state: "working", status: "working", mode: "monitoring", expected: .monitoring),
+        StateCase(state: "blocked", status: "permission", expected: .needsApproval),
+        StateCase(state: "waiting", status: "waiting", expected: .needsAnswer),
+        StateCase(state: "done", status: "done", outcome: "success", expected: .finished),
+        StateCase(state: "done", status: "done", outcome: "failure", expected: .failed),
+        StateCase(state: "done", status: "interrupted", outcome: "interruption", expected: .failed),
+        StateCase(state: "done", status: "interrupted", outcome: "cancellation", expected: .stopped),
+        StateCase(state: "done", status: "done", outcome: "superseded", expected: .stopped),
+        StateCase(state: "done", status: "done", outcome: "unconfirmed", expected: .stopped),
+        StateCase(state: "done", status: "failed", expected: .failed),
+        StateCase(state: "done", status: "interrupted", expected: .stopped),
+        StateCase(state: "done", status: "done", expected: .finished),
+        StateCase(state: "done", status: "done", outcome: "a-new-outcome", expected: .finished),
+        StateCase(state: "sleeping", status: "done", outcome: "success", expected: .unknown),
+    ])
+    func `Orca's states map to Token Bar's`(_ test: StateCase) {
+        #expect(OrcaPsParser.state(
+            state: test.state,
+            activityStatus: test.status,
+            workingMode: test.mode,
+            outcome: test.outcome) == test.expected)
     }
 
     @Test

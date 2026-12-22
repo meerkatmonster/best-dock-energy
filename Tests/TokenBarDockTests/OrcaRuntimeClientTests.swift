@@ -135,6 +135,8 @@ final class FakeOrcaRuntime: @unchecked Sendable {
     // MARK: Frames
 
     static func line(_ object: Any) -> Data {
+        // Fixtures are literals; one that is not JSON is a mistake in the test itself.
+        // swiftlint:disable:next force_try
         var data = try! JSONSerialization.data(withJSONObject: object)
         data.append(0x0A)
         return data

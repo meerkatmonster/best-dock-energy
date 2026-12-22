@@ -277,6 +277,8 @@ struct TokenBarCredentialDefaultsTests {
                 }
             }
         }
+        // A counter, not a collection.
+        // swiftlint:disable:next empty_count
         #expect(attempts.count == 0)
     }
 

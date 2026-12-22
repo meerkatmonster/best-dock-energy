@@ -46,11 +46,11 @@ struct TokenBarProviderIconTests {
     }
 
     @Test
-    func `upstream's dashboard gets no official logo URLs`() {
+    func `upstream's dashboard gets no official logo URLs`() throws {
         // Upstream's generated table does not carry the official files, so nothing changes there.
         #expect(TokenBarWebLogos.urls().isEmpty)
         #expect(TokenBarWebLogos.json() == "{}")
-        let html = String(decoding: CLIServeWebUI.response().body, as: UTF8.self)
+        let html = try #require(String(bytes: CLIServeWebUI.response().body, encoding: .utf8))
         #expect(!html.contains("__PROVIDER_LOGO_URLS__"))
         #expect(html.contains("const providerLogoURLs = {};"))
     }
