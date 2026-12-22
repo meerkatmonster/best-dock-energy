@@ -34,6 +34,14 @@ struct ScreenConfettiLifetimeTests {
         }
     }
 
+    /// Without the group SwiftUI gives each of the twelve particle views its own full-screen layer, about 1 GB of
+    /// memory per display while the celebration runs.
+    @Test
+    func `the confetti shares one drawing layer`() {
+        let view = ScreenConfettiOverlayView(origin: .zero, colors: [])
+        #expect(String(reflecting: type(of: view.body)).contains("DrawingGroup"))
+    }
+
     private func advance(y: inout Double, velocity: inout Double, system: VortexSystem, duration: Double) {
         let steps = Int(ceil(duration * 60))
         let delta = duration / Double(steps)

@@ -84,7 +84,7 @@ public final class SystemStatsMonitor {
         let all = SystemStatsSources.all
         let sources = self.readsTemperature ? all : all.subtracting([.temperature, .batteryTemperature])
         queue.async {
-            let first = reader.sample(sources: sources, generation: generation)
+            let first = reader.sample(sources: sources, generation: generation, readsDiskAfresh: true)
             deliver(first)
             guard first.needsSecondReading else { return }
             queue.asyncAfter(deadline: .now() + 1) {
@@ -317,6 +317,8 @@ final class SystemStatsReader: @unchecked Sendable {
         var network: () -> [NetworkCounterSource.InterfaceCounters]?
         var battery: () -> SystemBatteryStatus?
         var disk: () -> (total: UInt64, available: UInt64)?
+        /// Nil, unknown, has the full figure read at every check.
+        var freeDisk: () -> UInt64? = { nil }
         var volume: () -> (volume: Double, isMuted: Bool)?
         var uptime: () -> TimeInterval
 
@@ -334,6 +336,7 @@ final class SystemStatsReader: @unchecked Sendable {
                 network: NetworkCounterSource.read,
                 battery: BatterySource.read,
                 disk: DiskSource.read,
+                freeDisk: DiskSource.readFree,
                 volume: OutputVolumeSource.read,
                 uptime: { ProcessInfo.processInfo.systemUptime })
         }
@@ -348,10 +351,21 @@ final class SystemStatsReader: @unchecked Sendable {
     private var networkStall = NetworkStallDetector()
     private var downPeak = NetworkRatePeak()
     private var upPeak = NetworkRatePeak()
-    private var disk: (reading: (total: UInt64, available: UInt64)?, time: TimeInterval)?
+    private var disk: DiskReading?
 
-    /// Free disk space moves slowly and is the costliest reading, so it is refreshed less often.
-    static let diskRefreshInterval: TimeInterval = 30
+    private struct DiskReading {
+        var space: (total: UInt64, available: UInt64)?
+        /// Free blocks at the time, and when they were last compared.
+        var free: UInt64?
+        var checkedAt: TimeInterval
+        var time: TimeInterval
+    }
+
+    /// Free disk space moves slowly and is by far the costliest reading. Every `diskCheckInterval` the free blocks,
+    /// which cost nothing, say whether it is worth taking again; it is after `diskRefreshInterval` in any case.
+    static let diskCheckInterval: TimeInterval = 30
+    static let diskRefreshInterval: TimeInterval = 600
+    static let diskChange: UInt64 = 500_000_000
 
     init(sensors: Sensors = .live(), maximumRateInterval: TimeInterval = 10) {
         self.sensors = sensors
@@ -367,7 +381,11 @@ final class SystemStatsReader: @unchecked Sendable {
 
     /// Reads `sources`. A new `generation` starts afresh: no baseline or cached reading from an earlier run is
     /// used, so nothing measured before a pause is published after it.
-    func sample(sources: SystemStatsSources = .all, generation: Int = 0) -> SystemStatsSnapshot {
+    func sample(
+        sources: SystemStatsSources = .all,
+        generation: Int = 0,
+        readsDiskAfresh: Bool = false) -> SystemStatsSnapshot
+    {
         if generation != self.generation {
             self.generation = generation
             self.previousTicks = nil
@@ -419,21 +437,32 @@ final class SystemStatsReader: @unchecked Sendable {
             snapshot.battery = self.sensors.battery()
         }
         if sources.contains(.disk) {
-            if let disk = self.disk, now - disk.time < Self.diskRefreshInterval, now >= disk.time {
-                snapshot.diskTotalBytes = disk.reading?.total
-                snapshot.diskAvailableBytes = disk.reading?.available
-            } else {
-                let reading = self.sensors.disk()
-                self.disk = (reading, now)
-                snapshot.diskTotalBytes = reading?.total
-                snapshot.diskAvailableBytes = reading?.available
+            if readsDiskAfresh || self.needsDiskReading(at: now) {
+                let free = self.sensors.freeDisk()
+                self.disk = DiskReading(space: self.sensors.disk(), free: free, checkedAt: now, time: now)
             }
+            snapshot.diskTotalBytes = self.disk?.space?.total
+            snapshot.diskAvailableBytes = self.disk?.space?.available
         }
         if sources.contains(.volume), let output = self.sensors.volume() {
             snapshot.outputVolume = output.volume
             snapshot.isOutputMuted = output.isMuted
         }
         return snapshot
+    }
+
+    private func needsDiskReading(at now: TimeInterval) -> Bool {
+        guard let disk = self.disk, now >= disk.time, now - disk.time < Self.diskRefreshInterval else { return true }
+        guard now - disk.checkedAt >= Self.diskCheckInterval else { return false }
+        self.disk?.checkedAt = now
+        guard let space = disk.space, let before = disk.free, let free = self.sensors.freeDisk() else { return true }
+        if max(free, before) - min(free, before) >= Self.diskChange { return true }
+        /// The space macOS could reclaim can shrink without the free blocks moving. While they alone would give
+        /// another warning colour, or nearly, only the full figure can tell, so the colour never comes late.
+        func level(_ available: UInt64) -> DockUsageLevel {
+            SystemStatsSnapshot(diskTotalBytes: space.total, diskAvailableBytes: available).diskLevel
+        }
+        return level(free - min(free, space.total / 100)) != level(space.available)
     }
 
     private func resetNetwork() {

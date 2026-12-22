@@ -271,18 +271,28 @@ public final class DockCalendarMonitor {
     /// Time-zone, clock and day changes move "today" and "tomorrow" under the events.
     private var timeObservers: [NSObjectProtocol] = []
     private var timer: Timer?
+    /// When the calendars were last read. A wall clock, so time asleep counts.
+    private var lastRead: Date?
+    private let now: () -> Date
 
     /// macOS terminates an app that asks for calendar access without declaring why.
     private static let usageDescriptionKey = "NSCalendarsFullAccessUsageDescription"
     private static let refreshInterval: TimeInterval = 60
+    /// The longest a missed change notification can go unnoticed.
+    static let fullReadInterval: TimeInterval = 15 * 60
 
     public convenience init() {
         self.init(source: .eventKit())
     }
 
-    init(source: DockCalendarSource, notificationCenter: NotificationCenter = .default) {
+    init(
+        source: DockCalendarSource,
+        notificationCenter: NotificationCenter = .default,
+        now: @escaping () -> Date = Date.init)
+    {
         self.source = source
         self.notificationCenter = notificationCenter
+        self.now = now
     }
 
     /// Changes after which the events through tomorrow have to be read again.
@@ -321,7 +331,7 @@ public final class DockCalendarMonitor {
         // Events also age out as time passes, with no notification.
         let timer = Timer(timeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.refresh()
+                self?.minutePassed()
             }
         }
         timer.tolerance = 10
@@ -357,11 +367,28 @@ public final class DockCalendarMonitor {
         }
     }
 
+    /// Drops the events that have ended. Reading the calendars holds up the main thread for some 50 ms, and what was
+    /// read reaches through tomorrow, so they are read again only when access or the day changed, or after a while.
+    func minutePassed() {
+        guard self.isRunning else { return }
+        let now = self.now()
+        guard self.snapshot.access == .granted, self.source.access() == .granted,
+              let lastRead = self.lastRead, (0..<Self.fullReadInterval).contains(now.timeIntervalSince(lastRead)),
+              Calendar.current.isDate(lastRead, inSameDayAs: now)
+        else {
+            self.refresh()
+            return
+        }
+        self.publish(DockCalendarSnapshot(access: .granted, events: self.snapshot.events.filter { $0.end > now }))
+    }
+
     /// Reads the calendars again. Does nothing while stopped.
     public func refresh() {
         guard self.isRunning else { return }
         let access = self.source.access()
-        let events = access == .granted ? self.source.events(Date()) : []
+        let now = self.now()
+        self.lastRead = now
+        let events = access == .granted ? self.source.events(now) : []
         self.publish(DockCalendarSnapshot(access: access, events: events))
     }
 

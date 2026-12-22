@@ -156,6 +156,8 @@ struct ScreenConfettiOverlayView: View {
                     }
                 }
             }
+            // One full-screen layer for all twelve systems instead of one each, about 1 GB per display.
+            .drawingGroup()
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .task {
