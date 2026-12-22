@@ -188,7 +188,9 @@ public struct PauseHelperWatch: Sendable, Equatable {
 
     /// Whether a resume decided earlier still holds for the state found under the transaction lock: the same
     /// generation, and a fresh decision from the same watch state still says resume.
-    public func confirms(
+    ///
+    /// The parameters are the decision to confirm and the inputs of ``step(now:journal:owner:status:)``.
+    public func confirms( // swiftlint:disable:this function_parameter_count
         _ decision: Reason,
         generation: String,
         now: Double,

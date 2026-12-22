@@ -308,6 +308,13 @@ public struct OrcaAgentsPeak: Sendable, Equatable {
         self.at = at
     }
 
+    /// Whether any agent was active at all.
+    var hasAgents: Bool {
+        // A number of agents, not a collection.
+        // swiftlint:disable:next empty_count
+        self.count > 0
+    }
+
     public static let none = OrcaAgentsPeak(count: 0, at: nil)
 }
 

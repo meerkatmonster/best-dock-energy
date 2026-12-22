@@ -138,6 +138,8 @@ public final class AgentActivityRecorder {
         if let last = self.lastReading, last.at <= now, now.timeIntervalSince(last.at) <= Self.maximumReadingGap {
             earliest = max(dayStart, last.at)
             // Midnight passed between the two readings: the agents active then carry into the new day.
+            // The count is a number of agents, not a collection.
+            // swiftlint:disable:next empty_count
             if last.at < dayStart, last.count > 0 {
                 changed = self.history.raise(today, to: last.count, at: dayStart, now: now) || changed
             }

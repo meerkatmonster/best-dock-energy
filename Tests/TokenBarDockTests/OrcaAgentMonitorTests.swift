@@ -358,7 +358,10 @@ struct OrcaAgentMonitorTests {
         harness.transport.defaultSocket = .failed(.socket(.connectionClosed))
         harness.clock.advance(by: 3)
         #expect(harness.monitor.reading == OrcaAgentMonitor.Reading(
-            source: .socket, lastSuccessAt: first, gap: .workspaces, isHeldOver: true,
+            source: .socket,
+            lastSuccessAt: first,
+            gap: .workspaces,
+            isHeldOver: true,
             failure: .socket(.connectionClosed)))
         harness.clock.advance(by: 3)
         // The third failure runs the CLI, which fails too: the list is gone and the count unknown, dated when Orca
@@ -657,7 +660,7 @@ struct OrcaAgentMonitorTests {
 
         // A real child sees exactly that.
         let output = OrcaLiveTransport.run(URL(fileURLWithPath: "/usr/bin/env"), arguments: [])
-        let text = output.map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let text = output.flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
         #expect(text.contains("PATH=/usr/bin:/bin:/usr/sbin:/sbin"))
         #expect(!text.contains("ORCA_"))
         #expect(!text.contains("NODE_OPTIONS"))

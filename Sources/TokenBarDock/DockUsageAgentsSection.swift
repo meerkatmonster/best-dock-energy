@@ -689,7 +689,8 @@ extension DockUsageContentView {
             // Centred on the title's capitals.
             let midY = header.minY - self.headerFont.descender + self.headerFont.capHeight / 2
             self.drawAgentsSymbol(
-                symbol, in: CGRect(origin: CGPoint(x: x, y: midY - symbol.size.height / 2), size: symbol.size),
+                symbol,
+                in: CGRect(origin: CGPoint(x: x, y: midY - symbol.size.height / 2), size: symbol.size),
                 color: color)
             x += symbol.size.width + 3 * scale
         }
@@ -798,8 +799,10 @@ extension DockUsageContentView {
         if let dot {
             let side = (4.5 * scale).rounded()
             let dotRect = CGRect(
-                x: numberX - 3 * scale - side, y: baseline + number.font.capHeight / 2 - side / 2,
-                width: side, height: side)
+                x: numberX - 3 * scale - side,
+                y: baseline + number.font.capHeight / 2 - side / 2,
+                width: side,
+                height: side)
             dot.setFill()
             NSBezierPath(ovalIn: dotRect).fill()
         }

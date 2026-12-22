@@ -176,6 +176,8 @@ private func executablePath(_ pid: Int32) -> String? {
     var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
     let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
     guard length > 0 else { return nil }
+    // Lossy on purpose: a path with invalid UTF-8 still counts as a path.
+    // swiftlint:disable:next optional_data_string_conversion
     return String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }
 

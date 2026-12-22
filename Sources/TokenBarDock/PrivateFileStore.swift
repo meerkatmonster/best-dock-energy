@@ -324,11 +324,13 @@ final class TerminationSaves: @unchecked Sendable {
     @discardableResult
     static func saveAll(url: URL? = nil) -> [CapacitySaveFailure] {
         var failures: [CapacitySaveFailure] = []
-        self.shared.drain(where: { url == nil || $0.url == url }) { pending in
-            if let failure = pending.write() {
-                failures.append(failure)
-            }
-        }
+        self.shared.drain(
+            where: { url == nil || $0.url == url },
+            { pending in
+                if let failure = pending.write() {
+                    failures.append(failure)
+                }
+            })
         return failures
     }
 

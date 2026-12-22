@@ -114,6 +114,8 @@ enum TerminationSignalSender {
         var name = [CChar](repeating: 0, count: 2 * Int(MAXCOMLEN) + 1)
         let nameLength = proc_name(pid, &name, UInt32(name.count))
         let decode: ([CChar], Int32) -> String = { buffer, length in
+            // Lossy on purpose: the log line names the sender as well as it can.
+            // swiftlint:disable:next optional_data_string_conversion
             String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
         }
         switch (nameLength > 0, pathLength > 0) {

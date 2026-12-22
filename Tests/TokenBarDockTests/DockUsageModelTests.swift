@@ -85,8 +85,13 @@ struct DockUsageModelTests {
     func `a missing balance or spend window shows a dash, and the hover text names it`() {
         let window = DockUsageWindow(percentLeft: 30)
         var provider = DockProviderUsage(
-            id: "example", name: "Example", tint: .systemTeal, session: window, updatedAt: Self.now,
-            sessionName: "Spend", weeklyName: "Balance")
+            id: "example",
+            name: "Example",
+            tint: .systemTeal,
+            session: window,
+            updatedAt: Self.now,
+            sessionName: "Spend",
+            weeklyName: "Balance")
         #expect(provider.cell(.weekly, now: Self.now) == .unavailable)
         #expect(provider.cell(.weekly, now: Self.now).showsTrack)
         let summary = DockUsageFormatting.summary(for: DockPanelSnapshot(providers: [provider]), now: Self.now)
@@ -238,13 +243,23 @@ struct DockUsageModelTests {
         let session = DockUsageWindow(percentLeft: 82)
         let snapshot = DockPanelSnapshot(providers: [
             DockProviderUsage(
-                id: "a", name: "Fresh", tint: .systemTeal, session: session,
+                id: "a",
+                name: "Fresh",
+                tint: .systemTeal,
+                session: session,
                 updatedAt: Self.now.addingTimeInterval(-3 * 60)),
             DockProviderUsage(
-                id: "b", name: "Old", tint: .systemTeal, session: session,
+                id: "b",
+                name: "Old",
+                tint: .systemTeal,
+                session: session,
                 updatedAt: Self.now.addingTimeInterval(-19 * 60)),
             DockProviderUsage(
-                id: "c", name: "Failed", tint: .systemTeal, session: session, isStale: true,
+                id: "c",
+                name: "Failed",
+                tint: .systemTeal,
+                session: session,
+                isStale: true,
                 updatedAt: Self.now.addingTimeInterval(-25 * 60)),
             DockProviderUsage(id: "d", name: "Failed early", tint: .systemTeal, isStale: true),
         ])

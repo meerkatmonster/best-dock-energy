@@ -97,13 +97,14 @@ public enum OrcaAgentsMenu {
         menu.autoenablesItems = false
         self.fill(
             menu,
-            snapshot: snapshot,
-            peak: peak,
-            pause: pause,
-            freshness: freshness,
-            includesEnded: includesEnded,
-            usage: usage,
-            busiest: busiest,
+            with: Content(
+                snapshot: snapshot,
+                peak: peak,
+                pause: pause,
+                freshness: freshness,
+                includesEnded: includesEnded,
+                usage: usage,
+                busiest: busiest),
             now: now,
             actions: actions)
         return menu
@@ -126,32 +127,36 @@ public enum OrcaAgentsMenu {
         menu.removeAllItems()
         self.fill(
             menu,
-            snapshot: snapshot,
-            peak: peak,
-            pause: pause,
-            freshness: freshness,
-            includesEnded: includesEnded,
-            usage: usage,
-            busiest: busiest,
+            with: Content(
+                snapshot: snapshot,
+                peak: peak,
+                pause: pause,
+                freshness: freshness,
+                includesEnded: includesEnded,
+                usage: usage,
+                busiest: busiest),
             now: now,
             actions: actions)
     }
 
-    private static func fill(
-        _ menu: NSMenu,
-        snapshot: OrcaAgentsSnapshot,
-        peak: OrcaAgentsPeak,
-        pause: AgentPauseState,
-        freshness: OrcaAgentsMenuFreshness,
-        includesEnded: Bool,
-        usage: OrcaAgentsMenuUsage?,
-        busiest: [OrcaAgentsBusyDay],
-        now: Date,
-        actions: OrcaAgentsMenuActions)
-    {
+    /// What the menu shows.
+    private struct Content {
+        var snapshot: OrcaAgentsSnapshot
+        var peak: OrcaAgentsPeak
+        var pause: AgentPauseState
+        var freshness: OrcaAgentsMenuFreshness
+        var includesEnded: Bool
+        var usage: OrcaAgentsMenuUsage?
+        var busiest: [OrcaAgentsBusyDay]
+    }
+
+    private static func fill(_ menu: NSMenu, with content: Content, now: Date, actions: OrcaAgentsMenuActions) {
+        let snapshot = content.snapshot
+        let pause = content.pause
+        let freshness = content.freshness
         menu.addItem(.sectionHeader(title: DockAgentsText.string("dock_agents_menu_title")))
         for line in self.statusLines(
-            snapshot: snapshot, peak: peak, isSlow: freshness.isSlow, isPaused: pause.isPaused, now: now)
+            snapshot: snapshot, peak: content.peak, isSlow: freshness.isSlow, isPaused: pause.isPaused, now: now)
         {
             menu.addItem(AgentMenuParts.note(line))
         }
@@ -167,7 +172,7 @@ public enum OrcaAgentsMenu {
         if showsAgents {
             let attention = snapshot.attention
             let needsYou = attention.filter(\.state.needsUser)
-            let ended = includesEnded ? attention.filter(\.state.endedBadly) : []
+            let ended = content.includesEnded ? attention.filter(\.state.endedBadly) : []
             if !needsYou.isEmpty {
                 menu.addItem(.separator())
                 menu.addItem(.sectionHeader(title: DockAgentsText.format("dock_agents_menu_needs_you", needsYou.count)))
@@ -197,14 +202,14 @@ public enum OrcaAgentsMenu {
                 menu.addItem(self.finishedItem(finished, now: now, actions: actions))
             }
             // Paused agents use no CPU, so there is nothing to rank.
-            if let usage, pause == .running, !snapshot.agents.isEmpty {
+            if let usage = content.usage, pause == .running, !snapshot.agents.isEmpty {
                 menu.addItem(self.usageItem(usage))
             }
         }
 
-        if busiest.contains(where: { $0.peak != nil }) {
+        if content.busiest.contains(where: { $0.peak != nil }) {
             if !showsAgents { menu.addItem(.separator()) }
-            menu.addItem(self.busiestItem(busiest, now: now))
+            menu.addItem(self.busiestItem(content.busiest, now: now))
         }
 
         menu.addItem(.separator())
@@ -242,7 +247,7 @@ public enum OrcaAgentsMenu {
             return [
                 snapshot.status == .unreachable
                     ? DockAgentsText.string(isSlow ? "dock_agents_menu_slow" : "dock_agents_menu_not_answering") : nil,
-                peak.count > 0 ? peakText.capitalizedFirst : nil,
+                peak.hasAgents ? peakText.capitalizedFirst : nil,
             ].compactMap(\.self)
         }
         switch snapshot.status {
@@ -257,7 +262,7 @@ public enum OrcaAgentsMenu {
         case .notRunning:
             return [
                 DockAgentsText.string("dock_agents_menu_not_running"),
-                peak.count > 0 ? peakText.capitalizedFirst : nil,
+                peak.hasAgents ? peakText.capitalizedFirst : nil,
             ].compactMap(\.self)
         case .formatChanged:
             return [
@@ -289,7 +294,7 @@ public enum OrcaAgentsMenu {
     }
 
     static func peakText(_ peak: OrcaAgentsPeak) -> String {
-        guard let at = peak.at, peak.count > 0 else {
+        guard let at = peak.at, peak.hasAgents else {
             return DockAgentsText.format("dock_agents_menu_peak", peak.count)
         }
         return DockAgentsText.format("dock_agents_menu_peak_at", peak.count, AgentMenuFormatting.time(at))

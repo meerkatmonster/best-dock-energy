@@ -263,8 +263,16 @@ struct AgentsIntegrationTests {
     func `a failed pause draws at sizes without a header`() throws {
         let failed = Self.summary(.ready, pause: .failed(message: ""))
         let rep = try #require(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 120, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            bitmapDataPlanes: nil,
+            pixelsWide: 300,
+            pixelsHigh: 120,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0))
         let context = try #require(NSGraphicsContext(bitmapImageRep: rep))
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
@@ -359,7 +367,9 @@ struct AgentsIntegrationTests {
             OrcaAgentsMenuFreshness(gap: .agents, isHeldOver: false), status: .ready, takenAt: Self.now, now: Self.now)
             == ["Partial list: some agents could not be read"])
         #expect(OrcaAgentsMenu.freshnessLines(
-            OrcaAgentsMenuFreshness(gap: .workspaces, isHeldOver: false), status: .ready, takenAt: Self.now,
+            OrcaAgentsMenuFreshness(gap: .workspaces, isHeldOver: false),
+            status: .ready,
+            takenAt: Self.now,
             now: Self.now) == ["Partial list: some workspaces could not be read"])
     }
 }

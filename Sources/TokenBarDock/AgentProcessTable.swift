@@ -57,6 +57,8 @@ struct SystemAgentProcessInspector: AgentProcessInspecting {
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN)) // PROC_PIDPATHINFO_MAXSIZE
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         guard length > 0 else { return nil }
+        // Lossy on purpose: a path with invalid UTF-8 still counts as a path.
+        // swiftlint:disable:next optional_data_string_conversion
         return String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
@@ -67,6 +69,8 @@ struct SystemAgentProcessInspector: AgentProcessInspecting {
         guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
         var path = info.pvi_cdir.vip_path
         let value = withUnsafeBytes(of: &path) { raw in
+            // Lossy on purpose: a folder name with invalid UTF-8 still counts as a folder.
+            // swiftlint:disable:next optional_data_string_conversion
             String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
         }
         return value.isEmpty ? nil : value

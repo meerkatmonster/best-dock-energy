@@ -148,8 +148,12 @@ struct CapacityAdvisorTests {
         #expect(bucket.demand == 20 * Self.gigabyte)
         // Older history kept only the peaks; their sum stands in, and a new reading starts from it.
         let legacy = CapacityBucket(
-            hour: hour, sampleCount: 1, memoryUsedSum: Double(20 * Self.gigabyte), memoryUsedPeak: 20 * Self.gigabyte,
-            memoryTotal: 24 * Self.gigabyte, swapUsedPeak: 10 * Self.gigabyte)
+            hour: hour,
+            sampleCount: 1,
+            memoryUsedSum: Double(20 * Self.gigabyte),
+            memoryUsedPeak: 20 * Self.gigabyte,
+            memoryTotal: 24 * Self.gigabyte,
+            swapUsedPeak: 10 * Self.gigabyte)
         #expect(legacy.demand == 30 * Self.gigabyte)
         var continued = CapacityHistory(buckets: [legacy])
         continued.record(
@@ -364,8 +368,12 @@ struct CapacityAdvisorTests {
         var history = CapacityHistory()
         let start = CapacityHistory.hourStart(for: Self.now)
         let sample = CapacitySample(
-            memoryUsed: 10 * Self.gigabyte, memoryTotal: 24 * Self.gigabyte, pressure: .warning,
-            swapUsed: Self.gigabyte, diskUsed: 100, diskTotal: 500)
+            memoryUsed: 10 * Self.gigabyte,
+            memoryTotal: 24 * Self.gigabyte,
+            pressure: .warning,
+            swapUsed: Self.gigabyte,
+            diskUsed: 100,
+            diskTotal: 500)
         history.record(sample, at: start.addingTimeInterval(60))
         history.record(
             CapacitySample(memoryUsed: 14 * Self.gigabyte, memoryTotal: 24 * Self.gigabyte, pressure: .critical),
@@ -417,14 +425,31 @@ struct CapacityAdvisorTests {
     func `stored records of one hour combine into one bucket`() {
         let hour = CapacityHistory.hourStart(for: Self.now)
         let first = CapacityBucket(
-            hour: hour, sampleCount: 2, memoryUsedSum: 4, memoryUsedPeak: 3, memoryTotal: 10,
-            pressureElevatedSamples: 1, swapUsedPeak: 5, diskUsed: 20, diskTotal: 100,
-            firstSampleAt: hour.addingTimeInterval(60), lastSampleAt: hour.addingTimeInterval(120),
+            hour: hour,
+            sampleCount: 2,
+            memoryUsedSum: 4,
+            memoryUsedPeak: 3,
+            memoryTotal: 10,
+            pressureElevatedSamples: 1,
+            swapUsedPeak: 5,
+            diskUsed: 20,
+            diskTotal: 100,
+            firstSampleAt: hour.addingTimeInterval(60),
+            lastSampleAt: hour.addingTimeInterval(120),
             swapTrafficBytes: 7)
         let second = CapacityBucket(
-            hour: hour, sampleCount: 3, memoryUsedSum: 6, memoryUsedPeak: 2, memoryTotal: 10,
-            pressureElevatedSamples: 2, pressureCriticalSamples: 1, swapUsedPeak: 1, diskUsed: 30, diskTotal: 100,
-            firstSampleAt: hour.addingTimeInterval(30), lastSampleAt: hour.addingTimeInterval(900))
+            hour: hour,
+            sampleCount: 3,
+            memoryUsedSum: 6,
+            memoryUsedPeak: 2,
+            memoryTotal: 10,
+            pressureElevatedSamples: 2,
+            pressureCriticalSamples: 1,
+            swapUsedPeak: 1,
+            diskUsed: 30,
+            diskTotal: 100,
+            firstSampleAt: hour.addingTimeInterval(30),
+            lastSampleAt: hour.addingTimeInterval(900))
         let history = CapacityHistory(buckets: [first, second])
         #expect(history.buckets.count == 1)
         let merged = history.buckets[0]

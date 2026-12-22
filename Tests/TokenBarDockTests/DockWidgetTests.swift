@@ -527,7 +527,8 @@ struct DockPanelChromeTests {
         let metrics = DockPanelMetrics(tileSize: 52)
         let kinds: [DockWidgetKind] = [.cpu, .memory]
         let view = DockWidgetsContentView(frame: CGRect(
-            x: 0, y: 0,
+            x: 0,
+            y: 0,
             width: DockWidgetLayout.length(for: kinds, metrics: metrics),
             height: metrics.thickness))
         view.metrics = metrics
@@ -589,7 +590,8 @@ struct DockWidgetStripDrawingTests {
     {
         let metrics = DockPanelMetrics(tileSize: 68)
         let view = DockWidgetsContentView(frame: CGRect(
-            x: 0, y: 0,
+            x: 0,
+            y: 0,
             width: DockWidgetLayout.length(for: kinds, metrics: metrics),
             height: metrics.thickness))
         view.metrics = metrics

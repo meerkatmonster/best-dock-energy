@@ -170,6 +170,8 @@ public enum KernelProcessTable {
         var comm = info.kp_proc.p_comm
         let name = withUnsafeBytes(of: &comm) { raw in
             let bytes = raw.prefix { $0 != 0 }
+            // Lossy on purpose: the kernel cuts names at 16 bytes, which can split a character.
+            // swiftlint:disable:next optional_data_string_conversion
             return String(decoding: bytes, as: UTF8.self)
         }
         let start = info.kp_proc.p_starttime
@@ -193,6 +195,8 @@ public enum KernelProcessTable {
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname("kern.bootsessionuuid", &buffer, &size, nil, 0) == 0 else { return .unavailable }
         let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        // Lossy on purpose: only an empty value means there is no boot session.
+        // swiftlint:disable:next optional_data_string_conversion
         let value = String(decoding: bytes, as: UTF8.self)
         return value.isEmpty ? .unavailable : .id(value)
     }
@@ -297,6 +301,8 @@ public enum GuardedSignalOutcome: Sendable, Equatable {
 /// A residual race remains for the first process of each tree, whose parent keeps running. It requires that process to
 /// be killed by someone else, reaped, and its pid reissued within microseconds.
 public enum GuardedSignal {
+    // Each argument is one of the checks a signal depends on, so callers spell them all out.
+    // swiftlint:disable:next function_parameter_count
     public static func send(
         _ signal: PauseSignal,
         to identity: ProcessIdentity,
