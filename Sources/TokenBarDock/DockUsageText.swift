@@ -47,6 +47,7 @@ public enum DockUsageText {
         "dock_usage_pace_runs_out": "At this pace the %1$@ limit runs out in %2$@, %3$@ before it resets.",
         "dock_usage_pace_lasts": "At this pace the %@ limit lasts until it resets.",
         "dock_usage_pace_both_last": "At this pace both limits last until they reset.",
+        "dock_usage_pace_daily": "To make it last, use about %d%% a day.",
         "dock_usage_today": "Today: %@ tokens.",
         "dock_usage_today_cost": "Today: %1$@ tokens, about %2$@ at API prices.",
         "dock_usage_today_partial": "Today: at least %@ tokens.",

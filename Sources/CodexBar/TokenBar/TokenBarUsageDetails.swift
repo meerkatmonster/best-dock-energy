@@ -108,7 +108,7 @@ extension TokenBarUsageDetails {
                 provider: provider, window: window, dataConfidence: snapshot.dataConfidence, now: now)
         }
         return pace.flatMap {
-            self.dockPace($0, window: window, now: now)
+            self.dockPace($0, window: window, now: now, workDays: store.settings.weeklyProgressWorkDays)
         }
     }
 
@@ -129,8 +129,10 @@ extension TokenBarUsageDetails {
         return projection.sourceRateWindow(for: .weekly) == window ? .weekly : slot
     }
 
+    private static let weekMinutes = 7 * 24 * 60
+
     /// Nil when the pace says nothing definite: it neither lasts nor clearly runs out before the reset.
-    static func dockPace(_ pace: UsagePace, window: RateWindow, now: Date) -> DockUsagePace? {
+    static func dockPace(_ pace: UsagePace, window: RateWindow, now: Date, workDays: Int?) -> DockUsagePace? {
         guard let resetsAt = window.resetsAt, resetsAt > now else { return nil }
         if pace.willLastToReset { return DockUsagePace(expectedPercentUsed: pace.expectedUsedPercent) }
         // The same test as the pace warnings, so the panel and a warning never disagree.
@@ -140,7 +142,32 @@ extension TokenBarUsageDetails {
         guard resetsAt.timeIntervalSince(runsOutAt) >= 60 else { return nil }
         return DockUsagePace(
             runsOutAt: runsOutAt,
-            expectedPercentUsed: pace.expectedUsedPercent)
+            expectedPercentUsed: pace.expectedUsedPercent,
+            dailyAllowance: window.windowMinutes == self.weekMinutes
+                ? self.dailyAllowance(
+                    percentLeft: window.remainingPercent,
+                    expectedPercentUsed: pace.expectedUsedPercent,
+                    timeLeft: resetsAt.timeIntervalSince(now),
+                    workDays: workDays)
+                : nil)
+    }
+
+    /// The whole percent to use each day for a week to last. A user who set work days gets it per work day left.
+    /// Nil on the last day, when there is nothing to spread, and when less than one percent a day is left.
+    static func dailyAllowance(
+        percentLeft: Double,
+        expectedPercentUsed: Double,
+        timeLeft: TimeInterval,
+        workDays: Int?) -> Int?
+    {
+        let daysLeft = if let workDays, (2..<7).contains(workDays) {
+            (1 - expectedPercentUsed / 100) * Double(workDays)
+        } else {
+            timeLeft / (24 * 60 * 60)
+        }
+        guard daysLeft > 1, percentLeft.isFinite else { return nil }
+        let allowance = Int((percentLeft / daysLeft).rounded(.down))
+        return allowance >= 1 ? allowance : nil
     }
 
     // MARK: - Today

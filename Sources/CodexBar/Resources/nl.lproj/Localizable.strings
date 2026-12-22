@@ -3316,6 +3316,7 @@
 "dock_usage_pace_runs_out" = "In dit tempo is de limiet ‘%1$@’ over %2$@ op, %3$@ voor de reset.";
 "dock_usage_pace_lasts" = "In dit tempo is de limiet ‘%@’ genoeg tot de reset.";
 "dock_usage_pace_both_last" = "In dit tempo zijn beide limieten genoeg tot de reset.";
+"dock_usage_pace_daily" = "Gebruik ongeveer %d%% per dag om ermee uit te komen.";
 "dock_usage_today" = "Vandaag: %@ tokens.";
 "dock_usage_today_cost" = "Vandaag: %1$@ tokens, ongeveer %2$@ tegen API-prijzen.";
 "dock_usage_today_partial" = "Vandaag: minstens %@ tokens.";

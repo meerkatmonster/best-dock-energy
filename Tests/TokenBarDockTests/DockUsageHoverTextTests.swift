@@ -15,7 +15,8 @@ struct DockUsageHoverTextTests {
         left: Double,
         resetsIn: TimeInterval? = nil,
         runsOutIn: TimeInterval? = nil,
-        lasts: Bool = false) -> DockUsageWindow
+        lasts: Bool = false,
+        daily: Int? = nil) -> DockUsageWindow
     {
         let hasPace = lasts || runsOutIn != nil
         return DockUsageWindow(
@@ -23,7 +24,8 @@ struct DockUsageHoverTextTests {
             resetsAt: resetsIn.map { self.now.addingTimeInterval($0) },
             pace: hasPace ? DockUsagePace(
                 runsOutAt: runsOutIn.map { self.now.addingTimeInterval($0) },
-                expectedPercentUsed: 50) : nil)
+                expectedPercentUsed: 50,
+                dailyAllowance: daily) : nil)
     }
 
     static func codex(
@@ -118,18 +120,19 @@ struct DockUsageHoverTextTests {
     @Test
     func `the limit that runs out first is named with how long before its reset`() {
         let weekly = Self.window(
-            left: 38, resetsIn: 3 * Self.day + 9 * Self.hour, runsOutIn: Self.day + 6 * Self.hour)
+            left: 38, resetsIn: 3 * Self.day + 9 * Self.hour, runsOutIn: Self.day + 6 * Self.hour, daily: 11)
         #expect(Self
             .text(Self.codex(session: Self.window(left: 82, resetsIn: 7200, lasts: true), weekly: weekly)) == """
             Codex: session 82% left (resets in 2 hr), weekly 38% left (resets in 3 days 9 hr). \
             At this pace the weekly limit runs out in 1 day 6 hr, 2 days 3 hr before it resets. \
-            Updated 2 min ago.
+            To make it last, use about 11% a day. Updated 2 min ago.
             """)
-        // Both run out: the sooner one.
+        // Both run out: the sooner one, and no advice that belongs to the other.
         let session = Self.window(left: 10, resetsIn: 7200, runsOutIn: 1800)
         let both = Self.text(Self.codex(session: session, weekly: weekly))
         #expect(both.contains("At this pace the session limit runs out in 30 min, 1 hr 30 min before it resets."))
         #expect(!both.contains("weekly limit runs out"))
+        #expect(!both.contains("a day."))
     }
 
     @Test
@@ -149,7 +152,7 @@ struct DockUsageHoverTextTests {
 
     @Test
     func `there is no forecast from old or failed figures, or once its moment has passed`() {
-        let weekly = Self.window(left: 5, resetsIn: Self.day, runsOutIn: Self.hour)
+        let weekly = Self.window(left: 5, resetsIn: Self.day, runsOutIn: Self.hour, daily: 2)
         var provider = Self.codex(weekly: weekly)
         #expect(Self.text(provider).contains("pace"))
         provider.updatedAt = Self.now.addingTimeInterval(-11 * 60)

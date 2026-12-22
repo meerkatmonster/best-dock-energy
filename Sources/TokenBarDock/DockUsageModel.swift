@@ -46,10 +46,13 @@ public struct DockUsagePace: Equatable, Sendable {
     public var runsOutAt: Date?
     /// How much of the quota an even pace would have used by now, `0...100`.
     public var expectedPercentUsed: Double
+    /// The share of a weekly limit to use each day for it to last until its reset. Nil unless it runs out early.
+    public var dailyAllowance: Int?
 
-    public init(runsOutAt: Date? = nil, expectedPercentUsed: Double) {
+    public init(runsOutAt: Date? = nil, expectedPercentUsed: Double, dailyAllowance: Int? = nil) {
         self.runsOutAt = runsOutAt
         self.expectedPercentUsed = min(100, max(0, expectedPercentUsed.isFinite ? expectedPercentUsed : 0))
+        self.dailyAllowance = dailyAllowance
     }
 }
 
@@ -501,7 +504,8 @@ public enum DockUsageFormatting {
     // MARK: - Pace
 
     /// Whether the limits last at this pace: the one that runs out first, or that those with a forecast last. Empty
-    /// when nothing is known, and for figures that are out of date.
+    /// when nothing is known, and for figures that are out of date. An early end of a weekly limit is followed by
+    /// what to use each day for it to last.
     static func paceSentences(
         for provider: DockProviderUsage,
         in snapshot: DockPanelSnapshot,
@@ -520,11 +524,13 @@ public enum DockUsageFormatting {
         if let runningOut, let runsOutAt = runningOut.pace.runsOutAt {
             // Already past: the figures predate it, and only the next refresh can say more.
             guard runsOutAt > now else { return [] }
-            return [DockUsageText.format(
+            let sentence = DockUsageText.format(
                 "dock_usage_pace_runs_out",
                 runningOut.name,
                 self.wordCountdown(runsOutAt.timeIntervalSince(now)),
-                self.wordCountdown(runningOut.resetsAt.timeIntervalSince(runsOutAt)))]
+                self.wordCountdown(runningOut.resetsAt.timeIntervalSince(runsOutAt)))
+            let daily = runningOut.pace.dailyAllowance.map { DockUsageText.format("dock_usage_pace_daily", $0) }
+            return [sentence] + (daily.map { [$0] } ?? [])
         }
         switch forecasts.count {
         case 0: return []

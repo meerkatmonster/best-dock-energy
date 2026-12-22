@@ -3287,6 +3287,7 @@
 "dock_usage_pace_runs_out" = "이 속도라면 %1$@ 한도가 %2$@ 후, 초기화 %3$@ 전에 소진됩니다.";
 "dock_usage_pace_lasts" = "이 속도라면 %@ 한도가 초기화될 때까지 충분합니다.";
 "dock_usage_pace_both_last" = "이 속도라면 두 한도 모두 초기화될 때까지 충분합니다.";
+"dock_usage_pace_daily" = "초기화까지 쓰려면 하루에 약 %d%%씩 사용하세요.";
 "dock_usage_today" = "오늘: 토큰 %@개.";
 "dock_usage_today_cost" = "오늘: 토큰 %1$@개, API 가격으로 약 %2$@.";
 "dock_usage_today_partial" = "오늘: 토큰 최소 %@개.";

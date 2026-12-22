@@ -160,11 +160,32 @@ struct TokenBarUsageDetailsTests {
         let session = try #require(row.details.sessionPace)
         #expect(session.runsOutAt == Self.now.addingTimeInterval(37.5 * 60))
         #expect(session.expectedPercentUsed == 50)
+        #expect(session.dailyAllowance == nil)
         #expect(row.details.weeklyPace == DockUsagePace(expectedPercentUsed: 50))
         let text = Self.text(row)
         #expect(
             text.contains("At this pace the session limit runs out in 37 min, 1 hr 52 min before it resets."),
             "\(text)")
+        #expect(!text.contains("To make it last"), "\(text)")
+    }
+
+    @Test
+    func `a week that runs out early gets a daily share, by work days where the user set them`() {
+        let snapshot = Self.snapshot(nil, Self.window(used: 62, minutes: 10080, resetsIn: 3.5 * Self.day))
+        let store = Self.store()
+        // 38% over 3.5 days.
+        #expect(Self.row(.claude, snapshot, store: store).details.weeklyPace?.dailyAllowance == 10)
+        #expect(Self.text(Self.row(.claude, snapshot, store: store))
+            .contains("To make it last, use about 10% a day."))
+
+        // Half of five work days left: 40% over 2.5 days.
+        #expect(TokenBarUsageDetails.dailyAllowance(
+            percentLeft: 40, expectedPercentUsed: 50, timeLeft: 3.5 * Self.day, workDays: 5) == 16)
+        // Nothing to spread over the last day, or below one percent a day.
+        #expect(TokenBarUsageDetails.dailyAllowance(
+            percentLeft: 40, expectedPercentUsed: 90, timeLeft: 0.7 * Self.day, workDays: nil) == nil)
+        #expect(TokenBarUsageDetails.dailyAllowance(
+            percentLeft: 2, expectedPercentUsed: 30, timeLeft: 5 * Self.day, workDays: nil) == nil)
     }
 
     @Test
@@ -172,6 +193,7 @@ struct TokenBarUsageDetailsTests {
         let snapshot = Self.snapshot(Self.window(used: 62, minutes: 10080, resetsIn: 3.5 * Self.day))
         let pace = try #require(Self.row(.codex, snapshot, store: Self.store()).details.sessionPace)
         #expect(pace.runsOutAt != nil)
+        #expect(pace.dailyAllowance == 10)
     }
 
     @Test
@@ -202,7 +224,8 @@ struct TokenBarUsageDetailsTests {
                     willLastToReset: false,
                     runOutProbability: probability),
                 window: window,
-                now: Self.now)
+                now: Self.now,
+                workDays: nil)
         }
         #expect(pace(eta: 1800, probability: 0.8) != nil)
         #expect(pace(eta: 1800, probability: 0.3) == nil)

@@ -3317,6 +3317,7 @@
 "dock_usage_pace_runs_out" = "Bei diesem Tempo ist das Limit „%1$@“ in %2$@ aufgebraucht, %3$@ vor dem Reset.";
 "dock_usage_pace_lasts" = "Bei diesem Tempo reicht das Limit „%@“ bis zum Reset.";
 "dock_usage_pace_both_last" = "Bei diesem Tempo reichen beide Limits bis zum Reset.";
+"dock_usage_pace_daily" = "Damit es reicht, etwa %d%% pro Tag nutzen.";
 "dock_usage_today" = "Heute: %@ Tokens.";
 "dock_usage_today_cost" = "Heute: %1$@ Tokens, etwa %2$@ zu API-Preisen.";
 "dock_usage_today_partial" = "Heute: mindestens %@ Tokens.";
