@@ -874,10 +874,11 @@ if [[ "$NOTARIZE" == 1 ]]; then
   DOWNLOADS+=("$FILE_NAME-$VERSION.zip")
 
   if [[ "$DMG" == 1 ]]; then
-    # The app beside its notices and an Applications link, to drag one onto the other.
+    # The app beside its notices and an Applications link, to drag one onto the other. ULMO (LZMA) opens on
+    # macOS 10.15 and later, and is smaller than UDZO.
     ln -s /Applications "$STAGE/share/Applications"
     IMAGE="$STAGE/downloads/$FILE_NAME-$VERSION.dmg"
-    hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE/share" -fs HFS+ -format UDZO "$IMAGE" ||
+    hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE/share" -fs HFS+ -format ULMO "$IMAGE" ||
       die "Unable to create the disk image."
     codesign --force --timestamp --sign "$CODESIGN_ID" "$IMAGE" || die "Unable to sign the disk image."
     codesign --verify --strict "$IMAGE" || die "The disk image's signature does not verify."

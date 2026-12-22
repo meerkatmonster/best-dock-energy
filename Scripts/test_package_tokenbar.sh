@@ -282,7 +282,7 @@ elif tool == "hdiutil":
     assert (folder / "LICENSE.txt").read_text() == "Test licence\n"
     assert (folder / "THIRD_PARTY_NOTICES.txt").read_text() == "Test notices\n"
     assert args[:-1] == ["create", "-volname", "Best Dock Energy", "-srcfolder", str(folder),
-                         "-fs", "HFS+", "-format", "UDZO"], args
+                         "-fs", "HFS+", "-format", "ULMO"], args
     if failure == "hdiutil":
         sys.exit("mock hdiutil failure")
     target.write_text(json.dumps({

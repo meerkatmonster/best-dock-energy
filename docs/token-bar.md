@@ -821,7 +821,8 @@ Apple-silicon Macs; without it the app runs only on the kind of Mac that built i
 
 **What it does:** after the usual signing and checks, it zips the app with `ditto`, submits it with `xcrun notarytool
 submit --wait`, staples and validates the ticket, and requires `spctl -a -t exec -vv` to answer "accepted" with
-source "Notarized Developer ID". The disk image is then made with `hdiutil` from the stapled app, signed with the
+source "Notarized Developer ID". The disk image is then made with `hdiutil` from the stapled app in the ULMO (LZMA)
+format, which macOS 10.15 and later open (the app needs macOS 14) and which is smaller than UDZO, signed with the
 same identity, notarized, stapled and assessed too. If Apple rejects a submission, the script prints
 `notarytool log` for it and stops. Any failure leaves the previous `Best Dock Energy.app` and `dist/` as they were; add
 `TOKENBAR_SKIP_BUILD=1` to try again without rebuilding.
