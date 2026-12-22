@@ -107,6 +107,7 @@ extension UsageStore {
         guard self.settings.predictivePaceWarningNotificationsEnabled else {
             self.predictivePaceWarningNotifiedKeys = Set(
                 self.predictivePaceWarningNotifiedKeys.filter { $0.provider != provider })
+            self.tokenBarPaceWarningConfirmations.removeAll(for: provider)
             return
         }
         guard provider == .codex || provider == .claude else { return }
@@ -132,6 +133,8 @@ extension UsageStore {
                 activeKey: key,
                 notifiedKeys: &self.predictivePaceWarningNotifiedKeys)
 
+            guard self.tokenBarConfirmsPaceWarning(key, pace: candidate.pace, observedAt: snapshot.updatedAt)
+            else { continue }
             guard PredictivePaceWarningNotificationLogic.recordObservation(
                 key: key,
                 pace: candidate.pace,

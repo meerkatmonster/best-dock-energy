@@ -451,6 +451,8 @@ final class UsageStore {
     @ObservationIgnored var quotaLowHookUsage: [QuotaWarningStateKey: Double] = [:]
     @ObservationIgnored var quotaLowHookConfigRevision: Int?
     @ObservationIgnored var predictivePaceWarningNotifiedKeys: Set<PredictivePaceWarningStateKey> = []
+    /// Token Bar: first at-risk readings waiting for a second one. Always empty upstream.
+    @ObservationIgnored var tokenBarPaceWarningConfirmations = TokenBarPaceWarningConfirmations()
     #if DEBUG
     @ObservationIgnored var _test_credentialNotificationPost: ((String, @escaping @MainActor (Bool) -> Void) -> Void)?
     @ObservationIgnored var _test_credentialNotificationRemove: ((String) -> Void)?

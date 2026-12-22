@@ -538,6 +538,8 @@ extension SettingsStore {
         userDefaults: UserDefaults,
         hadPreviousInstallationState: Bool) -> SettingsDefaultsState
     {
+        TokenBarPaceWarnings.noteLaunch(
+            userDefaults: userDefaults, hadPreviousInstallationState: hadPreviousInstallationState)
         let refreshFrequency = Self.loadRefreshFrequency(
             userDefaults: userDefaults,
             hadPreviousInstallationState: hadPreviousInstallationState)
@@ -806,7 +808,8 @@ extension SettingsStore {
                 fallback: true,
                 from: userDefaults),
             predictivePaceWarningNotificationsEnabled: userDefaults.object(
-                forKey: "predictivePaceWarningNotificationsEnabled") as? Bool ?? false,
+                forKey: "predictivePaceWarningNotificationsEnabled") as? Bool
+                ?? TokenBarPaceWarnings.isOnByDefault(userDefaults),
             limitResetNotificationsEnabled: userDefaults.object(
                 forKey: "limitResetNotificationsEnabled") as? Bool ?? false,
             upcomingResetNotificationsEnabled: userDefaults.object(
