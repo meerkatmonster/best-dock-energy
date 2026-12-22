@@ -3319,3 +3319,4 @@
 "dock_usage_today" = "Vandaag: %@ tokens.";
 "dock_usage_today_cost" = "Vandaag: %1$@ tokens, ongeveer %2$@ tegen API-prijzen.";
 "dock_usage_today_partial" = "Vandaag: minstens %@ tokens.";
+"dock_usage_click_hint" = "Klik voor details, rechtsklik voor opties";

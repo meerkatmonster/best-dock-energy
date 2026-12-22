@@ -3321,3 +3321,4 @@
 "dock_usage_today" = "I dag: %@ tokens.";
 "dock_usage_today_cost" = "I dag: %1$@ tokens, ungefär %2$@ till API-priser.";
 "dock_usage_today_partial" = "I dag: minst %@ tokens.";
+"dock_usage_click_hint" = "Klicka för detaljer, högerklicka för alternativ";

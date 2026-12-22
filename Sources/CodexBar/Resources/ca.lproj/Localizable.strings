@@ -3324,3 +3324,4 @@
 "dock_usage_today" = "Avui: %@ tokens.";
 "dock_usage_today_cost" = "Avui: %1$@ tokens, uns %2$@ a preus de l’API.";
 "dock_usage_today_partial" = "Avui: almenys %@ tokens.";
+"dock_usage_click_hint" = "Fes clic per a detalls, clic dret per a opcions";

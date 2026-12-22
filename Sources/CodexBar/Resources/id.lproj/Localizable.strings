@@ -3324,3 +3324,4 @@
 "dock_usage_today" = "Hari ini: %@ token.";
 "dock_usage_today_cost" = "Hari ini: %1$@ token, sekitar %2$@ dengan harga API.";
 "dock_usage_today_partial" = "Hari ini: setidaknya %@ token.";
+"dock_usage_click_hint" = "Klik untuk detail, klik kanan untuk opsi";

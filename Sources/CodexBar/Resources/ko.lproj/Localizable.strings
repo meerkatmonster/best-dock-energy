@@ -3290,3 +3290,4 @@
 "dock_usage_today" = "오늘: 토큰 %@개.";
 "dock_usage_today_cost" = "오늘: 토큰 %1$@개, API 가격으로 약 %2$@.";
 "dock_usage_today_partial" = "오늘: 토큰 최소 %@개.";
+"dock_usage_click_hint" = "클릭하면 세부사항, 오른쪽 클릭하면 옵션";

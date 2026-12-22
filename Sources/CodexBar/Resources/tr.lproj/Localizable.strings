@@ -3325,3 +3325,4 @@
 "dock_usage_today" = "Bugün: %@ token.";
 "dock_usage_today_cost" = "Bugün: %1$@ token, API fiyatlarıyla yaklaşık %2$@.";
 "dock_usage_today_partial" = "Bugün: en az %@ token.";
+"dock_usage_click_hint" = "Ayrıntılar için tıklayın, seçenekler için sağ tıklayın";

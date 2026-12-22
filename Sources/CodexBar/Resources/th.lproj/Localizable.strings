@@ -3324,3 +3324,4 @@
 "dock_usage_today" = "วันนี้: %@ โทเค็น";
 "dock_usage_today_cost" = "วันนี้: %1$@ โทเค็น ประมาณ %2$@ ตามราคา API";
 "dock_usage_today_partial" = "วันนี้: อย่างน้อย %@ โทเค็น";
+"dock_usage_click_hint" = "คลิกเพื่อดูรายละเอียด คลิกขวาเพื่อดูตัวเลือก";

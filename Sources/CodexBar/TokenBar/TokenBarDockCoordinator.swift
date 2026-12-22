@@ -44,6 +44,8 @@ final class TokenBarDockCoordinator {
     private var isStarted = false
     /// Whether Token Bar may use Accessibility to follow the Dock, and when to ask for it.
     private let accessibility: DockAccessibilityMonitor
+    /// Set once the user has opened a menu from the usage panel, after which its hover text stops explaining clicks.
+    private static let usageMenuOpenedKey = "tokenBarDockUsageMenuOpened"
     /// Off unless set: records each step of a panel click to `~/Library/Logs/Best Dock Energy/dock-click-trace.log`.
     private static let clickTracingKey = "tokenBarDockClickTracing"
     private lazy var clickTraceLog = DockTraceLog()
@@ -87,6 +89,8 @@ final class TokenBarDockCoordinator {
         self.usagePanel.menuProvider = { [weak self] in
             self?.makeContextMenu(for: .usage)
         }
+        self.usagePanel.showsClickHint = !self.defaults.bool(forKey: Self.usageMenuOpenedKey)
+        self.usagePanel.onMenuOpened = { [weak self] in self?.noteUsageMenuOpened() }
 
         self.statsPanel.onClick = { [weak self] in
             self?.presentWidgetsMenu()
@@ -511,6 +515,12 @@ final class TokenBarDockCoordinator {
 
     private static let usageMenuReopenLimit = 1
 
+    private func noteUsageMenuOpened() {
+        guard self.usagePanel.showsClickHint else { return }
+        self.usagePanel.showsClickHint = false
+        self.defaults.set(true, forKey: Self.usageMenuOpenedKey)
+    }
+
     /// Shows the usage menu above the panel until it closes. Nil when there was nothing to show.
     private func popUpUsageMenu(for clicked: UsageProvider?) -> (popUp: DockMenuPopUpResult, cancelledByApp: Bool)? {
         guard let statusController = self.statusController,
@@ -524,6 +534,7 @@ final class TokenBarDockCoordinator {
         guard menu.numberOfItems > 0 else {
             let opened = statusController.openMenuBarMenuForDockPanel(for: clicked)
             DockClickTrace.log("presentUsageMenu empty menu; menuBarFallback=\(opened ? "opened" : "unavailable")")
+            if opened { self.noteUsageMenuOpened() }
             return nil
         }
         var cancelledByApp = false

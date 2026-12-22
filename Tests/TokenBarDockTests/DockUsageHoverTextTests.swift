@@ -4,7 +4,7 @@ import Testing
 @testable import TokenBarDock
 
 /// What the usage panel's hover text and VoiceOver value say beyond the figures: missing limits, missing figures,
-/// the pace, a tighter model limit and today's use.
+/// the pace, a tighter model limit, today's use, and how to use the panel.
 @MainActor
 struct DockUsageHoverTextTests {
     static let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -196,5 +196,32 @@ struct DockUsageHoverTextTests {
         missing.notice = nil
         missing.isStale = true
         #expect(Self.text(missing) == "Codex: Couldn't get usage. Click for details. Today: 84M tokens.")
+    }
+
+    // MARK: - How to use the panel
+
+    @Test
+    func `the click hint ends the hover text until it is switched off, and never the accessibility value`() {
+        let hint = "\nClick for details, right-click for options"
+        let view = DockUsagePanelLayoutTests.view(tiles: 2)
+        #expect(view.accessibilityHelp() == "Click for details")
+        #expect(view.toolTip?.contains(hint) == false)
+        view.showsClickHint = true
+        #expect(view.toolTip?.hasSuffix(hint) == true)
+        #expect((view.accessibilityValue() as? String)?.contains("Click for details") == false)
+
+        // With the AGENTS section each part has its own text; only the figures' part ends with the hint.
+        view.snapshot.agents = DockAgentsSummary(
+            status: .ready,
+            activeCount: 2,
+            peakToday: 3,
+            peakAt: nil,
+            attention: [],
+            pause: .running,
+            takenAt: Self.now)
+        #expect(view.toolTipText(for: .usage).hasSuffix(hint))
+        #expect(!view.toolTipText(for: .agents).contains(hint))
+        view.showsClickHint = false
+        #expect(!view.toolTipText(for: .usage).contains(hint))
     }
 }

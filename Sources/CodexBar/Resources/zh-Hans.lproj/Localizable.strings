@@ -3314,3 +3314,4 @@
 "dock_usage_today" = "今天：%@ 个令牌。";
 "dock_usage_today_cost" = "今天：%1$@ 个令牌，按 API 价格约 %2$@。";
 "dock_usage_today_partial" = "今天：至少 %@ 个令牌。";
+"dock_usage_click_hint" = "点按查看详情，右键点按查看选项";

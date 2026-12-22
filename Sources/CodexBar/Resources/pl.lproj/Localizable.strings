@@ -3326,3 +3326,4 @@
 "dock_usage_today" = "Dzisiaj: %@ tokenów.";
 "dock_usage_today_cost" = "Dzisiaj: %1$@ tokenów, około %2$@ po cenach API.";
 "dock_usage_today_partial" = "Dzisiaj: co najmniej %@ tokenów.";
+"dock_usage_click_hint" = "Kliknij, aby zobaczyć szczegóły; kliknij prawym przyciskiem, aby zobaczyć opcje";

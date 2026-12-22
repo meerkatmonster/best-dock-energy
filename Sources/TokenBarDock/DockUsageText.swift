@@ -50,6 +50,7 @@ public enum DockUsageText {
         "dock_usage_today": "Today: %@ tokens.",
         "dock_usage_today_cost": "Today: %1$@ tokens, about %2$@ at API prices.",
         "dock_usage_today_partial": "Today: at least %@ tokens.",
+        "dock_usage_click_hint": "Click for details, right-click for options",
     ]
 
     /// Count phrases in English, singular and general. The app's plural table holds each language's forms.

@@ -31,6 +31,11 @@ final class DockUsageContentView: DockPanelContentView {
         didSet { if self.neutralAttentionAccents != oldValue { self.needsDisplay = true } }
     }
 
+    /// Ends the hover text with how to use the panel, until the user has opened a menu from it once.
+    var showsClickHint = false {
+        didSet { if self.showsClickHint != oldValue { self.refreshDescription() } }
+    }
+
     /// Injectable clock for the pause timer, the reminder and the previews.
     var now: () -> Date = Date.init
 
@@ -63,6 +68,17 @@ final class DockUsageContentView: DockPanelContentView {
         let usage = self.usageDescription(now: now)
         guard let agents else { return usage }
         return usage + "\n" + DockAgentsFormatting.summary(for: agents, now: now)
+    }
+
+    /// The help says what a click does, as on the widget strip. The hover hint stays out of the accessibility value,
+    /// so VoiceOver, which has the panel's actions, does not hear it twice.
+    override func refreshDescription() {
+        super.refreshDescription()
+        self.setAccessibilityHelp(DockWidgetText.string("dock_widget_strip_click_for_details"))
+    }
+
+    private func addingClickHint(to text: String) -> String {
+        self.showsClickHint ? text + "\n" + DockUsageText.string("dock_usage_click_hint") : text
     }
 
     /// The figures in words, and how many providers the panel has no room for.
@@ -250,7 +266,7 @@ final class DockUsageContentView: DockPanelContentView {
         self.toolTipParts = [:]
         let regions = self.toolTipRegions
         guard !regions.isEmpty else {
-            super.applyToolTips(description: description)
+            super.applyToolTips(description: self.addingClickHint(to: description))
             return
         }
         for region in regions {
@@ -261,7 +277,8 @@ final class DockUsageContentView: DockPanelContentView {
 
     /// The preview for one part of the panel, built when AppKit asks so ages are current.
     func toolTipText(for part: DockUsageToolTipPart) -> String {
-        self.withAccessibilityNotice(self.partDescription(for: part))
+        let text = self.withAccessibilityNotice(self.partDescription(for: part))
+        return part == .usage ? self.addingClickHint(to: text) : text
     }
 
     private func partDescription(for part: DockUsageToolTipPart) -> String {

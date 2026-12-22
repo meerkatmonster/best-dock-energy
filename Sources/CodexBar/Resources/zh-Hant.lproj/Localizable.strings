@@ -3300,3 +3300,4 @@
 "dock_usage_today" = "今天：%@ 個權杖。";
 "dock_usage_today_cost" = "今天：%1$@ 個權杖，依 API 價格約 %2$@。";
 "dock_usage_today_partial" = "今天：至少 %@ 個權杖。";
+"dock_usage_click_hint" = "按一下以檢視詳細資訊，按右鍵以檢視選項";
