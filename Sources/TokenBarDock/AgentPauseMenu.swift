@@ -48,7 +48,11 @@ public enum AgentPauseMenu {
     {
         let menu = NSMenu(title: DockAgentsText.string("dock_agents_pause_title"))
         menu.autoenablesItems = false
-        self.fill(menu, state: state, plan: plan, now: now, unavailableReason: unavailableReason, actions: actions)
+        self.fill(
+            menu,
+            with: Content(state: state, plan: plan, unavailableReason: unavailableReason),
+            now: now,
+            actions: actions)
         return menu
     }
 
@@ -62,24 +66,28 @@ public enum AgentPauseMenu {
         actions: AgentPauseMenuActions)
     {
         menu.removeAllItems()
-        self.fill(menu, state: state, plan: plan, now: now, unavailableReason: unavailableReason, actions: actions)
+        self.fill(
+            menu,
+            with: Content(state: state, plan: plan, unavailableReason: unavailableReason),
+            now: now,
+            actions: actions)
     }
 
-    private static func fill(
-        _ menu: NSMenu,
-        state: AgentPauseState,
-        plan: AgentPausePlan?,
-        now: Date,
-        unavailableReason: String?,
-        actions: AgentPauseMenuActions)
-    {
-        switch state {
+    /// What the menu shows.
+    private struct Content {
+        var state: AgentPauseState
+        var plan: AgentPausePlan?
+        var unavailableReason: String?
+    }
+
+    private static func fill(_ menu: NSMenu, with content: Content, now: Date, actions: AgentPauseMenuActions) {
+        switch content.state {
         case .running:
-            self.addPlan(plan, to: menu, unavailableReason: unavailableReason, actions: actions)
+            self.addPlan(content.plan, to: menu, unavailableReason: content.unavailableReason, actions: actions)
         case .paused, .failed:
-            self.addResume(state, to: menu, now: now, actions: actions)
+            self.addResume(content.state, to: menu, now: now, actions: actions)
         case .pausing, .resuming:
-            menu.addItem(AgentMenuParts.note(self.statusLine(state, now: now) ?? ""))
+            menu.addItem(AgentMenuParts.note(self.statusLine(content.state, now: now) ?? ""))
         }
         AgentMenuParts.layOutReadOnlyItems(in: menu)
     }
