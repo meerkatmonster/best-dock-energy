@@ -31,6 +31,14 @@ final class DockUsageContentView: DockPanelContentView {
         didSet { if self.neutralAttentionAccents != oldValue { self.needsDisplay = true } }
     }
 
+    /// Outlines the Clear control, for Increase Contrast.
+    var increasesContrast = false {
+        didSet { if self.increasesContrast != oldValue { self.needsDisplay = true } }
+    }
+
+    /// The section's title and Clear's word, which decide where Clear goes. Tests give other languages' words.
+    var sectionWord: (String) -> String = DockAgentsText.string
+
     /// Injectable clock for the pause timer, the reminder and the previews.
     var now: () -> Date = Date.init
 
@@ -42,6 +50,12 @@ final class DockUsageContentView: DockPanelContentView {
     /// What a press that began on the Clear control clears: what was on screen then, whatever arrives before release.
     /// Nil while no press is on it.
     private var pressedClearable: [OrcaAgent]?
+    /// Where that press may be released to clear; sliding off cancels it.
+    private var pressedClearRect: CGRect?
+    private var isPointerOffPressedClear = false {
+        didSet { if self.isPointerOffPressedClear != oldValue { self.needsDisplay = true } }
+    }
+
     /// Between a mouse press and the end of its release.
     private var isMouseClick = false
     /// What each hover-preview rectangle stands for, by the tag AppKit returned.
@@ -172,7 +186,7 @@ final class DockUsageContentView: DockPanelContentView {
         if self.handleAccessibilityNoticeClick(at: point) { return }
         if let onAgentsClick, let pressed = self.pressedClearable {
             // Nothing on screen when the press began: the control had not been drawn yet, so nothing was chosen.
-            guard !pressed.isEmpty else { return }
+            guard !pressed.isEmpty, !self.isPointerOffPressedClear else { return }
             DockClickTrace.log("agentsClick target=clearButton")
             onAgentsClick(.clearButton(pressed))
             return
@@ -190,7 +204,7 @@ final class DockUsageContentView: DockPanelContentView {
 
     /// Whether the mouse is down on the Clear control.
     var isPressingClear: Bool {
-        self.isPressed && self.pressedClearable != nil
+        self.isPressed && self.pressedClearable != nil && !self.isPointerOffPressedClear
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -200,14 +214,31 @@ final class DockUsageContentView: DockPanelContentView {
         } else {
             nil
         }
+        self.pressedClearRect = self.pressedClearable == nil
+            ? nil
+            : self.sectionLayout.flatMap { self.agentsSectionLayout(in: $0)?.clearHitRect }
+        self.isPointerOffPressedClear = false
         self.isMouseClick = true
         super.mouseDown(with: event)
     }
 
+    override func mouseDragged(with event: NSEvent) {
+        self.updatePointerOffPressedClear(event)
+        super.mouseDragged(with: event)
+    }
+
     override func mouseUp(with event: NSEvent) {
+        self.updatePointerOffPressedClear(event)
         super.mouseUp(with: event)
         self.pressedClearable = nil
+        self.pressedClearRect = nil
+        self.isPointerOffPressedClear = false
         self.isMouseClick = false
+    }
+
+    private func updatePointerOffPressedClear(_ event: NSEvent) {
+        guard let rect = self.pressedClearRect else { return }
+        self.isPointerOffPressedClear = !rect.contains(self.convert(event.locationInWindow, from: nil))
     }
 
     override func hoverLocationChanged(_ point: CGPoint?) {
@@ -255,7 +286,8 @@ final class DockUsageContentView: DockPanelContentView {
                     switch content {
                     case let .attention(index): part = .attention(index)
                     case let .more(count): part = .more(count)
-                    case .active, .peak, .frozen, .pauseTime, .resume: continue
+                    case .clear where inner.clearHiddenCount > 0: part = .more(inner.clearHiddenCount)
+                    case .active, .peak, .frozen, .pauseTime, .resume, .clear: continue
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale
