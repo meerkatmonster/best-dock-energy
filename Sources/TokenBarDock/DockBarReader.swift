@@ -325,6 +325,8 @@ final class DockBarHelperProcess: @unchecked Sendable {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             if let newline = self.buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                // Lossy on purpose: a damaged line is still an answer, which the decoder then rejects.
+                // swiftlint:disable:next optional_data_string_conversion
                 let line = String(decoding: self.buffer[..<newline], as: UTF8.self)
                 self.buffer.removeSubrange(...newline)
                 return line

@@ -107,6 +107,8 @@ enum NetworkCounterSource {
                     if if_indextoname(UInt32(info.ifm_index), &nameBuffer) != nil {
                         let nameBytes = nameBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
                         result.append(InterfaceCounters(
+                            // Lossy on purpose: an odd name must not drop the interface's counters.
+                            // swiftlint:disable:next optional_data_string_conversion
                             name: String(decoding: nameBytes, as: UTF8.self),
                             received: info.ifm_data.ifi_ibytes,
                             sent: info.ifm_data.ifi_obytes,

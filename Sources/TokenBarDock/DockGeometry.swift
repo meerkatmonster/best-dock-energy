@@ -643,7 +643,10 @@ public enum DockAccessibility {
         var origin = CGPoint.zero
         var size = CGSize.zero
         // The type IDs were checked above, so these casts cannot fail.
+        // They must be forced: Swift has no conditional cast to a CoreFoundation type.
+        // swiftlint:disable:next force_cast
         guard AXValueGetValue(positionValue as! AXValue, .cgPoint, &origin),
+              // swiftlint:disable:next force_cast
               AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
         else { return nil }
         return CGRect(origin: origin, size: size)

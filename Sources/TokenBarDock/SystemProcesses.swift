@@ -195,6 +195,8 @@ public enum SystemProcessSampler {
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         guard length > 0 else { return nil }
         let bytes = buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }
+        // Lossy on purpose: a name with invalid UTF-8 is still shown.
+        // swiftlint:disable:next optional_data_string_conversion
         let name = (String(decoding: bytes, as: UTF8.self) as NSString).lastPathComponent
         return name.isEmpty || name == "/" ? nil : name
     }
