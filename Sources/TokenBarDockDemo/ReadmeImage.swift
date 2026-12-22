@@ -101,23 +101,29 @@ enum ReadmeImage {
     }
 
     private static func usage(now: Date) -> DockPanelSnapshot {
-        let samples: [(name: String, color: NSColor, session: Double, weekly: Double, hours: Double)] = [
-            ("Acorn", NSColor(srgbRed: 0.36, green: 0.72, blue: 0.62, alpha: 1), 82, 41, 2.25),
-            ("Birch", NSColor(srgbRed: 0.90, green: 0.62, blue: 0.36, alpha: 1), 64, 73, 3.5),
-        ]
+        func provider(_ name: String, _ color: NSColor, session: DockUsageWindow, weekly: Double) -> DockProviderUsage {
+            DockProviderUsage(
+                id: name,
+                name: name,
+                tint: color,
+                icon: self.initials(String(name.prefix(2)).uppercased()),
+                session: session,
+                weekly: DockUsageWindow(percentLeft: weekly, resetsAt: now.addingTimeInterval(76 * 3600)),
+                updatedAt: now)
+        }
         return DockPanelSnapshot(
-            providers: samples.map { sample in
-                DockProviderUsage(
-                    id: sample.name,
-                    name: sample.name,
-                    tint: sample.color,
-                    icon: self.initials(String(sample.name.prefix(2)).uppercased()),
-                    session: DockUsageWindow(
-                        percentLeft: sample.session,
-                        resetsAt: now.addingTimeInterval(sample.hours * 3600)),
-                    weekly: DockUsageWindow(percentLeft: sample.weekly, resetsAt: now.addingTimeInterval(76 * 3600)),
-                    updatedAt: now)
-            },
+            providers: [
+                provider(
+                    "Acorn",
+                    NSColor(srgbRed: 0.36, green: 0.72, blue: 0.62, alpha: 1),
+                    session: DockUsageWindow(percentLeft: 82, resetsAt: now.addingTimeInterval(2.25 * 3600)),
+                    weekly: 41),
+                provider(
+                    "Birch",
+                    NSColor(srgbRed: 0.90, green: 0.62, blue: 0.36, alpha: 1),
+                    session: DockUsageWindow(percentLeft: 64, resetsAt: now.addingTimeInterval(3.5 * 3600)),
+                    weekly: 73),
+            ],
             showsUsed: false,
             agents: nil)
     }
