@@ -322,8 +322,11 @@ Hooks in upstream files, to re-check after every upstream merge:
 - `PreferencesAboutPane.swift`: Best Dock Energy's link rows, footer and notices in place of upstream's, and the icon's
   address. `PreferencesAcknowledgements.swift`: an optional line above the list, and a resource name for `load`.
 - `PreferencesAdvancedPane.swift` (the CLI section is left out, and its help address), `KeychainPromptCoordinator.swift`
-  and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift` (one call that renames
-  "update CodexBar" in provider errors).
+  and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift`, `UsageStore+MenuCardModel.swift` and
+  `PreferencesProvidersPane.swift` (one call each, `TokenBarUpstreamPointers.errorMessage`, that puts this app's name in
+  provider errors). It renames only the phrases in `phrasesNamingThisApp`; sentences about a remote host's CodexBar,
+  the shared config file or the CodexBar CLI stay. After an upstream merge, look for new errors that name CodexBar; a
+  listed phrase that upstream rewords fails `TokenBarAboutTests`.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
 - `Sources/CodexBar/StatusItem/StatusItemMenu.swift`: `onCancelTracking`, so a usage menu the Dock panel opened can

@@ -109,7 +109,8 @@ extension UsageStore {
         let presentation = isLive ? self.userFacingErrorPresentation(for: provider) : nil
         // Token Bar: a missing `claude` or `codex` is something to install, shown as information, not an error.
         let installNotice = isLive ? self.tokenBarMissingCLINotice(for: provider) : nil
-        let lastError = installNotice != nil ? nil : account?.error ?? codexProjection?.userFacingErrors.usage
+        let accountError = account?.error.map { TokenBarUpstreamPointers.errorMessage($0) }
+        let lastError = installNotice != nil ? nil : accountError ?? codexProjection?.userFacingErrors.usage
             ?? (isLive && isSettings ? self.userFacingError(for: provider) : presentation?.message)
         // Settings keeps its error preview intact; menu cards have a dedicated secondary stale-usage line.
         let lastKnownUsageCapturedAt = isSettings ? nil : presentation?.lastKnownUsageCapturedAt

@@ -364,7 +364,7 @@ struct ProvidersPane: View {
         let preview = self.store.userFacingError(for: provider) ?? full
         return ProviderErrorDisplay(
             preview: self.truncated(preview),
-            full: full)
+            full: TokenBarUpstreamPointers.errorMessage(full))
     }
 
     private func extraSettingsToggles(for provider: UsageProvider) -> [ProviderSettingsToggleDescriptor] {

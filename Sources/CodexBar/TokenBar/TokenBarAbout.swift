@@ -94,20 +94,66 @@ enum TokenBarUpstreamPointers {
         !isTokenBar
     }
 
-    /// Some provider errors, written as literals that no string table holds, ask the user to update CodexBar.
-    /// Only that advice is renamed: "Update CodexBar on that host" means a real CodexBar elsewhere.
+    /// Phrases of provider errors that mean this app. `CodexBarCore` writes them as literals that no string table
+    /// holds, so the packaging cannot rename them. The list is explicit because other sentences mean a real CodexBar:
+    /// "Update CodexBar on that host", the shared "CodexBar config file", and "CodexBar CLI".
+    static let phrasesNamingThisApp = [
+        "Update CodexBar or report",
+        "update CodexBar or report",
+        "Update CodexBar and try again",
+        "Install it and restart CodexBar.",
+        "reinstall or update CodexBar",
+        "than CodexBar can safely process",
+        "Open the CodexBar menu and click Refresh",
+        "re-grant CodexBar access",
+        "currently unavailable to CodexBar.",
+        "access was denied. CodexBar will back off",
+        "CodexBar's Claude OAuth cache is temporarily unavailable",
+        "CodexBar tries to auto-accept this",
+        "; CodexBar supports version 1.",
+        "after CodexBar requested slot",
+        "expired and CodexBar cannot read them back",
+        "which CodexBar reads only with your",
+        "or CodexBar uses the Claude CLI",
+        "Refresh CodexBar manually",
+        "Click Refresh in the CodexBar menu",
+        "log in via the CodexBar menu",
+        "from the CodexBar menu (Add / switch account)",
+        "allow CodexBar to access Chrome Safe Storage",
+        "Enable CodexBar's Antigravity",
+        "should use CodexBar's Antigravity",
+        "Run `grok login` so CodexBar",
+        "CodexBar does not refresh CLI-owned credentials",
+        "refresh CodexBar.",
+        "refresh CodexBar again.",
+        "but CodexBar is not allowed to read them",
+        "Grant CodexBar Keychain access",
+        "cookie decryption is disabled in CodexBar;",
+    ]
+
+    /// `message` with this app's name in the phrases above. Everything else stays as it is.
     static func errorMessage(
         _ message: String,
-        appName: String = AppBrand.name,
-        isTokenBar: Bool = TokenBarFeatures.isEnabled) -> String
+        appName: String = Self.shownName,
+        isTokenBar: Bool = TokenBarBuild.isCurrentProcess) -> String
     {
-        guard isTokenBar else { return message }
-        return ["Update", "update"].reduce(message) { result, verb in
-            ["or report", "and try again"].reduce(result) { text, ending in
-                text.replacingOccurrences(
-                    of: "\(verb) \(AppBrand.upstreamName) \(ending)",
-                    with: "\(verb) \(appName) \(ending)")
-            }
+        guard isTokenBar, message.contains(AppBrand.upstreamName) else { return message }
+        return self.phrasesNamingThisApp.reduce(message) { result, phrase in
+            result.replacingOccurrences(
+                of: phrase,
+                with: phrase.replacingOccurrences(of: AppBrand.upstreamName, with: appName))
         }
     }
+
+    static var shownName: String {
+        #if DEBUG
+        if let shownNameForTesting { return shownNameForTesting }
+        #endif
+        return AppBrand.name
+    }
+
+    #if DEBUG
+    /// A test bundle has no app name of its own.
+    @TaskLocal static var shownNameForTesting: String?
+    #endif
 }
