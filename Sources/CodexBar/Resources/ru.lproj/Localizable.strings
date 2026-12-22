@@ -2676,7 +2676,7 @@
 "dock_widget_strip_mem" = "ПАМ";
 "dock_widget_strip_temp" = "ТЕМП";
 "dock_widget_strip_disk" = "ДИСК";
-"dock_widget_strip_vol" = "ГРОМ";
+"dock_widget_strip_vol" = "ЗВУК";
 "dock_widget_strip_muted" = "БЕЗ ЗВУКА";
 "dock_widget_strip_pressure" = "ДАВЛЕНИЕ";
 "dock_widget_strip_calendar" = "КАЛЕНДАРЬ";

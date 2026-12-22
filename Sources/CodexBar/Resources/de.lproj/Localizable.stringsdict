@@ -88,9 +88,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>d</string>
       <key>one</key>
-      <string>%d Min.</string>
+      <string>%d Min</string>
       <key>other</key>
-      <string>%d Min.</string>
+      <string>%d Min</string>
     </dict>
   </dict>
   <key>dock_agents_hours</key>
@@ -104,9 +104,9 @@
       <key>NSStringFormatValueTypeKey</key>
       <string>d</string>
       <key>one</key>
-      <string>%d Std.</string>
+      <string>%d Std</string>
       <key>other</key>
-      <string>%d Std.</string>
+      <string>%d Std</string>
     </dict>
   </dict>
   <key>dock_agents_days</key>

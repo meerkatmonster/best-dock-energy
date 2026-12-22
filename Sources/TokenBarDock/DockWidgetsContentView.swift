@@ -695,6 +695,12 @@ class DockWidgetsContentView: DockPanelContentView {
 
     // MARK: - Descriptions
 
+    /// A drawn caption such as "UP NEXT" as spoken: "Up next". Turkish pairs İ with i and I with ı, so it needs the
+    /// app's own locale.
+    nonisolated static func spokenCaption(_ caption: String, locale: Locale) -> String {
+        caption.prefix(1) + caption.dropFirst().lowercased(with: locale)
+    }
+
     private func spokenDescription(of kind: DockWidgetKind, now: Date) -> String {
         let snapshot = self.snapshot
         func text(_ key: String) -> String {
@@ -740,7 +746,7 @@ class DockWidgetsContentView: DockPanelContentView {
                 SystemStatsFormatting.batteryStatus(battery))
         case .calendar:
             let lines = self.calendarLines(now: now)
-            let caption = lines.caption.prefix(1) + lines.caption.dropFirst().lowercased()
+            let caption = Self.spokenCaption(lines.caption, locale: DockAgentsText.currentLocale)
             let more = lines.others > 0
                 ? ", " + DockWidgetText.format("dock_widget_strip_more_today", lines.others)
                 : ""
@@ -748,7 +754,7 @@ class DockWidgetsContentView: DockPanelContentView {
             return DockWidgetText.format(
                 "dock_widget_strip_calendar_spoken",
                 date,
-                String(caption),
+                caption,
                 lines.title,
                 lines.detail) + more
         case .clock:

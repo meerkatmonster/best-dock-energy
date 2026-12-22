@@ -63,4 +63,31 @@ struct TokenBarUsageTextTests {
             }
         }
     }
+
+    /// A unit such as "Min." would put its full stop beside the sentence's own.
+    @Test
+    func `no sentence ends a duration with two full stops in any language`() {
+        let sentences = Set(DockUsageText.catalog.keys).union(DockAgentsText.catalog.keys)
+        for language in TokenBarAgentsTextTests.locales {
+            let locale = Locale(identifier: language)
+            var durations = ["dock_agents_under_a_minute", "dock_agents_just_now"].map { L($0, language: language) }
+            for key in ["dock_agents_minutes", "dock_agents_hours", "dock_agents_days"] {
+                for count in [1, 2, 5, 21] {
+                    let words = String(format: L(key, language: language), locale: locale, arguments: [count])
+                    durations.append(words)
+                    durations.append(L("dock_agents_ago", language: language).replacingOccurrences(
+                        of: "%@",
+                        with: words))
+                }
+            }
+            for key in sentences {
+                let format = L(key, language: language)
+                for duration in durations {
+                    let text = format.replacingOccurrences(
+                        of: "%([0-9]\\$)?@", with: duration, options: .regularExpression)
+                    #expect(!text.contains(".."), "\(language) \(key): \(text)")
+                }
+            }
+        }
+    }
 }
