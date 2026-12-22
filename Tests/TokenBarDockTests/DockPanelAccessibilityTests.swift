@@ -55,6 +55,8 @@ struct DockPanelAccessibilityTests {
     /// tasks, so those have to run meanwhile.
     @Test(arguments: [true, false])
     func `a menu opened through accessibility can be filled in while it is open`(isPress: Bool) async {
+        // As in the app. Without it the loop runs no tasks in the menu's mode, however the menu was opened.
+        _ = NSApplication.shared
         let view = DockWidgetsContentView(frame: CGRect(x: 0, y: 0, width: 300, height: 50))
         let filledIn = await withCheckedContinuation { continuation in
             let openMenu: @MainActor () -> Void = {
