@@ -165,6 +165,14 @@ enum DiskSource {
         else { return nil }
         return (UInt64(total), UInt64(max(0, available)))
     }
+
+    /// Free blocks alone, without the space macOS could reclaim. Costs next to nothing, unlike `read`, for which the
+    /// system adds up everything it could delete.
+    static func readFree() -> UInt64? {
+        var info = statfs()
+        guard statfs("/", &info) == 0 else { return nil }
+        return info.f_bavail * UInt64(info.f_bsize)
+    }
 }
 
 enum OutputVolumeSource {

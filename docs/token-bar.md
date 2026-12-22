@@ -1671,6 +1671,11 @@ and keep upstream's behaviour. Reports are the same either way.
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
   (`DockWidgetsContentView`).
+- **Free disk space** on the strip counts what macOS could reclaim, which the system works out at a cost of some 20 ms
+  of CPU and 180 log lines a time. Every 30 seconds the strip therefore only compares the free blocks, and takes the full
+  figure again when they have moved by 0.5 GB, or after 10 minutes. A change in reclaimable space alone can show that
+  late. The warning colours cannot: while the free blocks alone would give another colour than the one shown, or are
+  within 1% of the disk of doing so, the full figure is read every 30 seconds. Opening the widget menu reads it afresh.
 - **Reading the Dock** stops in those same states except full-screen Spaces, where a missed change could show the
   panels misplaced for a moment on return (`DockGeometryMonitor.isSuspended`). Waking the display, unlocking the
   screen or switching back to the session reads it at once, and the time in between does not count towards the 10

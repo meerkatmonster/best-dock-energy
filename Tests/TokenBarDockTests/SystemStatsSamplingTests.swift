@@ -10,6 +10,8 @@ private final class FakeSensors: @unchecked Sendable {
     var ticks = SystemStatsReader.CPUTicks(user: 0, system: 0, idle: 0, nice: 0)
     var network: [NetworkCounterSource.InterfaceCounters] = [.init(name: "en0", received: 0, sent: 0)]
     var battery: SystemBatteryStatus? = SystemBatteryStatus(percent: 80, isCharging: false, isPluggedIn: false)
+    var disk: (total: UInt64, available: UInt64)? = (total: 1_000_000_000_000, available: 400_000_000_000)
+    var freeDisk: UInt64? = 390_000_000_000
     var reads: [String: Int] = [:]
 
     func count(_ name: String) {
@@ -31,7 +33,8 @@ private final class FakeSensors: @unchecked Sendable {
             gpu: { self.count("gpu"); return 10 },
             network: { self.count("network"); return self.network },
             battery: { self.count("battery"); return self.battery },
-            disk: { self.count("disk"); return (total: 1_000_000_000_000, available: 400_000_000_000) },
+            disk: { self.count("disk"); return self.disk },
+            freeDisk: { self.freeDisk },
             volume: { self.count("volume"); return (volume: 0.5, isMuted: false) },
             uptime: { self.uptime })
     }
@@ -233,17 +236,96 @@ struct SystemStatsReaderTests {
         #expect(reader.sample(sources: [.cpu, .network]).cpuUsage == 50)
     }
 
+    /// The free space shown after each of `seconds` more, read every two seconds as the strip does.
+    private static func watch(_ reader: SystemStatsReader, _ fake: FakeSensors, seconds: Int) -> SystemStatsSnapshot {
+        var snapshot = SystemStatsSnapshot()
+        for _ in 0..<(seconds / 2) {
+            fake.advance()
+            snapshot = reader.sample(sources: [.disk])
+        }
+        return snapshot
+    }
+
     @Test
-    func `free disk space is read at most every thirty seconds`() {
+    func `free disk space is read again after ten minutes, or once the free blocks have moved`() {
         let fake = FakeSensors()
         let reader = SystemStatsReader(sensors: fake.sensors)
-        for _ in 0..<10 {
-            #expect(reader.sample(sources: [.disk]).diskAvailableBytes == 400_000_000_000)
-            fake.advance()
-        }
+        #expect(reader.sample(sources: [.disk]).diskAvailableBytes == 400_000_000_000)
+        fake.disk?.available = 399_600_000_000
+        fake.freeDisk = 389_600_000_000
+        #expect(Self.watch(reader, fake, seconds: 598).diskAvailableBytes == 400_000_000_000)
         #expect(fake.reads["disk"] == 1)
-        fake.advance(by: SystemStatsReader.diskRefreshInterval)
+        #expect(Self.watch(reader, fake, seconds: 2).diskAvailableBytes == 399_600_000_000)
+        #expect(fake.reads["disk"] == 2)
+
+        // Half a gigabyte either way shows as soon as it did before.
+        for change in [-500_000_000, 500_000_000] {
+            let reads = fake.reads["disk"] ?? 0
+            fake.disk?.available = UInt64(400_000_000_000 + change)
+            fake.freeDisk = UInt64(Int(fake.freeDisk ?? 0) + change)
+            #expect(Self.watch(reader, fake, seconds: 30).diskAvailableBytes == UInt64(400_000_000_000 + change))
+            #expect(fake.reads["disk"] == reads + 1)
+        }
+    }
+
+    @Test
+    func `a failed disk reading and unknown free blocks are tried again every thirty seconds`() {
+        let fake = FakeSensors()
+        fake.disk = nil
+        let reader = SystemStatsReader(sensors: fake.sensors)
+        #expect(reader.sample(sources: [.disk]).diskAvailableBytes == nil)
+        fake.disk = (total: 1000, available: 900)
+        fake.freeDisk = nil
+        #expect(Self.watch(reader, fake, seconds: 28).diskAvailableBytes == nil)
+        #expect(Self.watch(reader, fake, seconds: 2).diskAvailableBytes == 900)
+        _ = Self.watch(reader, fake, seconds: 60)
+        #expect(fake.reads["disk"] == 4)
+    }
+
+    /// The space macOS could reclaim shrinks while the free blocks stay put: the warning shows within 30 seconds.
+    @Test(arguments: [
+        // Free blocks alone, and with what could be reclaimed before and after, in percent.
+        (free: 19.0, before: 27.0, after: 24.0, level: DockUsageLevel.low),
+        (free: 25.5, before: 40.0, after: 25.0, level: .low),
+        (free: 9.0, before: 24.0, after: 10.0, level: .critical),
+        (free: 4.0, before: 60.0, after: 4.0, level: .critical),
+    ])
+    func `a nearly full disk is coloured as soon as before`(
+        free: Double, before: Double, after: Double, level: DockUsageLevel)
+    {
+        let fake = FakeSensors()
+        fake.freeDisk = UInt64(free * 10_000_000_000)
+        fake.disk?.available = UInt64(before * 10_000_000_000)
+        let reader = SystemStatsReader(sensors: fake.sensors)
+        let first = reader.sample(sources: [.disk]).diskLevel
+        #expect(first != level)
+        _ = Self.watch(reader, fake, seconds: 60)
+        fake.disk?.available = UInt64(after * 10_000_000_000)
+        #expect(Self.watch(reader, fake, seconds: 30).diskLevel == level)
+        // Once coloured, and no worse to come from the free blocks alone, it is read as seldom as anywhere else.
+        if free > 11 {
+            let reads = fake.reads["disk"]
+            _ = Self.watch(reader, fake, seconds: 300)
+            #expect(fake.reads["disk"] == reads)
+        }
+    }
+
+    @Test
+    @MainActor
+    func `the widget menu reads free disk space afresh`() async {
+        let fake = FakeSensors()
+        let reader = SystemStatsReader(sensors: fake.sensors)
+        let monitor = SystemStatsMonitor(interval: 1000, reader: reader)
         _ = reader.sample(sources: [.disk])
+        fake.disk?.available = 399_900_000_000
+        let menu = await withCheckedContinuation { continuation in
+            var isFirst = true
+            monitor.sampleForMenu { snapshot in
+                if isFirst { continuation.resume(returning: snapshot) }
+                isFirst = false
+            }
+        }
+        #expect(menu.diskAvailableBytes == 399_900_000_000)
         #expect(fake.reads["disk"] == 2)
     }
 
