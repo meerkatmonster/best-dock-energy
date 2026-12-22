@@ -32,6 +32,8 @@ run DarwinProcessEnumeratorTests
 run AgentProcessBasenameTests
 # The fork's texts
 run LocalizationLanguageCatalogTests
+# The reset confetti's memory
+run ScreenConfettiLifetimeTests
 
 skip ClaudeExclusiveCostTests.swift taken from upstream with its cost fix; not a promise of the fork
 skip CostUsageClaudeCacheTestSupport.swift helpers, no suite
