@@ -1130,8 +1130,7 @@ extension TokenBarAgentsController {
 
     /// A click on the notification about a long wait: opens its agent as the Agents menu does. Brings Orca forward when
     /// it spoke of several agents, and when the agent no longer waits or cannot be found in a current list. A click
-    /// that
-    /// started the app waits for the first list. The latest click counts.
+    /// that started the app waits for the first list. The latest click counts.
     func openWaitingAgent(key: String?) {
         let awaitsFirstList = self.isFeedRunning && self.settings().showsAgents
             && (self.snapshot == nil || self.heldClick != nil)
