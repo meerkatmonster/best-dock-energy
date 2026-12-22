@@ -137,9 +137,10 @@ struct DockUsageSectionLayout: Equatable {
             }
             self.agentsSection = section
             self.agentsRegion = region
+            // On a side Dock the section is the lower of the two.
             self.separators.append(Self.separator(
-                between: usage,
-                and: section,
+                between: horizontal ? usage : section,
+                and: horizontal ? section : usage,
                 gap: gap,
                 horizontal: horizontal,
                 hairline: hairline))

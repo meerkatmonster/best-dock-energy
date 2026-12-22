@@ -124,6 +124,27 @@ struct DockAgentsSectionTests {
         }
     }
 
+    @Test(arguments: [DockEdge.bottom, .left, .right], [33, 48, 64] as [CGFloat])
+    func `each divider lies between the two parts it separates`(edge: DockEdge, tileSize: CGFloat) throws {
+        for tiles in 3...6 {
+            let view = Self.view(tiles: tiles, edge: edge, tileSize: tileSize, agents: Self.summary())
+            let layout = try #require(view.sectionLayout)
+            let session = try #require(layout.session)
+            let weekly = try #require(layout.weekly)
+            let section = try #require(layout.agentsSection)
+            try #require(layout.separators.count == 2)
+            for (divider, first, second) in [
+                (layout.separators[0], session, weekly), (layout.separators[1], weekly, section),
+            ] {
+                if edge.isHorizontal {
+                    #expect(divider.minX > first.maxX && divider.maxX < second.minX, "\(tiles) icons")
+                } else {
+                    #expect(divider.maxY < first.minY && divider.minY > second.maxY, "\(tiles) icons")
+                }
+            }
+        }
+    }
+
     @Test
     func `the full section is about one and a half icons and the halves share the rest equally`() throws {
         let metrics = DockPanelMetrics(tileSize: 38)
