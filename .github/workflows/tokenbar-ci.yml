@@ -42,19 +42,25 @@ jobs:
           [[ "$(/usr/bin/xcodebuild -version)" == Xcode\ 26* ]]
 
       - name: Release script tests
+        timeout-minutes: 10
         run: python3 -m unittest discover -s .github/scripts -p 'test_tokenbar*.py' -v
 
       - name: Packaging tests
+        timeout-minutes: 25
         run: bash Scripts/test_package_tokenbar.sh
 
       - name: Locales and formatting
+        timeout-minutes: 15
         run: ./Scripts/lint.sh lint-macos
 
       - name: Dock tests
+        timeout-minutes: 25
         run: bash Scripts/tokenbar_dock_test.sh
 
       - name: Build the app
+        timeout-minutes: 40
         run: swift build --disable-sandbox --product CodexBar
 
       - name: App tests of the fork
+        timeout-minutes: 80
         run: swift test --disable-sandbox --filter 'CodexBarTests\.TokenBar'
