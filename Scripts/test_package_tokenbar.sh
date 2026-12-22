@@ -45,6 +45,9 @@ with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".b
     icon_source.write_bytes(b"icns token bar icon")
     # The generated notices, which upstream's resources copy puts in the bundle.
     (root / "LICENSE").write_text("Test licence\n")
+    # Names upstream's update key, which packaging refuses.
+    (root / ".github").mkdir()
+    shutil.copy2(repo / ".github/release.json", root / ".github/release.json")
     notices_source = root / "Sources/CodexBar/Resources/TokenBar/THIRD_PARTY_NOTICES.txt"
     notices_source.parent.mkdir(parents=True)
     notices_source.write_text("Test notices\n")
@@ -752,6 +755,30 @@ else:
     assert "SUFeedURL" not in info
     assert info["SUEnableAutomaticChecks"] is info["SUAutomaticallyUpdate"] is False
     assert_icons()
+
+    # Our own update feed: only when packaging is given both halves, never upstream's, and nothing is checked before
+    # the user agrees (Sparkle asks while SUEnableAutomaticChecks is missing).
+    feed = dict(TOKENBAR_FEED_URL="https://example.invalid/releases/latest/download/appcast.xml",
+                TOKENBAR_FEED_PUBLIC_KEY=base64.b64encode(bytes(32)).decode())
+    for key in feed:
+        run("Set both TOKENBAR_FEED_URL and TOKENBAR_FEED_PUBLIC_KEY, or neither", **{key: feed[key]})
+    for url in ("http://example.invalid/appcast.xml", "https://example.invalid", "https://example.invalid/a b",
+                "https://user@example.invalid/a.xml", "file:///appcast.xml"):
+        run("Invalid TOKENBAR_FEED_URL", **dict(feed, TOKENBAR_FEED_URL=url))
+    for key in ("short", base64.b64encode(bytes(31)).decode(), base64.b64encode(bytes(33)).decode()):
+        run("Invalid TOKENBAR_FEED_PUBLIC_KEY", **dict(feed, TOKENBAR_FEED_PUBLIC_KEY=key))
+    run("never CodexBar's", **dict(feed, TOKENBAR_FEED_PUBLIC_KEY=upstream_key))
+    run("never CodexBar's", **dict(feed, TOKENBAR_FEED_URL="https://codexbar.app/appcast.xml"))
+    log = run(None, **feed)
+    assert "our own update feed https://example.invalid/releases/latest/download/appcast.xml" in log, log
+    info = plistlib.loads((output / "Contents/Info.plist").read_bytes())
+    assert info["SUFeedURL"] == feed["TOKENBAR_FEED_URL"]
+    assert info["SUPublicEDKey"] == feed["TOKENBAR_FEED_PUBLIC_KEY"]
+    assert info["SURequireSignedFeed"] is info["SUVerifyUpdateBeforeExtraction"] is True
+    assert info["SUAutomaticallyUpdate"] is False and "SUEnableAutomaticChecks" not in info
+    for key in ("SUFeedURL", "SUPublicEDKey", "SURequireSignedFeed", "SUEnableAutomaticChecks",
+                "SUAutomaticallyUpdate"):
+        run(key, MOCK_FAILURE=f"plist:{key}", **feed)
 
     # Building runs upstream's script without its widget extension, which the rebrand removes.
     build_script = scripts / "package_app.sh"

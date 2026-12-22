@@ -234,10 +234,11 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock` | AppKit-only module with no package dependencies: panels, placement math, widgets, system readers, calendar, capacity advisor. |
 | `Sources/TokenBarDock/TemperatureRecorder.swift`, `TemperatureHistory.swift`, `DockTemperatureText.swift` | The temperature history: spike rejection and storage; the per-day records; and its words (with catalog keys), formatting and the gauge's peak marker. |
 | `Sources/TokenBarPauseKit`, `Sources/TokenBarPauseHelper` | Pause All Agents: the pause journal, kernel process lookup and resume logic (Foundation and Darwin only), and the crash helper embedded in `Contents/Helpers`. See "Pause All Agents" below. |
-| `Sources/TokenBarDockDemo` | Runs the panels with sample usage data, for checking layout without the full app. |
+| `Sources/TokenBarDockDemo` | Runs the panels with sample usage data, for checking layout without the full app. `ReadmeImage.swift` draws the README's picture, with `Sources/TokenBarDock/DockPanelStillImage.swift`. |
 | `Sources/CodexBar/TokenBar` | The app-side glue: coordinator, shared settings object, Settings pane, app name, feature gate, usage-menu lookup, `TokenBarAgentsController` (Orca agents and Pause All Agents), and `TokenBarCleanLaunch` (relaunches a copy an agent started; see "Things that will surprise you"). |
 | `Sources/CodexBarCore/TokenBar` | `AgentSessionEnvironment`: which environment variables an Orca or Claude Code agent session sets. `TokenBarBuild` and `TokenBarCredentialPolicy`: whether this is a Best Dock Energy build (the `TokenBarFeatures` gate, including bundled helpers), and its credential defaults. `ProjectLinks.swift`: the web addresses the app shows. |
 | `Sources/CodexBar/TokenBar/TokenBarAbout.swift` | Settings → About's links and footer, the notices it lists, and what a Best Dock Energy build does where upstream points at CodexBar. See "About, notices and upstream pointers". |
+| `Sources/CodexBar/TokenBar/TokenBarUpdates.swift` | What a build with an update feed of our own does with Sparkle: which feed counts, and that nothing is checked or installed before the user agrees. See "Signed updates". |
 | `Sources/CodexBar/Resources/TokenBar`, `Scripts/tokenbar_notices.py` | CodexBar's licence for Acknowledgements and the plain-text notices, and the script that writes both. |
 | `Sources/CodexBar/TokenBar/TokenBarCredentialNotices.swift` | The warnings beside sources that read a sign-in, and the "install Claude Code" notice. |
 | `Sources/TokenBarDock/DockGeometry.swift`, `DockGeometryMonitor.swift`, `DockBarReader.swift` | Reading the Dock: Accessibility reads and why they fail, the shared monitor and its triggers, frame plausibility and resting thickness, and the helper process that reads the Dock when the Dock refuses Best Dock Energy (see "Things that will surprise you"). |
@@ -251,6 +252,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
 | `Tests/CodexBarTests/TokenBarAppGlueTests.swift` | The feature gate, the update-feed check, the usage-menu choice and the app name. |
 | `Tests/CodexBarTests/TokenBarAboutTests.swift` | About's links and strings, the notices, documentation links, and the Homebrew and CLI gates. |
+| `Tests/CodexBarTests/TokenBarUpdatesTests.swift` | The feed check, the unanswered question and the hidden beta channel. |
 | `Tests/CodexBarTests/TokenBarDockUsageRowTests.swift` | The usage panel's rows, the stand-in week and the halves' titles. |
 | `Tests/CodexBarTests/TokenBarDockMenuTests.swift` | The right-click menus and the words they share with Settings. |
 | `Tests/CodexBarTests/TokenBarCredentialDefaultsTests.swift` | The credential defaults, in Best Dock Energy and upstream builds. |
@@ -297,12 +299,18 @@ Hooks in upstream files, to re-check after every upstream merge:
   one-time rename migration (see "The name, and what keeps the old one"); `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
   one line at the top of `applicationShouldTerminate` that asks `tokenBarDockCoordinator?.terminationReply()` first,
   so a deliberate quit while Orca agents are paused can ask to resume them (nil, the default, lets upstream's quit
-  path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`
-  (Best Dock Energy's packaging removes it, so even a Developer ID–signed Best Dock Energy gets the disabled updater). It asks
+  path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`, in a fork
+  build only one with our own key (packaging removes the feed unless given ours, so even a Developer ID–signed Best Dock
+  Energy gets the disabled updater). `SparkleUpdaterController` calls `UpdaterPreferenceSync.applySavedChecks` and
+  `TokenBarUpdates.allowedChannels` (see "Signed updates"). `makeUpdaterController` asks
   `TokenBarUpstreamPointers.usesHomebrewUpdater` before choosing the Homebrew updater, and the Help menu's address
   comes from `ProjectLinks`.
-- `PreferencesAboutPane.swift`: Best Dock Energy's link rows, footer and notices in place of upstream's, and the icon's
-  address. `PreferencesAcknowledgements.swift`: an optional line above the list, and a resource name for `load`.
+- `Scripts/package_app.sh`: one line; `CODEXBAR_SKIP_WIDGET_EXTENSION=1` skips building the widget extension.
+- `.github/workflows/ci.yml`: a repository guard on `changes`, `lint`, `prune-swiftpm-caches` and `lint-build-test`; the
+  other jobs need `changes`, so they are skipped with it. See "Continuous integration".
+- `PreferencesAboutPane.swift`: Best Dock Energy's link rows, footer and notices in place of upstream's, the icon's
+  address, the rows shown while there are no updates (`TokenBarAboutUpdateRows`), the two update switches' keys and
+  defaults (`TokenBarUpdates`), and no update channel. `PreferencesAcknowledgements.swift`: an optional line above the list, and a resource name for `load`.
 - `PreferencesAdvancedPane.swift` (the CLI section is left out, and its help address), `KeychainPromptCoordinator.swift`
   and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift` (one call that renames
   "update CodexBar" in provider errors).
@@ -403,6 +411,9 @@ fork's code is formatted with that SwiftFormat; run both on the files you touch.
 [licence](../LICENSE) on GitHub, says "Based on CodexBar by Peter Steinberger (MIT)"
 with a link to upstream, and ends with the two copyright lines and a not-affiliated statement. Upstream's website,
 Twitter and email links are not shown. The icon opens the repository. Other builds keep upstream's About pane.
+Under **Updates** it says that Best Dock Energy does not update itself or look for new versions, and **See the latest
+version** opens <https://github.com/meerkatmonster/best-dock-energy/releases/latest> in the browser; the app itself asks
+nothing. The two strings, `tokenbar_about_no_self_update` and `tokenbar_about_latest_version`, are in all 23 locales.
 
 **Acknowledgements** (from About) shows "Best Dock Energy changes © 2026 the Best Dock Energy contributors", then CodexBar's whole
 MIT licence, a conservative
@@ -411,9 +422,6 @@ for cost scanner inspiration (pinned in `Resources/TokenBar/Licences/ccusage.txt
 third-party components (`Sources/CodexBarCore/Resources/Acknowledgements.json`).
 The same texts are one plain file, `Sources/CodexBar/Resources/TokenBar/THIRD_PARTY_NOTICES.txt`, which upstream's
 resources copy puts in `Contents/Resources/TokenBar/`; packaging refuses a bundle without the current one. The final ZIP
-Under **Updates** it says that Best Dock Energy does not update itself or look for new versions, and **See the latest
-version** opens <https://github.com/meerkatmonster/best-dock-energy/releases/latest> in the browser; the app itself asks
-nothing. The two strings, `tokenbar_about_no_self_update` and `tokenbar_about_latest_version`, are in all 23 locales.
 and DMG also carry that file and the repository `LICENSE` as `LICENSE.txt` beside the stapled app.
 Keep the fork copyright line in `LICENSE` in sync with `APP_NAME` when renaming.
 
@@ -577,7 +585,8 @@ The argument is `debug` or `release` (the default); anything else is refused bef
 This wraps upstream's `Scripts/package_app.sh`, then rebrands the result as `Best Dock Energy.app` in the repository
 root: bundle identifier `io.github.meerkatmonster.BestDockEnergy`, the newest release's version (see "Version and build number" below), its own
 app-group prefix, the `TokenBarFeatures`
-marker, no widget extension, no test or widget resource bundles, no update feed or update key, and user-facing
+marker, no widget extension, no test or widget resource bundles, no update feed or update key unless given our own (see
+"Signed updates"), and user-facing
 "CodexBar" text renamed in every language. The rename also catches the name right next to Chinese, Japanese or
 Korean text, in hyphenated compounds ("CodexBar-owned") and in the Swedish genitive ("CodexBars"). Technical
 names such as `CodexBarCLI`, `CodexBar_CodexBarCore`, `CodexBar.app`, paths and repository URLs are left alone.
@@ -595,7 +604,8 @@ check does it replace `Best Dock Energy.app` in a single atomic swap, so a faile
 package untouched. The checks are: a strict deep signature verification, the designated requirement (bundle
 identifier and certificate fingerprint), the Info.plist postconditions (bundle identifier, version, build,
 `CodexBarDefaultsDomain`, `CodexBarTeamID`, the icon file, the Calendar and Apple Events usage descriptions,
-`TokenBarFeatures`, no `SUFeedURL` or `SUPublicEDKey`, automatic update checks and updates off), no `*Tests.bundle`
+`TokenBarFeatures`, automatic updates off, and no update feed or key with automatic checks off, or exactly the feed and
+key packaging was given), no `*Tests.bundle`
 or widget resource bundle left in the app, the signed entitlements, the Hardened Runtime and timestamp when a Team
 ID signs, both icon files, and the licence notices. `NSHumanReadableCopyright` names the Best Dock Energy contributors and
 Peter Steinberger, and the exported type's description is renamed. The app's name is `APP_NAME` in the script, which
@@ -684,7 +694,7 @@ Not needed:
 - Nothing for the pause engine or the Dock: it signals processes and reads them through libproc and the
   Security framework's `SecCode`, never task ports; Accessibility is a privacy grant, not an entitlement.
 - No network entitlement (Best Dock Energy is not sandboxed), and none on the helpers. Sparkle's XPC services lose their
-  own entitlements when upstream's packaging re-signs them; they never run, because Best Dock Energy has no update feed.
+  own entitlements when upstream's packaging re-signs them; they are for sandboxed apps, and Best Dock Energy is not one.
 
 **The two identity kinds.** `Developer ID Application` is the release identity: with it, and only with it,
 `TOKENBAR_NOTARIZE=1` notarizes and staples the build (see "Share a build"). It is off by default; a Developer ID
@@ -736,7 +746,8 @@ verified.
 `security`, and `otool`, so it needs no certificate and makes no Keychain access. Its certificates are generated
 with `openssl`. It covers the Team ID path (runtime and timestamp flags, entitlements, signing order,
 `TOKENBAR_TIMESTAMP=0`, disagreeing Team IDs), the teamless path, the identity-kind notes, the icon, the version
-defaults, and notarization with stubbed `xcrun`, `spctl` and `hdiutil` (accepted, rejected with its log, stapling,
+defaults (never older than the newest file in `docs/release-notes`), our own update feed, the skipped widget build, and
+notarization with stubbed `xcrun`, `spctl` and `hdiutil` (accepted, rejected with its log, stapling,
 Gatekeeper's verdict, and the zip and disk image). It sends nothing to Apple.
 
 ### Install
@@ -968,7 +979,7 @@ Best Dock Energy needs macOS 14 or later.
 5. For Claude usage, have **Claude Code** installed and signed in on that Mac. Other providers need their own
    sign-in, as in CodexBar.
 
-It does not update itself: send a new build, and they quit Best Dock Energy and replace the app in Applications. Before
+It does not update itself (see "Signed updates" for what is prepared): send a new build, and they quit Best Dock Energy and replace the app in Applications. Before
 sending a build, it is worth downloading it in a browser on another Mac or a virtual machine and opening it once.
 
 ## Accessibility and re-signing
