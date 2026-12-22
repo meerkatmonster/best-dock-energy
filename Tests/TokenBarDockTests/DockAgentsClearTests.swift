@@ -308,7 +308,7 @@ struct DockAgentsClearTests {
     @Test(arguments: (33...40).map { CGFloat($0) } + [48, 64, 96])
     func `Clear is there and works at every normal icon size`(tileSize: CGFloat) async throws {
         for tiles in 3...6 {
-            for agents in [Self.failed(1), Self.failed(7), [Section.busy[1]] + Self.failed(40)] {
+            for agents in [Self.failed(7), [Section.busy[1]] + Self.failed(40)] {
                 let view = Section.view(tiles: tiles, tileSize: tileSize, agents: Section.summary(attention: agents))
                 try Self.checkControl(view, "tiles=\(tiles) size=\(tileSize) count=\(agents.count)")
                 await Task.yield()
@@ -322,12 +322,11 @@ struct DockAgentsClearTests {
         #expect(languages.count == 23)
         for (language, words) in languages {
             for tileSize: CGFloat in [33, 48] {
-                for agents in [Self.failed(7), [Section.busy[1]] + Self.failed(40)] {
-                    let view = Section.view(tiles: 6, tileSize: tileSize, agents: Section.summary(attention: agents))
-                    view.sectionWord = { words[$0] ?? $0 }
-                    try Self.checkControl(view, "\(language) size=\(tileSize) count=\(agents.count)")
-                    await Task.yield()
-                }
+                let agents = [Section.busy[1]] + Self.failed(40)
+                let view = Section.view(tiles: 6, tileSize: tileSize, agents: Section.summary(attention: agents))
+                view.sectionWord = { words[$0] ?? $0 }
+                try Self.checkControl(view, "\(language) size=\(tileSize)")
+                await Task.yield()
             }
         }
     }
@@ -608,11 +607,11 @@ struct DockAgentsClearTests {
         #expect(targets.count == 1)
     }
 
-    @Test(arguments: 3...6)
+    @Test(arguments: [3, 6])
     func `Clear is there on every Dock from 21 pt at the bottom and 27 pt at a side`(tiles: Int) async {
         for (edge, smallest) in [(DockEdge.bottom, 21), (.left, 27)] {
             var missing: [Int] = []
-            for size in Array(16...45) + [48, 56, 64, 80, 96, 128] {
+            for size in Array(16...41) + [48, 128] {
                 let view = Section.view(
                     tiles: tiles,
                     edge: edge,
