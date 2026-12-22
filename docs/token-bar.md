@@ -1073,7 +1073,8 @@ paused, because Orca still counts paused agents as working, as in the hover text
 (approvals first, then questions, longest-waiting first); failed or stopped agents you have not looked at in Orca;
 a Working submenu grouped by workspace; a **Finished, Not Opened Yet** submenu of agents that finished and that you
 have not looked at in Orca (newest first, without orchestration workers; it never changes the panel's highlight);
-a **Busiest Moments** submenu with each of the last seven days' peak and when it was reached (left out until
+a **Using This Mac Most** submenu with each agent's CPU and memory, busiest first (measured when the menu opens, a
+second or so, and filled in without rebuilding the open menu; not shown while paused); a **Busiest Moments** submenu with each of the last seven days' peak and when it was reached (left out until
 something has been recorded);
 then Pause All Agents… (or Resume All Agents), Open Orca and Agent
 Settings…. It updates while open. Choosing an agent opens it:

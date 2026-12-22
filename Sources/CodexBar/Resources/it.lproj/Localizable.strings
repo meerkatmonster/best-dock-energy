@@ -3322,3 +3322,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ alle %2$@";
 "dock_agents_menu_busiest_none" = "Nessun dato registrato";
 "dock_agents_menu_busiest_note" = "Conteggio attivo mentre Best Dock Energy è aperto.";
+"dock_agents_menu_usage" = "Usano di più questo Mac";

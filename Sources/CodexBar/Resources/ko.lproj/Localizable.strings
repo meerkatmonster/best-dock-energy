@@ -3286,3 +3286,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ (%2$@)";
 "dock_agents_menu_busiest_none" = "기록 없음";
 "dock_agents_menu_busiest_note" = "Best Dock Energy가 실행 중일 때 셉니다.";
+"dock_agents_menu_usage" = "이 Mac을 가장 많이 사용 중";

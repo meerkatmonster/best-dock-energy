@@ -136,6 +136,8 @@ final class TokenBarAgentsController {
     /// The Agents menu while it is open, so newer readings can reach it.
     private var agentsMenu: NSMenu?
     private var agentsMenuContent: AgentsMenuContent?
+    /// What the open Agents menu's usage submenu shows. A new plan fills in that submenu only.
+    private var agentsMenuUsage: OrcaAgentsMenuUsage?
 
     /// Seconds between republishing a paused state, so the panel's elapsed time and reminder stay current.
     static let pausedTick: TimeInterval = 30
@@ -359,6 +361,9 @@ final class TokenBarAgentsController {
         }
         // The Agents menu leads to Pause All Agents…; measure now so that menu opens filled in.
         self.prefetchPlan(maximumAge: Self.planFreshness)
+        self.agentsMenuUsage = self.plan.map { plan in
+            self.now().timeIntervalSince(plan.takenAt) < Self.planFreshness ? .measured(plan) : .measuring
+        } ?? .measuring
         let content = self.currentMenuContent
         let menu = OrcaAgentsMenu.make(
             snapshot: content.snapshot,
@@ -366,6 +371,7 @@ final class TokenBarAgentsController {
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
+            usage: self.agentsMenuUsage,
             busiest: content.busiest,
             now: self.now(),
             actions: self.agentsMenuActions)
@@ -374,6 +380,7 @@ final class TokenBarAgentsController {
         defer {
             self.agentsMenu = nil
             self.agentsMenuContent = nil
+            self.agentsMenuUsage = nil
         }
         self.panel?.popUp(menu: menu)
     }
@@ -415,6 +422,11 @@ final class TokenBarAgentsController {
         guard let menu = self.agentsMenu else { return }
         let content = self.currentMenuContent
         guard content != self.agentsMenuContent else { return }
+        if content.pause != self.agentsMenuContent?.pause {
+            // What was measured before a pause says nothing about what runs after it.
+            self.agentsMenuUsage = .measuring
+            self.prefetchPlan(maximumAge: Self.planFreshness)
+        }
         self.agentsMenuContent = content
         OrcaAgentsMenu.update(
             menu,
@@ -423,6 +435,7 @@ final class TokenBarAgentsController {
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
+            usage: self.agentsMenuUsage,
             busiest: content.busiest,
             now: self.now(),
             actions: self.agentsMenuActions)
@@ -505,6 +518,10 @@ final class TokenBarAgentsController {
             self.planTask = nil
             self.plan = plan
             self.refreshOpenPauseMenu()
+            if let menu = self.agentsMenu {
+                self.agentsMenuUsage = .measured(plan)
+                OrcaAgentsMenu.updateUsage(.measured(plan), in: menu)
+            }
         }
     }
 

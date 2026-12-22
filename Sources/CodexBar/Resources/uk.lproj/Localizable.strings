@@ -3319,3 +3319,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ о %2$@";
 "dock_agents_menu_busiest_none" = "Немає записів";
 "dock_agents_menu_busiest_note" = "Рахується, поки працює Best Dock Energy.";
+"dock_agents_menu_usage" = "Найбільше навантажують цей Mac";

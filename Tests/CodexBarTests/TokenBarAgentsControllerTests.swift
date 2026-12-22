@@ -1146,3 +1146,34 @@ extension TokenBarAgentsControllerTests {
         #expect(changes([], status: .unreachable, at: 93, peak: peak) == 1)
     }
 }
+
+// MARK: - The Agents menu's usage submenu
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `the open agents menu starts with usage being measured, and with fresh figures when there are some`() async {
+        let harness = Harness()
+        harness.controller.start()
+        harness.feed.send(Self.snapshot([Self.agent("w", .working)]))
+        func usage() -> [String] {
+            let submenu = harness.panel.menus.last?.items.first { $0.title == "Using This Mac Most" }?.submenu
+            return submenu?.items.map(\.title) ?? []
+        }
+        harness.controller.presentAgentsMenu()
+        #expect(usage() == ["Checking agents…"])
+        await Self.settle { harness.controller.plan != nil }
+        #expect(harness.engine.count("plan") == 1)
+
+        // Within five seconds the same plan is used again, and nothing is measured.
+        harness.controller.presentAgentsMenu()
+        #expect(usage().first?.contains("harbor-fix · Claude") == true)
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(harness.engine.count("plan") == 1)
+        // Older figures are not shown as current.
+        harness.now.addTimeInterval(60)
+        harness.controller.presentAgentsMenu()
+        #expect(usage() == ["Checking agents…"])
+        await Self.settle { harness.engine.count("plan") == 2 }
+        #expect(harness.engine.count("plan") == 2)
+    }
+}

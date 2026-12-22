@@ -205,6 +205,7 @@ public enum DockAgentsText {
         "dock_agents_menu_busiest_at": "%1$@ at %2$@",
         "dock_agents_menu_busiest_none": "Nothing recorded",
         "dock_agents_menu_busiest_note": "Counted while Best Dock Energy runs.",
+        "dock_agents_menu_usage": "Using This Mac Most",
         "dock_agents_menu_nothing_needs_you": "Nothing needs you",
         "dock_agents_menu_more": "%d More",
         "dock_agents_menu_open_orca": "Open Orca",

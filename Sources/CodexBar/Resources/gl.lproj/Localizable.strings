@@ -3317,3 +3317,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ ás %2$@";
 "dock_agents_menu_busiest_none" = "Nada rexistrado";
 "dock_agents_menu_busiest_note" = "Cóntase mentres Best Dock Energy está aberto.";
+"dock_agents_menu_usage" = "Os que máis usan este Mac";

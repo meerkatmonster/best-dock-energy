@@ -3322,3 +3322,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ o %2$@";
 "dock_agents_menu_busiest_none" = "Brak zapisów";
 "dock_agents_menu_busiest_note" = "Liczone, gdy Best Dock Energy działa.";
+"dock_agents_menu_usage" = "Najbardziej obciążają tego Maca";

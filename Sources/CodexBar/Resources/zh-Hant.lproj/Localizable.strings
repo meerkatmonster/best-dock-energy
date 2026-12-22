@@ -3296,3 +3296,4 @@
 "dock_agents_menu_busiest_at" = "%1$@（%2$@）";
 "dock_agents_menu_busiest_none" = "沒有記錄";
 "dock_agents_menu_busiest_note" = "在 Best Dock Energy 執行時計算。";
+"dock_agents_menu_usage" = "使用這台 Mac 最多";

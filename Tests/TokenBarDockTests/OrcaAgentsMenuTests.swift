@@ -437,3 +437,55 @@ extension OrcaAgentsMenuTests {
         #expect(Self.item(empty, titled: "Busiest Moments") == nil)
     }
 }
+
+// MARK: - Which agents use this Mac most
+
+extension OrcaAgentsMenuTests {
+    private static func plan(_ targets: [(String, Double)]) -> AgentPausePlan {
+        AgentPausePlan(
+            targets: targets.map { name, cpu in
+                AgentPauseTarget(
+                    id: name, kind: .claude, workspaceName: name, isTerminalAgent: false, processCount: 2,
+                    cpuPercent: cpu, residentBytes: 1_073_741_824)
+            },
+            takenAt: self.now)
+    }
+
+    private static func menu(usage: OrcaAgentsMenuUsage?, pause: AgentPauseState = .running) -> NSMenu {
+        OrcaAgentsMenu.make(
+            snapshot: OrcaAgentsSnapshot(status: .ready, agents: [self.agent("w", .working)], takenAt: self.now),
+            peak: .none,
+            pause: pause,
+            usage: usage,
+            now: self.now,
+            actions: self.actions(Recorder()))
+    }
+
+    @Test
+    func `usage fills its submenu in without touching the rest of the open menu`() throws {
+        let menu = Self.menu(usage: .measuring)
+        let item = try #require(Self.item(menu, titled: "Using This Mac Most"))
+        let submenu = try #require(item.submenu)
+        #expect(Self.rows(submenu) == ["Checking agents…"])
+
+        let before = menu.items
+        OrcaAgentsMenu.updateUsage(.measured(Self.plan([("harbor-fix", 40), ("tidal-docs", 330)])), in: menu)
+        #expect(menu.items.elementsEqual(before, by: ===))
+        #expect(item.submenu === submenu)
+        #expect(Self.rows(submenu) == [
+            "tidal-docs · Claude: 330% CPU · 1.0 GB",
+            "harbor-fix · Claude: 40% CPU · 1.0 GB",
+        ])
+
+        // Nothing measurable: an empty submenu is no use.
+        OrcaAgentsMenu.updateUsage(.measured(Self.plan([])), in: menu)
+        #expect(item.isHidden)
+    }
+
+    @Test
+    func `usage is left out while paused and when nobody asked for it`() {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 1)
+        #expect(Self.item(Self.menu(usage: .measuring, pause: paused), titled: "Using This Mac Most") == nil)
+        #expect(Self.item(Self.menu(usage: nil), titled: "Using This Mac Most") == nil)
+    }
+}

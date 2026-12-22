@@ -3315,3 +3315,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ om %2$@";
 "dock_agents_menu_busiest_none" = "Niets vastgelegd";
 "dock_agents_menu_busiest_note" = "Geteld terwijl Best Dock Energy draait.";
+"dock_agents_menu_usage" = "Gebruiken deze Mac het meest";

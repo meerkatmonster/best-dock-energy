@@ -25,6 +25,13 @@ public struct OrcaAgentsMenuFreshness: Equatable, Sendable {
     public static let live = OrcaAgentsMenuFreshness(isHeldOver: false)
 }
 
+/// What the Agents menu knows about how much CPU and memory each agent uses.
+public enum OrcaAgentsMenuUsage: Equatable, Sendable {
+    /// Being measured now; `OrcaAgentsMenu.updateUsage(_:in:)` fills it in.
+    case measuring
+    case measured(AgentPausePlan)
+}
+
 /// What the Agents menu's commands do. The app supplies them; the menu itself never touches Orca or the pause engine.
 public struct OrcaAgentsMenuActions {
     /// Opens the agent's exact terminal, or its workspace for a chat.
@@ -76,6 +83,7 @@ public enum OrcaAgentsMenu {
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness = .live,
         includesEnded: Bool = true,
+        usage: OrcaAgentsMenuUsage? = nil,
         busiest: [OrcaAgentsBusyDay] = [],
         now: Date = Date(),
         actions: OrcaAgentsMenuActions)
@@ -90,6 +98,7 @@ public enum OrcaAgentsMenu {
             pause: pause,
             freshness: freshness,
             includesEnded: includesEnded,
+            usage: usage,
             busiest: busiest,
             now: now,
             actions: actions)
@@ -105,6 +114,7 @@ public enum OrcaAgentsMenu {
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness = .live,
         includesEnded: Bool = true,
+        usage: OrcaAgentsMenuUsage? = nil,
         busiest: [OrcaAgentsBusyDay] = [],
         now: Date = Date(),
         actions: OrcaAgentsMenuActions)
@@ -117,6 +127,7 @@ public enum OrcaAgentsMenu {
             pause: pause,
             freshness: freshness,
             includesEnded: includesEnded,
+            usage: usage,
             busiest: busiest,
             now: now,
             actions: actions)
@@ -129,6 +140,7 @@ public enum OrcaAgentsMenu {
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness,
         includesEnded: Bool,
+        usage: OrcaAgentsMenuUsage?,
         busiest: [OrcaAgentsBusyDay],
         now: Date,
         actions: OrcaAgentsMenuActions)
@@ -174,6 +186,10 @@ public enum OrcaAgentsMenu {
             let finished = snapshot.finishedUnread
             if !finished.isEmpty {
                 menu.addItem(self.finishedItem(finished, now: now, actions: actions))
+            }
+            // Paused agents use no CPU, so there is nothing to rank.
+            if let usage, pause == .running, !snapshot.agents.isEmpty {
+                menu.addItem(self.usageItem(usage))
             }
         }
 
@@ -332,6 +348,44 @@ public enum OrcaAgentsMenu {
         self.addRows(for: agents, to: submenu, limit: self.rowsPerSubmenu, now: now, actions: actions)
         item.submenu = submenu
         return item
+    }
+
+    private static let usageItemIdentifier = NSUserInterfaceItemIdentifier("orca-agents-usage")
+
+    /// The submenu of the agents using the most CPU and memory, with the pause menu's figures.
+    private static func usageItem(_ usage: OrcaAgentsMenuUsage) -> NSMenuItem {
+        let item = NSMenuItem(
+            title: DockAgentsText.string("dock_agents_menu_usage"),
+            action: nil,
+            keyEquivalent: "")
+        item.identifier = self.usageItemIdentifier
+        let submenu = NSMenu(title: item.title)
+        submenu.autoenablesItems = false
+        item.submenu = submenu
+        self.fill(item, with: usage)
+        return item
+    }
+
+    /// Fills the open menu's usage submenu in, leaving every other item alone, so nothing closes under the pointer.
+    public static func updateUsage(_ usage: OrcaAgentsMenuUsage, in menu: NSMenu) {
+        guard let item = menu.items.first(where: { $0.identifier == self.usageItemIdentifier }) else { return }
+        self.fill(item, with: usage)
+    }
+
+    private static func fill(_ item: NSMenuItem, with usage: OrcaAgentsMenuUsage) {
+        guard let submenu = item.submenu else { return }
+        submenu.removeAllItems()
+        switch usage {
+        case .measuring:
+            submenu.addItem(AgentMenuParts.note(DockAgentsText.string("dock_agents_pause_checking")))
+            item.isHidden = false
+        case let .measured(plan):
+            for (label, value) in AgentPauseMenu.targetRows(plan) {
+                submenu.addItem(AgentMenuParts.row(label, value))
+            }
+            item.isHidden = plan.targets.isEmpty
+        }
+        AgentMenuParts.layOutReadOnlyItems(in: submenu)
     }
 
     /// The submenu of recent days: "Today" with "12 agents at 2:05 PM".

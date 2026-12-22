@@ -3318,3 +3318,4 @@
 "dock_agents_menu_busiest_at" = "%1$@（%2$@）";
 "dock_agents_menu_busiest_none" = "記録なし";
 "dock_agents_menu_busiest_note" = "Best Dock Energy の起動中に数えます。";
+"dock_agents_menu_usage" = "この Mac を最も使用中";

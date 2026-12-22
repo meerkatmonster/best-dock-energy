@@ -3316,3 +3316,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ um %2$@";
 "dock_agents_menu_busiest_none" = "Nichts aufgezeichnet";
 "dock_agents_menu_busiest_note" = "Gezählt, während Best Dock Energy läuft.";
+"dock_agents_menu_usage" = "Lasten diesen Mac am meisten aus";

@@ -3320,3 +3320,4 @@
 "dock_agents_menu_busiest_at" = "%1$@ เวลา %2$@";
 "dock_agents_menu_busiest_none" = "ไม่มีบันทึก";
 "dock_agents_menu_busiest_note" = "นับขณะที่ Best Dock Energy ทำงาน";
+"dock_agents_menu_usage" = "ใช้ Mac เครื่องนี้มากที่สุด";
