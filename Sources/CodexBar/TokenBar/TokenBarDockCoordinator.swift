@@ -42,6 +42,8 @@ final class TokenBarDockCoordinator {
     private lazy var agents = self.makeAgentsController()
     private var usageRefreshScheduled = false
     private var isStarted = false
+    private var occlusionObserver: (any NSObjectProtocol)?
+    private var wasUsagePanelWatched = false
     /// Whether Token Bar may use Accessibility to follow the Dock, and when to ask for it.
     private let accessibility: DockAccessibilityMonitor
     /// Set once the user has opened a menu from the usage panel, after which its hover text stops explaining clicks.
@@ -122,7 +124,9 @@ final class TokenBarDockCoordinator {
             guard let self else { return }
             self.trackWidgetVisibility(self.showsWidgets && self.activity.isActive)
             self.updateWidgetSampling()
+            self.usagePanelWatchChanged()
         }
+        self.watchUsagePanel()
 
         self.capacityRecorder.onUpdate = { [weak self] in
             self?.publishCapacityAdvice()
@@ -152,6 +156,7 @@ final class TokenBarDockCoordinator {
         self.usageRefreshScheduled = false
         DockClickTrace.sink = nil
         self.activity.onChange = nil
+        self.stopWatchingUsagePanel()
         self.trackWidgetVisibility(false)
         self.statsMonitor.stop()
         self.calendarMonitor.stop()
@@ -262,6 +267,7 @@ final class TokenBarDockCoordinator {
         self.updateCapacityRecording()
         self.updateTemperatureRecording()
         self.agents.settingsChanged()
+        self.usagePanelWatchChanged()
     }
 
     /// Turning recording off stops sampling and keeps the stored history; only "Clear History…" removes it.
@@ -436,6 +442,44 @@ final class TokenBarDockCoordinator {
         if isTrusted, self.usagePanel.isVisible || self.statsPanel.isVisible {
             DockGeometryMonitor.shared.refresh()
         }
+    }
+
+    // MARK: - Refreshing while the panel is watched
+
+    /// Someone can see the usage panel: it is shown, no full-screen app covers its Space, and the session is unlocked
+    /// with its displays awake.
+    private var isUsagePanelWatched: Bool {
+        self.isStarted && self.usagePanel.isVisible && !self.usagePanel.isOccluded && self.activity.isActive
+    }
+
+    /// Lets the Adaptive refresh timer ask whether the panel is watched, and hears when a Space with the panel comes
+    /// back into view.
+    private func watchUsagePanel() {
+        self.store.tokenBarIsUsagePanelWatched = { [weak self] in self?.isUsagePanelWatched ?? false }
+        self.occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification,
+            object: nil,
+            queue: .main)
+        { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.usagePanelWatchChanged()
+            }
+        }
+    }
+
+    private func stopWatchingUsagePanel() {
+        self.store.tokenBarIsUsagePanelWatched = nil
+        self.wasUsagePanelWatched = false
+        self.occlusionObserver.map(NotificationCenter.default.removeObserver)
+        self.occlusionObserver = nil
+    }
+
+    /// A timer set while nobody was looking can be half an hour away. Only coming into view moves it, once.
+    private func usagePanelWatchChanged() {
+        let isWatched = self.isUsagePanelWatched
+        defer { self.wasUsagePanelWatched = isWatched }
+        guard isWatched, !self.wasUsagePanelWatched else { return }
+        self.store.advanceAdaptiveTimerIfEarlier(at: Date())
     }
 
     // MARK: - Usage
@@ -674,6 +718,7 @@ struct TokenBarUsageRow {
         usage.reportsNoLimits = self.details.reportsNoLimits
         usage.notice = self.details.notice
         usage.today = self.details.today
+        usage.outdatedAge = self.details.outdatedAge
         return usage
     }
 

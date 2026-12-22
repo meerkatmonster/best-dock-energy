@@ -59,7 +59,7 @@ extension UsageStore {
             lastCodingActivityAt: self.settings.adaptiveActivityScanningEnabled ? self.lastCodingActivityAt : nil,
             lowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled,
             thermalState: ProcessInfo.processInfo.thermalState)
-        let requestedDelay = TimeInterval(decision.delay.components.seconds)
+        let requestedDelay = self.tokenBarAdaptiveDelay(for: decision)
         let effectiveDelay = Self.effectiveAutomaticRefreshInterval(
             requestedDelay,
             lowPowerModeEnabled: self.settings.backgroundWorkLowPowerModeEnabled) ?? requestedDelay
@@ -136,7 +136,7 @@ extension UsageStore {
                 : nil,
             lowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled,
             thermalState: ProcessInfo.processInfo.thermalState)
-        let requestedDelay = TimeInterval(decision.delay.components.seconds)
+        let requestedDelay = store.tokenBarAdaptiveDelay(for: decision)
         let effectiveDelay = Self.effectiveAutomaticRefreshInterval(
             requestedDelay,
             lowPowerModeEnabled: store.settings.backgroundWorkLowPowerModeEnabled) ?? requestedDelay

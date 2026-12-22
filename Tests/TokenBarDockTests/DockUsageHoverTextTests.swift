@@ -198,6 +198,19 @@ struct DockUsageHoverTextTests {
         #expect(Self.text(missing) == "Codex: Couldn't get usage. Click for details. Today: 84M tokens.")
     }
 
+    // MARK: - Age
+
+    @Test
+    func `a row with a slower refresh of its own ages by it, and a failed refresh still counts at once`() {
+        var provider = Self.codex(session: Self.window(left: 82), age: 20 * 60)
+        #expect(provider.isOutdated(now: Self.now))
+        provider.outdatedAge = 22.5 * 60
+        #expect(!provider.isOutdated(now: Self.now))
+        #expect(Self.text(provider).hasSuffix("Updated 20 min ago."))
+        provider.isStale = true
+        #expect(provider.isOutdated(now: Self.now))
+    }
+
     // MARK: - How to use the panel
 
     @Test

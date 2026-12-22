@@ -12,6 +12,7 @@ struct TokenBarUsageDetails {
     var sessionPace: DockUsagePace?
     var weeklyPace: DockUsagePace?
     var today: DockUsageToday?
+    var outdatedAge = DockUsageFormatting.outdatedAge
 }
 
 extension TokenBarUsageDetails {
@@ -19,11 +20,36 @@ extension TokenBarUsageDetails {
     init(provider: UsageProvider, snapshot: UsageSnapshot?, store: UsageStore) {
         self.reportsNoLimits = store.knownLimitsAvailability(for: provider)?.isUnavailable == true
         self.notice = store.tokenBarMissingCLINotice(for: provider)?.title
+        self.outdatedAge = Self.outdatedAge(
+            frequency: store.settings.refreshFrequency,
+            lowPowerModeEnabled: store.settings.backgroundWorkLowPowerModeEnabled)
         self.today = Self.today(provider: provider, store: store)
         guard let snapshot else { return }
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
         self.sessionPace = Self.pace(of: snapshot.primary, slot: .session, provider, snapshot, store)
         self.weeklyPace = Self.pace(of: snapshot.secondary, slot: .weekly, provider, snapshot, store)
+    }
+
+    // MARK: - Out of date
+
+    /// Refreshing by hand leaves figures this long before they count as out of date: a session window's length,
+    /// after which no session figure can still hold.
+    static let manualOutdatedAge: TimeInterval = 5 * 60 * 60
+
+    /// Where the user chose a refresh every 15 or 30 minutes, or none, healthy figures are not called out of date
+    /// before their own schedule is well past. A failed refresh still counts at once.
+    static func outdatedAge(frequency: RefreshFrequency, lowPowerModeEnabled: Bool) -> TimeInterval {
+        let usual = DockUsageFormatting.outdatedAge
+        switch frequency {
+        case .manual:
+            return self.manualOutdatedAge
+        case .fifteenMinutes, .thirtyMinutes:
+            let interval = UsageStore.effectiveAutomaticRefreshInterval(
+                frequency.seconds, lowPowerModeEnabled: lowPowerModeEnabled)
+            return max(usual, 1.5 * (interval ?? 0))
+        default:
+            return usual
+        }
     }
 
     // MARK: - Credits

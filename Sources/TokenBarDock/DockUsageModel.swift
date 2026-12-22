@@ -171,6 +171,8 @@ public struct DockProviderUsage: Identifiable {
     /// there are no figures.
     public var notice: String?
     public var today: DockUsageToday?
+    /// Figures at least this old count as out of date. Longer than usual where the user chose slow refreshes.
+    public var outdatedAge: TimeInterval = DockUsageFormatting.outdatedAge
 
     public init(
         id: String,
@@ -203,11 +205,11 @@ public struct DockProviderUsage: Identifiable {
     }
 
     /// Whether the row should look out of date: the last refresh failed, or the figures are older than
-    /// ``DockUsageFormatting/outdatedAge``. The panel dims such rows and says why in its description.
+    /// ``outdatedAge``. The panel dims such rows and says why in its description.
     public func isOutdated(now: Date = Date()) -> Bool {
         if self.isStale { return true }
         guard let updatedAt else { return false }
-        return now.timeIntervalSince(updatedAt) >= DockUsageFormatting.outdatedAge
+        return now.timeIntervalSince(updatedAt) >= self.outdatedAge
     }
 
     /// Whether the row has anything to show: a window, or a credit balance.
@@ -306,8 +308,9 @@ extension DockProviderUsage {
 }
 
 public enum DockUsageFormatting {
-    /// Figures older than this are dimmed and described as out of date. Providers refresh every few minutes
-    /// at most, so ten minutes without one means refreshes are being skipped or failing.
+    /// Figures older than this are dimmed and described as out of date. While the panel is in view the host refreshes
+    /// at least every five minutes, so ten without one means refreshes are being skipped or failing. A row whose
+    /// user chose slower refreshes has its own ``DockProviderUsage/outdatedAge``.
     public static let outdatedAge: TimeInterval = 10 * 60
 
     // Two duration styles: compact where the panel draws (`2h 14m`), words in hover text and VoiceOver
