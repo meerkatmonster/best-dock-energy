@@ -309,7 +309,11 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         defer { lock.release() }
         switch self.store.readJournal() {
         case .absent: break
-        case .journal, .unreadable: throw AgentPauseError.alreadyPaused
+        case let .journal(found):
+            guard self.state == .running, self.settleFound(found, bootID: bootID) else {
+                throw AgentPauseError.alreadyPaused
+            }
+        case .unreadable: throw AgentPauseError.alreadyPaused
         }
         let wanted = Set(plan.targets.map(\.id))
         let trees = self.currentTrees().filter { wanted.contains($0.id) }
@@ -947,6 +951,30 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         }
         self.logger.error("The crash helper did not acknowledge the restored pause")
         return true
+    }
+
+    /// Settles a journal that turned up while this app knew of no pause: its folder came back after its agents were
+    /// resumed from memory, or another copy of the app paused. Sends nothing. Called under the transaction lock.
+    ///
+    /// True when it was cleared, because none of its processes is stopped. Otherwise it is shown as a pause, so that
+    /// Resume is offered. Its end is not shown and not kept: whoever stopped them since, only the user resumes them.
+    private func settleFound(_ found: PauseJournal, bootID: String) -> Bool {
+        let lookup = self.inspector.processLookup
+        let mayBeStopped = found.bootID == bootID ? found.processes.filter { entry in
+            switch lookup.liveness(entry.identity, uid: getuid()) {
+            case let .alive(process): process.isStopped
+            case .gone: false
+            case .unknown: true
+            }
+        } : []
+        guard !mayBeStopped.isEmpty else {
+            self.store.clear()
+            self.logger.info("Cleared a pause journal that came back; none of its processes is stopped")
+            return true
+        }
+        let leaders = mayBeStopped.count { $0.role == .leader }
+        self.setState(.paused(since: found.since, resumesAt: nil, agentCount: max(1, leaders)))
+        return false
     }
 
     /// Clears the journal under the transaction lock if it still holds `generation`.

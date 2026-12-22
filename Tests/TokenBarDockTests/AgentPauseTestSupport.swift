@@ -413,9 +413,10 @@ struct OrcaFixture {
     func engine(
         store: PauseJournalStore,
         signals: RecordingSignals,
-        clock: FakeClock = FakeClock(),
+        clock: any AgentPauseClock = FakeClock(),
         helper: RecordingHelperLauncher? = RecordingHelperLauncher(),
         boot: BootSession = .id(OrcaFixture.bootID),
+        measureInterval: TimeInterval = 1,
         selfPID: Int32 = 99999)
         -> AgentPauseEngine
     {
@@ -428,7 +429,7 @@ struct OrcaFixture {
             helper: helper,
             boot: { boot },
             workspaceName: { path in path.hasSuffix("/alpha") ? "Alpha" : nil },
-            measureInterval: 1,
+            measureInterval: measureInterval,
             ownIdentity: ProcessIdentity(pid: selfPID, startTime: 42),
             selfPID: selfPID)
     }

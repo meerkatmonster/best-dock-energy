@@ -890,7 +890,11 @@ final class SleepingClock: AgentPauseClock, @unchecked Sendable {
 
 /// Moves only when told; a deadline waiting on it sleeps until its task is cancelled.
 final class StuckClock: AgentPauseClock, @unchecked Sendable {
-    let base = FakeClock()
+    let base: FakeClock
+
+    init(_ base: FakeClock = FakeClock()) {
+        self.base = base
+    }
 
     func now() -> Date { self.base.now() }
     func bootSeconds() -> Double { self.base.bootSeconds() }
@@ -1217,6 +1221,81 @@ struct AgentPauseLostJournalTests {
             // Nothing is remembered any more: the next pause starts afresh.
             #expect(await engine.plan().targets.count == 2)
             #expect(try await engine.pause(engine.plan(), duration: .untilResumed).isPaused)
+        }
+    }
+
+    /// A timed pause whose folder is moved away, which resumes its agents, and then back.
+    private static func returned(
+        _ store: PauseJournalStore,
+        _ fixture: OrcaFixture,
+        _ signals: RecordingSignals,
+        _ clock: FakeClock) async throws -> AgentPauseEngine
+    {
+        let engine = fixture.engine(store: store, signals: signals, clock: StuckClock(clock), measureInterval: 0)
+        _ = try await engine.pause(engine.plan(), duration: .minutes(15))
+        let away = store.directory.appendingPathExtension("away")
+        try FileManager.default.moveItem(at: store.directory, to: away)
+        #expect(await engine.currentState() == .running)
+        #expect(fixture.table.stoppedPIDs.isEmpty)
+        // Looking for the journal may have made the folder again, with lock files only.
+        try? FileManager.default.removeItem(at: store.directory)
+        try FileManager.default.moveItem(at: away, to: store.directory)
+        #expect(AgentPauseEngineTests.journal(store) != nil)
+        return engine
+    }
+
+    @Test
+    func `a folder that comes back with nothing stopped does not stand in the way of a pause`() async throws {
+        try await AgentPauseEngineTests.withStore("returned") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.returned(store, fixture, signals, FakeClock())
+            let old = AgentPauseEngineTests.journal(store)?.generation
+            let resumes = signals.resumes
+
+            #expect(try await engine.pause(engine.plan(), duration: .untilResumed).isPaused)
+            #expect(AgentPauseEngineTests.journal(store)?.generation != old)
+            #expect(fixture.table.stoppedPIDs == Self.frozen)
+            #expect(signals.resumes == resumes)
+            #expect(await engine.resume() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func `a folder that comes back with something stopped offers resume, and does nothing itself`(
+        _ isKnown: Bool) async throws
+    {
+        try await AgentPauseEngineTests.withStore("returned-stopped") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let clock = FakeClock()
+            let engine = try await Self.returned(store, fixture, signals, clock)
+            let sent = signals.sent.count
+            if isKnown {
+                fixture.table.setStopped(204, true)
+            } else {
+                fixture.table.setUnavailable(204)
+            }
+            // Long past the end the old pause had.
+            clock.sleepSystem(3600)
+
+            await #expect(throws: AgentPauseError.alreadyPaused) {
+                try await engine.pause(engine.plan(), duration: .untilResumed)
+            }
+            let state = await engine.currentState()
+            guard case .paused(_, resumesAt: nil, agentCount: 1) = state else {
+                Issue.record("Expected a pause without an end, not \(state)")
+                return
+            }
+            #expect(await engine.currentState() == state)
+            #expect(signals.sent.count == sent)
+            #expect(AgentPauseEngineTests.journal(store) != nil)
+
+            fixture.table.setUnavailable(204, false)
+            #expect(await engine.resume() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
         }
     }
 

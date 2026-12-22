@@ -1479,7 +1479,9 @@ What pausing does and does not free:
 - **If the pause folder is deleted or damaged** while agents are paused, Best Dock Energy and the helper each still have
   the pause in memory. When the folder is gone, whichever notices first resumes the agents this pause froze (the helper
   looks four times a second); when the journal only cannot be read, they stay paused and Resume works from memory. Only
-  after Keep Paused and Quit does nothing remember them, so resume before you delete anything.
+  after Keep Paused and Quit does nothing remember them, so resume before you delete anything. If the folder comes back
+  later, the next pause clears its old record when none of those processes is stopped, and otherwise shows PAUSED with
+  Resume, without resuming anything itself.
 - **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds.
 
 **Resuming by hand.** Right-click either panel → Resume All Agents; it is there whenever a pause may still hold
