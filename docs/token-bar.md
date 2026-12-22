@@ -570,7 +570,7 @@ Scripts/package_tokenbar.sh release
 The argument is `debug` or `release` (the default); anything else is refused before any work starts.
 
 This wraps upstream's `Scripts/package_app.sh`, then rebrands the result as `Best Dock Energy.app` in the repository
-root: bundle identifier `io.github.meerkatmonster.BestDockEnergy`, version 1.0.0 (see "Version and build number" below), its own
+root: bundle identifier `io.github.meerkatmonster.BestDockEnergy`, the newest release's version (see "Version and build number" below), its own
 app-group prefix, the `TokenBarFeatures`
 marker, no widget extension, no test or widget resource bundles, no update feed or update key, and user-facing
 "CodexBar" text renamed in every language. The rename also catches the name right next to Chinese, Japanese or
@@ -606,7 +606,7 @@ ad-hoc signing.
 
 ### Signing on your own Mac
 
-Best Dock Energy has no public download (to hand a build to someone else, see "Share a build"), so each Mac that builds it
+The public downloads are signed with the owner's Developer ID (see "GitHub Releases"). A Mac that builds its own copy
 signs it with its own identity:
 
 - **An Apple Development identity**, if you are in the Apple Developer Program: Xcode creates one
@@ -879,10 +879,12 @@ unconfigured for local releases. The local command does not require an Actions r
 
 ### Version and build number
 
-`TOKENBAR_VERSION` is the version people see (default `1.0.0`, set by `DEFAULT_VERSION` in the script).
+`TOKENBAR_VERSION` is the version people see (the default is `DEFAULT_VERSION` in the script).
 `TOKENBAR_BUILD` defaults to the number of commits at `HEAD`, so a later release from `main` has a higher number
 without anyone counting; set it yourself if there is no full git history. Release from `main`: another branch can
-have more commits than a later `main` build. Settings → About shows both, as "Version 1.0.0 (<build>)".
+have more commits than a later `main` build. Settings → About shows both, as "Version <version> (<build>)". Raise
+`DEFAULT_VERSION` in the commit that adds the next version's notes: `Scripts/test_package_tokenbar.sh` fails while it is
+older than the newest file in `docs/release-notes`.
 
 ### What a friend does
 
@@ -1237,9 +1239,10 @@ Recording access for `capture` and for `click`'s screenshot. The tool finds the 
 Refresh Now is the action that may raise the Claude Keychain prompt.
 
 The panels are borderless, non-activating windows. Accessibility lists each as a window ("Best Dock Energy Usage",
-"Best Dock Energy Widgets") holding one labelled button whose value is the panel's readout, but that button has no
-press action, and the panels ignore events posted directly to the process, so the tool sends real clicks; the
-pointer jumps briefly and returns. The panels hide with the Dock in full-screen Spaces and on a locked screen.
+"Best Dock Energy Widgets") holding one labelled button whose value is the panel's readout. The button answers the press
+and show-menu actions like a click and a right-click, for VoiceOver and other assistive technologies, and offers the
+agents actions by name. The tool does not use them: it checks what a pointer does, and the panels ignore events posted
+directly to the process, so it sends real clicks; the pointer jumps briefly and returns. The panels hide with the Dock in full-screen Spaces and on a locked screen.
 `wait-visible` prints, for each panel, whether the window server lists it, whether its center is on a display,
 and whether it is uncovered there (and what covers it), and exits with code 2 if a panel never passes all three.
 It waits for both panels unless given `usage` or `widgets`, so with the widget strip switched off, pass `usage`.

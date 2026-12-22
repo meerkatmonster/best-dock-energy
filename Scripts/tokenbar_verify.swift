@@ -4,11 +4,11 @@ import ApplicationServices
 // Verification tool for Best Dock Energy's Dock panels. Run it through Scripts/tokenbar_verify.sh.
 //
 // The panels are borderless, non-activating windows. Accessibility lists each one as a window holding a
-// labelled button with the panel's readout as its value, but the button has no press action, and events
-// posted straight to the process never reach the panels. The only way to exercise them is a real
-// (HID-level) click, so `click` and `context-menu` move the pointer for a fraction of a second and put it
-// back. They need Accessibility access for the terminal that runs them; `capture` and `click … out.png`
-// need Screen Recording access.
+// labelled button with the panel's readout as its value, whose press and show-menu actions serve
+// assistive technologies; events posted straight to the process never reach the panels. What a pointer does
+// can only be exercised by a real (HID-level) click, so `click` and `context-menu` move the pointer for a
+// fraction of a second and put it back. They need Accessibility access for the terminal that runs them;
+// `capture` and `click … out.png` need Screen Recording access.
 //
 // The tool looks for the app by bundle identifier: io.github.meerkatmonster.BestDockEnergy, or TOKENBAR_BUNDLE_ID when a
 // build was packaged with another one.

@@ -6,10 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Best Dock Energy version (for example 1.0.0)
+        description: Best Dock Energy version, with notes at docs/release-notes/<version>.md
         required: true
         type: string
-        default: '1.0.0'
       publish:
         description: Publish the verified download (otherwise retain an Actions artifact only)
         type: boolean

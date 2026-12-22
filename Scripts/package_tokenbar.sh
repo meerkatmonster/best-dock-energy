@@ -47,7 +47,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CONF="${1:-release}"
 # The app's name and the marketing version are set here and nowhere else in this script.
 APP_NAME="Best Dock Energy"
-DEFAULT_VERSION="1.0.0"
+DEFAULT_VERSION="1.0.2"
 FILE_NAME="${APP_NAME// /}"
 [[ "$CONF" == debug || "$CONF" == release ]] || die "Invalid configuration '$CONF' (expected debug or release)."
 IDENTITY="${TOKENBAR_IDENTITY-Token Bar Dev}"
