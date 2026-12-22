@@ -318,7 +318,11 @@ struct SystemActivityMonitorTests {
     func `sampling pauses while the displays sleep, the screen is locked, or the session is away`() {
         let workspace = NotificationCenter()
         let distributed = NotificationCenter()
-        let activity = SystemActivityMonitor(workspace: workspace, distributed: distributed)
+        var state = OrcaAgentMonitor.SystemState()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
         var changes: [Bool] = []
         activity.onChange = { changes.append($0) }
         #expect(activity.isActive)
@@ -326,6 +330,7 @@ struct SystemActivityMonitorTests {
         workspace.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
         #expect(!activity.isActive)
         distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+        state.sessionLocked = true
         workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
         // Awake, but still locked.
         #expect(!activity.isActive)
@@ -337,6 +342,53 @@ struct SystemActivityMonitorTests {
         workspace.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         #expect(activity.isActive)
         #expect(changes == [false, true, false, true])
+    }
+
+    @Test(arguments: [
+        OrcaAgentMonitor.SystemState(displayAsleep: true),
+        OrcaAgentMonitor.SystemState(sessionLocked: true),
+        OrcaAgentMonitor.SystemState(sessionInactive: true),
+    ])
+    func `a start behind the lock screen, a sleeping display or another session is paused`(
+        state: OrcaAgentMonitor.SystemState)
+    {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
+        #expect(!activity.isActive)
+        if state.displayAsleep {
+            workspace.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        } else if state.sessionLocked {
+            distributed.post(name: SystemActivityMonitor.screenUnlocked, object: nil)
+        } else {
+            workspace.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        }
+        #expect(activity.isActive)
+    }
+
+    @Test(arguments: [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification])
+    func `a wake reads the lock again, so a missed notification does not freeze or waste sampling`(
+        wake: Notification.Name)
+    {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        var state = OrcaAgentMonitor.SystemState()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
+        distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+        #expect(!activity.isActive)
+        // Unlocked, but the notification never came.
+        workspace.post(name: wake, object: nil)
+        #expect(activity.isActive)
+        // Locked, but the notification never came.
+        state.sessionLocked = true
+        workspace.post(name: wake, object: nil)
+        #expect(!activity.isActive)
     }
 }
 
