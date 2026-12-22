@@ -2849,7 +2849,7 @@
 "dock_show_orca_agents_title" = "Orca ajanlarını göster";
 "dock_show_orca_agents_subtitle" = "Kullanım paneline bir Ajanlar bölümü ekler: şu anda etkin ajanlar, bugünün zirvesi ve hangilerinin size ihtiyaç duyduğu. Çalışma alanı adları yalnızca ipuçlarında ve menülerde görünür.";
 "dock_orca_include_ended_title" = "Başarısız ve durdurulmuş ajanları dahil et";
-"dock_orca_include_ended_subtitle" = "Son çalıştırması başarısız olan veya durdurulan ajanları, onlara Orca'da bakana kadar listeler.";
+"dock_orca_include_ended_subtitle" = "Son çalıştırması başarısız olan veya durdurulan ajanları, onlara Orca'da bakana veya onları panelde temizleyene kadar listeler.";
 "dock_orca_highlight_title" = "Ajanların sana ihtiyacı olduğunda paneli vurgula";
 "dock_orca_highlight_subtitle" = "Bir ajan seni beklerken kullanım paneli kehribar rengine, biri başarısız olduğunda veya durduğunda gül rengine döner. Bir kez yavaşça belirir ve asla yanıp sönmez.";
 "dock_orca_not_installed" = "Orca bu Mac'te yüklü değil.";

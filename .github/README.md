@@ -51,7 +51,8 @@ Best Dock Energy does not update itself or look for new versions. **Settings →
 - **Click a row** for that provider's details.
 - **Right-click a panel** for its options, such as Refresh Now, Width and Side.
 - **Drag a panel** to move it. Drop it near either end of the Dock to attach it there again.
-- **Choose widgets** (CPU, memory, calendar and more) and the panels' look in **Settings → Dock**.
+- **Choose widgets** (CPU, memory, calendar and more) and the panels' look in **Settings → Dock**. There, **Size →
+  Large** makes the text bigger, and you can record keyboard shortcuts for the widget and agents menus.
 
 ### Check who signed it
 
@@ -125,7 +126,12 @@ The full statement, with every service and file, is in **[PRIVACY.md](/PRIVACY.m
 
 When [Orca](https://orca.dev) is installed, the usage panel counts your Orca agents (working, waiting for you,
 failed) by reading Orca's local runtime on your Mac, using the local access token Orca keeps for it. It reads
-states, times and workspace names, never your prompts or replies. Choose an agent to open it in Orca.
+states, times and workspace names, never your prompts or replies.
+
+- **Click the agents part** of the usage panel for a menu of your agents. Choose one to open it in Orca.
+- **Amber** means an agent waits for your answer or approval. **Rose** means one failed or stopped.
+- **Clear**, in the panel where there is room or in that menu, dismisses failed and stopped agents. Orca still lists
+  them.
 
 **Pause All Agents** freezes the processes of Orca's Claude Code and Codex agents (so they stop using CPU) until you
 resume them. It only ever runs when you choose it, and shows what it will freeze first. If Best Dock Energy crashes, a

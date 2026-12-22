@@ -2845,7 +2845,7 @@
 "dock_show_orca_agents_title" = "Afficher les agents Orca";
 "dock_show_orca_agents_subtitle" = "Ajoute une section Agents au panneau d’utilisation : agents actifs, pic du jour et ceux qui ont besoin de vous. Les noms des espaces de travail n’apparaissent que dans les infobulles et les menus.";
 "dock_orca_include_ended_title" = "Inclure les agents en échec et arrêtés";
-"dock_orca_include_ended_subtitle" = "Affiche les agents dont la dernière exécution a échoué ou s’est arrêtée, jusqu’à ce que vous les consultiez dans Orca.";
+"dock_orca_include_ended_subtitle" = "Affiche les agents dont la dernière exécution a échoué ou s’est arrêtée, jusqu’à ce que vous les consultiez dans Orca ou les effaciez dans le panneau.";
 "dock_orca_highlight_title" = "Mettre en évidence le panneau quand des agents ont besoin de vous";
 "dock_orca_highlight_subtitle" = "Le panneau d'utilisation devient ambré quand un agent vous attend, ou rosé quand l'un d'eux a échoué ou s'est arrêté. Il apparaît en fondu une seule fois et ne clignote jamais.";
 "dock_orca_not_installed" = "Orca n’est pas installé sur ce Mac.";

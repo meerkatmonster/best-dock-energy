@@ -2845,7 +2845,7 @@
 "dock_show_orca_agents_title" = "Amosar os axentes de Orca";
 "dock_show_orca_agents_subtitle" = "Engade unha sección de axentes ao panel de uso: axentes activos agora, o máximo de hoxe e cales te precisan. Os nomes dos espazos de traballo só aparecen nas axudas e nos menús.";
 "dock_orca_include_ended_title" = "Incluír axentes fallidos e detidos";
-"dock_orca_include_ended_subtitle" = "Amosa os axentes cuxa última execución fallou ou se detivo ata que os mires en Orca.";
+"dock_orca_include_ended_subtitle" = "Amosa os axentes cuxa última execución fallou ou se detivo ata que os mires en Orca ou os limpes no panel.";
 "dock_orca_highlight_title" = "Resaltar o panel cando os axentes te necesiten";
 "dock_orca_highlight_subtitle" = "O panel de uso vólvese ámbar mentres un axente te agarda, ou rosado cando un fallou ou se detivo. Aparece gradualmente unha soa vez e nunca escintila.";
 "dock_orca_not_installed" = "Orca non está instalado neste Mac.";
