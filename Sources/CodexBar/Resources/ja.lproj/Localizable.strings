@@ -3201,3 +3201,15 @@
 "dock_orca_wait_alert_subtitle" = "質問または承認ごとに 1 回通知します。ワークスペース名は含みません。エージェントの一時停止中は通知しません。";
 "dock_orca_awake_title" = "エージェントの作業中のみスリープを防ぐ";
 "dock_orca_awake_subtitle" = "Orca が作業中のエージェントを報告している間、この Mac をスリープさせません。作業中のものがなくなるか、低電力モードのとき、またはバッテリー残量が 20%% 未満になると、すぐスリープできるようになります。ディスプレイはスリープします。%2$@設定の「%1$@」は、待機中でもエージェントが開いている限り有効です。";
+"dock_usage_side_dragged" = "ドラッグした位置";
+"dock_size_large" = "大";
+"dock_size_large_footer" = "「大」では文字が大きくなり、Dockの横により広いスペースが必要です。";
+"dock_shortcut_widgets" = "ウィジェットメニューを開く";
+"dock_shortcut_agents" = "エージェントメニューを開く";
+"dock_shortcuts_footer" = "記録するまで何も設定されていません。どのアプリからでも使え、もう一度押すとメニューが閉じます。";
+"dock_welcome_title" = "Best Dock Energyへようこそ";
+"dock_welcome_panels" = "Dockの横に2つのパネルが並びます。1つはAIプランの残量を、もう1つはCPU、メモリ、時刻などのウィジェットを表示します。";
+"dock_welcome_accessibility" = "アクセシビリティを許可すると、Best Dock EnergyがDockの両端の位置を読み取り、パネルをそのすぐ横に保てます。許可しない場合、パネルは画面の隅に表示されます。";
+"dock_welcome_later" = "「許可」を選ぶと、macOSが確認を求めます。あとから設定→Dockで許可することもできます。";
+"dock_welcome_allow" = "許可";
+"dock_welcome_not_now" = "今はしない";

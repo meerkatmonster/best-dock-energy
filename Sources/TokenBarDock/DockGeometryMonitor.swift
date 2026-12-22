@@ -9,6 +9,8 @@ import TokenBarPauseKit
 /// changes, wake); a slow poll catches the rest (minimised windows, dragged Dock items, recents), which
 /// have no notification. The poll also means nothing read at login is final: the panels follow the
 /// next good reading within two seconds, whatever order the Dock and this app started in.
+///
+/// While nobody can look (``isSuspended``) nothing is read at all, and coming back reads at once.
 @MainActor
 public final class DockGeometryMonitor {
     public static let shared = DockGeometryMonitor()
@@ -45,6 +47,8 @@ public final class DockGeometryMonitor {
         weak var owner: AnyObject?
         var hasOwner: Bool
         var handler: @MainActor () -> Void
+        /// Runs after a read that changed nothing.
+        var onUnchangedRead: (@MainActor () -> Void)?
 
         var isAlive: Bool {
             !self.hasOwner || self.owner != nil
@@ -57,6 +61,12 @@ public final class DockGeometryMonitor {
     private var session = 0
     private var notificationTokens: [(center: NotificationCenter, token: NSObjectProtocol)] = []
     private var pollTimer: Timer?
+    /// Watching for observers; the poll itself also stops while suspended.
+    private(set) var isWatching = false
+    private let now: @MainActor () -> TimeInterval
+    /// Told how long reading was suspended, once it resumes.
+    private let resumed: @MainActor (TimeInterval) -> Void
+    private var suspendedAt: TimeInterval?
     private var isReading = false
     private var needsAnotherRead = false
     private var burstGeneration = 0
@@ -78,21 +88,50 @@ public final class DockGeometryMonitor {
                 return Reading(topLeftBar: result.read.frame, preferences: .current(), failure: result.read.failure)
             },
             resolve: { tracker.geometry(observedTopLeftBar: $0.topLeftBar, preferences: $0.preferences) },
-            stopReading: { reader.stop() })
+            stopReading: { reader.stop() },
+            resumed: { tracker.skipTime($0) })
     }
 
     /// - Parameters:
     ///   - read: Runs on a background queue.
     ///   - resolve: Turns a reading into screen geometry on the main actor.
     ///   - stopReading: Runs on the background queue when watching stops.
+    ///   - resumed: Told how long reading was suspended, before the first read after it.
     init(
         read: @escaping @Sendable () -> Reading,
         resolve: @escaping @MainActor (Reading) -> DockGeometry?,
-        stopReading: @escaping @Sendable () -> Void = {})
+        stopReading: @escaping @Sendable () -> Void = {},
+        resumed: @escaping @MainActor (TimeInterval) -> Void = { _ in },
+        now: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime })
     {
         self.read = read
         self.resolve = resolve
         self.stopReading = stopReading
+        self.resumed = resumed
+        self.now = now
+    }
+
+    /// Set while the displays sleep, the screen is locked or the session is switched away: the Dock is not read,
+    /// whatever asks. Clearing it reads at once and then follows the Dock's own animation, as any other change does.
+    public var isSuspended = false {
+        didSet {
+            guard self.isSuspended != oldValue else { return }
+            if self.isSuspended {
+                self.suspendedAt = self.now()
+                self.stopPolling()
+                self.burstGeneration &+= 1
+                self.needsAnotherRead = false
+                return
+            }
+            if let suspendedAt {
+                self.resumed(max(0, self.now() - suspendedAt))
+            }
+            self.suspendedAt = nil
+            guard self.isWatching else { return }
+            self.startPolling()
+            self.trigger = "resume"
+            self.scheduleBurst()
+        }
     }
 
     /// Calls `handler` on the main actor whenever the Dock's geometry changes. Watching starts with the
@@ -100,10 +139,21 @@ public final class DockGeometryMonitor {
     ///
     /// - Parameter owner: When given, the observer is also dropped once `owner` is released, so a
     ///   forgotten ``removeObserver(_:)`` cannot keep the monitor watching forever.
-    public func addObserver(owner: AnyObject? = nil, _ handler: @escaping @MainActor () -> Void) -> Int {
+    /// - Parameter onUnchangedRead: Called after each read that found the Dock where it was, so a panel can check
+    ///   its own place without a timer of its own.
+    public func addObserver(
+        owner: AnyObject? = nil,
+        onUnchangedRead: (@MainActor () -> Void)? = nil,
+        _ handler: @escaping @MainActor () -> Void) -> Int
+    {
         self.nextToken += 1
         let token = self.nextToken
-        self.observers.append(Observer(token: token, owner: owner, hasOwner: owner != nil, handler: handler))
+        self.observers.append(Observer(
+            token: token,
+            owner: owner,
+            hasOwner: owner != nil,
+            handler: handler,
+            onUnchangedRead: onUnchangedRead))
         self.startWatching()
         self.refresh()
         return token
@@ -122,13 +172,15 @@ public final class DockGeometryMonitor {
         }
     }
 
-    var isWatching: Bool {
+    /// Whether the slow poll is running, for tests.
+    var isPolling: Bool {
         self.pollTimer != nil
     }
 
     /// Reads the Dock again. A request made while a read is running is folded into one more read
-    /// after it, so reads never pile up behind a slow Dock.
+    /// after it, so reads never pile up behind a slow Dock. Does nothing while suspended.
     public func refresh() {
+        guard !self.isSuspended else { return }
         guard !self.isReading else {
             self.needsAnotherRead = true
             return
@@ -166,6 +218,10 @@ public final class DockGeometryMonitor {
             for observer in self.observers {
                 observer.handler()
             }
+        } else {
+            for observer in self.observers {
+                observer.onUnchangedRead?()
+            }
         }
         if self.needsAnotherRead {
             self.needsAnotherRead = false
@@ -201,7 +257,8 @@ public final class DockGeometryMonitor {
     // MARK: - Watching
 
     private func startWatching() {
-        guard self.pollTimer == nil else { return }
+        guard !self.isWatching else { return }
+        self.isWatching = true
         func observe(_ center: NotificationCenter, _ name: Notification.Name) {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -224,7 +281,11 @@ public final class DockGeometryMonitor {
         observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification)
         observe(DistributedNotificationCenter.default(), DockPreferences.changedNotification)
         self.session &+= 1
+        self.startPolling()
+    }
 
+    private func startPolling() {
+        guard self.pollTimer == nil, !self.isSuspended else { return }
         let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] timer in
             guard self != nil else {
                 timer.invalidate()
@@ -244,14 +305,19 @@ public final class DockGeometryMonitor {
         self.pollTimer = timer
     }
 
+    private func stopPolling() {
+        self.pollTimer?.invalidate()
+        self.pollTimer = nil
+    }
+
     private func stopWatching() {
         for observer in self.notificationTokens {
             observer.center.removeObserver(observer.token)
         }
         self.notificationTokens.removeAll()
-        self.pollTimer?.invalidate()
-        let wasWatching = self.pollTimer != nil
-        self.pollTimer = nil
+        self.stopPolling()
+        let wasWatching = self.isWatching
+        self.isWatching = false
         self.burstGeneration &+= 1
         self.session &+= 1
         self.needsAnotherRead = false
@@ -267,6 +333,7 @@ public final class DockGeometryMonitor {
 
     /// Reads several times over the next second and a half, following the Dock's resize animation.
     private func scheduleBurst() {
+        guard !self.isSuspended else { return }
         self.burstGeneration &+= 1
         let generation = self.burstGeneration
         Task { @MainActor [weak self] in

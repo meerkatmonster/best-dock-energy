@@ -142,7 +142,7 @@ final class TokenBarAgentsController {
     /// Clears `pauseMenu` when AppKit closes the menu.
     private var pauseMenuObserver: MenuCloseObserver?
     /// The Agents menu while it is open, so newer readings can reach it.
-    private var agentsMenu: NSMenu?
+    private(set) var agentsMenu: NSMenu?
     private var agentsMenuContent: AgentsMenuContent?
     /// What the open Agents menu's usage submenu shows. A new plan fills in that submenu only.
     private var agentsMenuUsage: OrcaAgentsMenuUsage?

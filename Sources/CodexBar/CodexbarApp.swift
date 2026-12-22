@@ -535,7 +535,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await Task.yield()
             guard let settings = self?.settings else { return }
             AdaptiveActivityConsentPresenter.presentIfNeeded(settings: settings)
-            AppNotifications.shared.requestAuthorizationOnStartup()
+            // Token Bar: asks when an alert is due or turned on, not at launch.
+            if TokenBarFeatures.isEnabled {
+                TokenBarNotificationRequest.shared.follow(settings)
+            } else {
+                AppNotifications.shared.requestAuthorizationOnStartup()
+            }
             // A persisted non-USD choice opts into the daily exchange-rate refresh. The service
             // returns before networking for the default USD setting and Auto.
             guard CurrencyExchange.requiresLiveRates(

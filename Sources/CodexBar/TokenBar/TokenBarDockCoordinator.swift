@@ -26,7 +26,8 @@ final class TokenBarDockCoordinator {
     private let statsMonitor = SystemStatsMonitor()
     private let batteryHealth = SystemBatteryHealthSource()
     private let calendarMonitor = DockCalendarMonitor()
-    /// Pauses widget sampling while the displays sleep, the screen is locked, or the session is switched away.
+    /// Pauses widget sampling and reading the Dock while the displays sleep, the screen is locked, or the session is
+    /// switched away.
     private let activity = SystemActivityMonitor()
     /// The widget menu while it is open, so late readings and calendar changes can reach it.
     private var widgetsMenu: NSMenu?
@@ -41,12 +42,16 @@ final class TokenBarDockCoordinator {
     private var widgetVisibilityTimer: Timer?
     /// Orca agent activity and Pause All Agents, shown in the usage panel's AGENTS section.
     private lazy var agents = self.makeAgentsController()
+    /// The optional keyboard shortcuts that open the widget menu and the agents menu.
+    private lazy var menuShortcuts = self.makeMenuShortcuts()
     private var usageRefreshScheduled = false
     private var isStarted = false
     private var occlusionObserver: (any NSObjectProtocol)?
     private var wasUsagePanelWatched = false
     /// Whether Token Bar may use Accessibility to follow the Dock, and when to ask for it.
     private let accessibility: DockAccessibilityMonitor
+    /// A fresh install's one window, which explains the panels before macOS asks about Accessibility.
+    private let welcome = TokenBarWelcomePresenter()
     /// Set once the user has opened a menu from the usage panel, after which its hover text stops explaining clicks.
     private static let usageMenuOpenedKey = "tokenBarDockUsageMenuOpened"
     /// Off unless set: records each step of a panel click to `~/Library/Logs/Best Dock Energy/dock-click-trace.log`.
@@ -121,8 +126,11 @@ final class TokenBarDockCoordinator {
                     })
             }
         }
-        self.activity.onChange = { [weak self] _ in
+        // Nobody can see where the panels are either, so the Dock is not read meanwhile; unlocking reads it at once.
+        DockGeometryMonitor.shared.isSuspended = !self.activity.isActive
+        self.activity.onChange = { [weak self] isActive in
             guard let self else { return }
+            DockGeometryMonitor.shared.isSuspended = !isActive
             self.trackWidgetVisibility(self.showsWidgets && self.activity.isActive)
             self.updateWidgetSampling()
             self.usagePanelWatchChanged()
@@ -157,6 +165,7 @@ final class TokenBarDockCoordinator {
         self.usageRefreshScheduled = false
         DockClickTrace.sink = nil
         self.activity.onChange = nil
+        DockGeometryMonitor.shared.isSuspended = false
         self.stopWatchingUsagePanel()
         self.trackWidgetVisibility(false)
         self.statsMonitor.stop()
@@ -165,9 +174,13 @@ final class TokenBarDockCoordinator {
         self.dockSettings.clearTemperatureHistoryHandler = nil
         self.temperatureRecorder.stop()
         self.dockSettings.recheckAccessibilityHandler = nil
+        self.dockSettings.allowAccessibilityHandler = nil
+        // Not an answer: a fresh install that quits with the window open sees it again.
+        self.welcome.dismiss()
         self.dockSettings.needsAccessibility = false
         self.accessibility.stop()
         self.capacityRecorder.stop()
+        self.menuShortcuts.stop()
         self.agents.stop()
         self.usagePanel.hide()
         self.statsPanel.hide()
@@ -270,7 +283,23 @@ final class TokenBarDockCoordinator {
         self.updateCapacityRecording()
         self.updateTemperatureRecording()
         self.agents.settingsChanged()
+        self.menuShortcuts.update()
         self.usagePanelWatchChanged()
+    }
+
+    private func makeMenuShortcuts() -> TokenBarMenuShortcuts {
+        TokenBarMenuShortcuts(targets: [
+            TokenBarMenuShortcuts.Target(
+                name: .tokenBarWidgetsMenu,
+                isAvailable: { true },
+                openMenu: { [weak self] in self?.widgetsMenu },
+                present: { [weak self] in self?.presentWidgetsMenu() }),
+            TokenBarMenuShortcuts.Target(
+                name: .tokenBarAgentsMenu,
+                isAvailable: { [dockSettings] in dockSettings.showsOrcaAgents },
+                openMenu: { [weak self] in self?.agents.agentsMenu },
+                present: { [weak self] in self?.agents.presentAgentsMenu() }),
+        ])
     }
 
     /// Turning recording off stops sampling and keeps the stored history; only "Clear History…" removes it.
@@ -433,7 +462,8 @@ final class TokenBarDockCoordinator {
     }
 
     /// Following the Dock's ends as it grows and shrinks needs Accessibility access; without it the panels park in
-    /// the screen corners. Asks once per signature, and says so in the panels, their menus and Settings meanwhile.
+    /// the screen corners. A fresh install explains this first; others are asked once per signature. It says so in the
+    /// panels, their menus and Settings meanwhile.
     private func followAccessibility() {
         self.accessibility.onChange = { [weak self] isTrusted in
             self?.applyAccessibility(isTrusted: isTrusted)
@@ -444,13 +474,29 @@ final class TokenBarDockCoordinator {
         // A Dock reading that disappears can mean the permission was just taken away.
         self.usagePanel.onDockChanged = { [weak self] in self?.accessibility.check() }
         self.statsPanel.onDockChanged = { [weak self] in self?.accessibility.check() }
+        self.usagePanel.onAllowAccessibility = { [weak self] in self?.allowAccessibility() }
+        self.statsPanel.onAllowAccessibility = { [weak self] in self?.allowAccessibility() }
+        self.dockSettings.allowAccessibilityHandler = { [weak self] in self?.allowAccessibility() }
+        self.accessibility.onExplain = { [weak self] in
+            self?.welcome.show { allows in self?.accessibility.answerWelcome(allows: allows) }
+        }
         self.accessibility.start()
+    }
+
+    private func allowAccessibility() {
+        self.welcome.dismiss()
+        self.accessibility.allow()
     }
 
     private func applyAccessibility(isTrusted: Bool) {
         self.usagePanel.needsAccessibility = !isTrusted
         self.statsPanel.needsAccessibility = !isTrusted
         self.dockSettings.needsAccessibility = !isTrusted
+        // Allowed in System Settings meanwhile: the window has nothing left to ask.
+        if isTrusted, self.welcome.isShown {
+            self.welcome.dismiss()
+            self.accessibility.answerWelcome(allows: true)
+        }
         // Read the Dock now rather than at the next poll, so the panels snap to it.
         if isTrusted, self.usagePanel.isVisible || self.statsPanel.isVisible {
             DockGeometryMonitor.shared.refresh()
@@ -646,7 +692,7 @@ final class TokenBarDockCoordinator {
     private func makeContextMenu(for content: DockPanelContent) -> NSMenu {
         self.accessibility.check()
         let accessibilityItems = DockAccessibilityNotice
-            .menuItems(needsAccessibility: !self.accessibility.isTrusted) { DockAccessibilityNotice.openSettings() }
+            .menuItems(needsAccessibility: !self.accessibility.isTrusted) { [weak self] in self?.allowAccessibility() }
         return TokenBarDockContextMenu.make(
             for: content,
             preferences: self.preferences,

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import CodexBar
 
-/// Pace warnings on by default in a fresh Token Bar install only, after two readings, without a permission request.
+/// Pace warnings on by default in a fresh Token Bar install only, after two readings.
 @Suite(.serialized)
 @MainActor
 struct TokenBarPaceWarningTests {
@@ -88,18 +88,18 @@ struct TokenBarPaceWarningTests {
     }
 
     @Test
-    func `the user's own choice wins, and only then may a warning ask for permission`() {
+    func `the user's own choice wins, and only then does a warning sound without its notification`() {
         TokenBarBuild.withOverrideForTesting(true) {
             let settings = Self.settings()
-            #expect(!TokenBarPaceWarnings.mayRequestPermission(settings.userDefaults))
+            #expect(!TokenBarPaceWarnings.playsSoundAtOnce(settings.userDefaults))
 
             settings.predictivePaceWarningNotificationsEnabled = false
             #expect(settings.userDefaults.object(forKey: Self.choiceKey) as? Bool == false)
             settings.predictivePaceWarningNotificationsEnabled = true
-            #expect(TokenBarPaceWarnings.mayRequestPermission(settings.userDefaults))
+            #expect(TokenBarPaceWarnings.playsSoundAtOnce(settings.userDefaults))
 
             let inUse = Self.settings { $0.set("fiveMinutes", forKey: "refreshFrequency") }
-            #expect(TokenBarPaceWarnings.mayRequestPermission(inUse.userDefaults))
+            #expect(TokenBarPaceWarnings.playsSoundAtOnce(inUse.userDefaults))
         }
     }
 

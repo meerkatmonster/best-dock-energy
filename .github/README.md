@@ -71,8 +71,8 @@ different, do not open the app: it was not signed by this project.
 
 | Permission | When | Why |
 | --- | --- | --- |
-| **Notifications** | At first launch | To tell you when a quota is running low or has reset. You can decline. |
-| **Accessibility** | Once, at first launch | To read where the Dock's ends are, so the panels sit right beside it as it grows and shrinks. Without it the panels park in the screen corners. If you turn on Agent sessions and click a session, it also uses Accessibility to bring that session's window to the front; otherwise it does not use it to read or control other apps. |
+| **Notifications** | When the first alert is due, or when you turn an alert on in Settings | To tell you when a quota is running low or has reset. You can decline. |
+| **Accessibility** | Only after you choose **Allow** in the window that explains it at first launch | To read where the Dock's ends are, so the panels sit right beside it as it grows and shrinks. Without it the panels park in the screen corners. If you turn on Agent sessions and click a session, it also uses Accessibility to bring that session's window to the front; otherwise it does not use it to read or control other apps. |
 | **Calendars** | Only when you turn the Calendar widget on or choose **Allow Calendar Access…** in it | To show your next event. Events are read only while the widget is on screen, and never leave your Mac. |
 | **Automation** (Terminal or your chosen terminal app) | Only when you pick a menu action that runs a command, such as signing in | To open your terminal with that command. |
 | **Keychain** | Only if you choose a sign-in source that reads another app's saved sign-in or a browser's cookies (see below) | macOS asks you before Best Dock Energy can read that item. |

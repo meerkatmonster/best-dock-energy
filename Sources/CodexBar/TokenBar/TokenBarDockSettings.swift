@@ -25,6 +25,9 @@ final class TokenBarDockSettings {
     /// Token Bar is not trusted for Accessibility, so the panels cannot follow the Dock. Set by the coordinator.
     var needsAccessibility = false
 
+    /// Does what the panels' **Allow Accessibility…** does. Set by the coordinator.
+    @ObservationIgnored var allowAccessibilityHandler: (@MainActor () -> Void)?
+
     /// Asks the system again whether Token Bar is trusted. Set by the coordinator.
     @ObservationIgnored var recheckAccessibilityHandler: (@MainActor () -> Void)?
 

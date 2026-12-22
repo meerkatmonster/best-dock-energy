@@ -35,6 +35,8 @@ public struct DockPanelConfiguration: Equatable, Sendable {
 
     /// The Dock's default icon size: small enough to sit beside any Dock, large enough to read.
     public static let readableTileSize: CGFloat = 48
+    /// The Large setting: text a third bigger than at ``readableTileSize``.
+    public static let largeTileSize: CGFloat = 64
 
     public init(
         widthInTiles: Int = 2,
@@ -111,9 +113,13 @@ public final class DockPanelController {
         didSet { if self.highlightsAttention != oldValue { self.updateAttention() } }
     }
 
-    /// Overrides the system display settings the highlight follows, for the demo and tests. Nil reads the system's.
+    /// Overrides the system display settings the panel follows, for the demo and tests. Nil reads the system's.
     public var attentionDisplayOptionsOverride: DockAttentionDisplayOptions? {
-        didSet { if self.attentionDisplayOptionsOverride != oldValue { self.updateAttention() } }
+        didSet {
+            guard self.attentionDisplayOptionsOverride != oldValue else { return }
+            self.updateContrast()
+            self.updateAttention()
+        }
     }
 
     /// The highlight the panel shows now.
@@ -186,6 +192,14 @@ public final class DockPanelController {
         didSet { self.contentView.menuProvider = self.menuProvider }
     }
 
+    /// Runs when the user clicks the missing-permission triangle. By default it opens System Settings.
+    public var onAllowAccessibility: (@MainActor () -> Void)? {
+        didSet {
+            self.contentView.onAllowAccessibility = self.onAllowAccessibility
+                ?? { DockAccessibilityNotice.openSettings() }
+        }
+    }
+
     /// Runs when ``popUp(menu:)`` is about to show a menu, from either button.
     public var onMenuOpened: (() -> Void)?
 
@@ -229,6 +243,15 @@ public final class DockPanelController {
 
     /// The frame the last layout settled on, while the panel is on screen. Other panels steer clear of it.
     private var target: CGRect?
+    /// The frame last asked of the window. During an animation the window's own frame is somewhere in between, so new
+    /// targets are compared with this one.
+    private var requestedFrame: CGRect?
+    /// Counts frame animations, so an animation that was replaced does not end the one that replaced it.
+    private var animationID = 0
+    /// Set while the window animates to ``requestedFrame``: when it counts as over even if AppKit never says so.
+    private var animationDeadline: TimeInterval?
+    /// Where the window stayed when it was last put back and macOS did not allow it, so that is not tried forever.
+    private var refusedFrame: CGRect?
     /// Creation order, which settles which of two freely placed panels steps aside.
     private let order: Int
 
@@ -312,7 +335,8 @@ public final class DockPanelController {
     /// reports what happened while it was open. Blocks until the menu closes.
     @discardableResult
     public func popUp(menu: NSMenu) -> DockMenuPopUpResult {
-        let frame = self.panel.frame
+        let anchor = self.menuAnchor()
+        let frame = anchor.frame
         let start = ProcessInfo.processInfo.systemUptime
         DockClickTrace.log("popUp.update begin panel=\(self.content) items=\(menu.numberOfItems)")
         // Let the menu's delegate fill it in first, so it is measured at its real size.
@@ -328,9 +352,9 @@ public final class DockPanelController {
         }
         self.onMenuOpened?()
         let size = menu.size
-        let screen = self.panel.screen?.frame ?? self.geometry?.screenFrame ?? frame
+        let screen = anchor.screenFrame
         let gap: CGFloat = 6
-        var topLeft = switch self.geometry?.preferences.edge ?? .bottom {
+        var topLeft = switch anchor.edge {
         case .bottom:
             CGPoint(x: frame.midX - size.width / 2, y: frame.maxY + gap + size.height)
         case .left:
@@ -347,9 +371,9 @@ public final class DockPanelController {
         let itemChanges = DockMenuItemChangeCounter(menu: menu)
         let inputBefore = DockInputCounters.current()
         let callStart = ProcessInfo.processInfo.systemUptime
-        let borrowsKeyFocus = self.borrowKeyFocusForMenu()
+        let keyWindow = self.borrowKeyFocusForMenu(needsOwnWindow: anchor.needsKeyWindow)
         let choseItem = menu.popUp(positioning: nil, at: topLeft, in: nil)
-        self.returnKeyFocus(borrowed: borrowsKeyFocus)
+        self.returnKeyFocus(from: keyWindow)
         // popUp blocks while the menu tracks, so this measures how long it stayed open.
         let result = DockMenuPopUpResult(
             shown: true,
@@ -371,21 +395,98 @@ public final class DockPanelController {
     /// no focused application at all, and whether a key press reaches the menu is down to chance, which
     /// is how Escape could leave the widget menu open for 11 seconds. A non-activating panel can take
     /// key focus without making its app frontmost, so the user's app keeps the menu bar and its active
-    /// state; ``returnKeyFocus(borrowed:)`` hands focus straight back once the menu closes.
-    private func borrowKeyFocusForMenu() -> Bool {
-        guard let app = NSApp, !app.isActive else { return false }
-        self.panel.acceptsKeyForMenu = true
-        self.panel.makeKey()
-        DockClickTrace.log("popUp.keyFocus borrowed=\(self.panel.isKeyWindow)")
-        return true
+    /// state; ``returnKeyFocus(from:)`` hands focus straight back once the menu closes.
+    ///
+    /// A menu opened from the keyboard can come from a panel that is hidden, has no room, or is not on this Space.
+    /// An invisible window of the same kind then holds the focus for as long as the menu is open.
+    private func borrowKeyFocusForMenu(needsOwnWindow: Bool) -> DockPanelWindow? {
+        guard let app = NSApp, !app.isActive else { return nil }
+        let window = needsOwnWindow ? Self.makeMenuKeyWindow() : self.panel
+        window.acceptsKeyForMenu = true
+        if needsOwnWindow { window.orderFrontRegardless() }
+        window.makeKey()
+        DockClickTrace.log("popUp.keyFocus borrowed=\(window.isKeyWindow) ownWindow=\(needsOwnWindow)")
+        return window
     }
 
-    private func returnKeyFocus(borrowed: Bool) {
-        guard borrowed else { return }
-        self.panel.acceptsKeyForMenu = false
+    private func returnKeyFocus(from window: DockPanelWindow?) {
+        guard let window else { return }
+        window.acceptsKeyForMenu = false
         // Resigning gives keyboard focus back to the frontmost app's key window.
-        if self.panel.isKeyWindow {
-            self.panel.resignKey()
+        if window.isKeyWindow {
+            window.resignKey()
+        }
+        if window !== self.panel { window.orderOut(nil) }
+    }
+
+    /// Clear, one point, and not in the way of the pointer or VoiceOver.
+    static func makeMenuKeyWindow() -> DockPanelWindow {
+        let window = DockPanelWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 1, height: 1),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.hidesOnDeactivate = false
+        window.ignoresMouseEvents = true
+        window.isReleasedWhenClosed = false
+        window.isExcludedFromWindowsMenu = true
+        window.animationBehavior = .none
+        window.setAccessibilityElement(false)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        return window
+    }
+
+    /// Where a menu opens from.
+    struct MenuAnchor: Equatable {
+        var frame: CGRect
+        var edge: DockEdge
+        var screenFrame: CGRect
+        /// The panel is not where the user is looking, so it cannot hold the menu's key focus.
+        var needsKeyWindow: Bool
+    }
+
+    /// The panel while it is up; otherwise the place it would take beside the Dock, or in the screen's corner.
+    func menuAnchor(
+        screenFrames: [CGRect] = NSScreen.screens.map(\.frame),
+        fallback: @MainActor () -> DockGeometry? = DockPanelController.screenOnlyGeometry) -> MenuAnchor
+    {
+        if self.panel.isVisible {
+            return MenuAnchor(
+                frame: self.panel.frame,
+                edge: self.geometry?.preferences.edge ?? .bottom,
+                screenFrame: self.panel.screen?.frame ?? self.geometry?.screenFrame ?? self.panel.frame,
+                needsKeyWindow: self.isOccluded)
+        }
+        // A hidden panel's last reading may be of a display that has gone.
+        let known = [self.geometryProvider(), self.geometry]
+            .compactMap(\.self)
+            .first { screenFrames.contains($0.screenFrame) }
+        guard let geometry = known ?? fallback() else {
+            return MenuAnchor(
+                frame: self.panel.frame, edge: .bottom, screenFrame: self.panel.frame, needsKeyWindow: true)
+        }
+        return MenuAnchor(
+            frame: DockPanelPlacementResolver.frame(
+                tiles: 1,
+                placement: self.configuration.placement,
+                allowsAlternateEnd: self.configuration.allowsAlternateEnd,
+                geometry: geometry),
+            edge: geometry.preferences.edge,
+            screenFrame: geometry.screenFrame,
+            needsKeyWindow: true)
+    }
+
+    /// The main screen with the Dock's settings, for when the Dock itself has not been read.
+    static func screenOnlyGeometry() -> DockGeometry? {
+        NSScreen.main.map { screen in
+            DockGeometry(
+                screenFrame: screen.frame,
+                visibleFrame: screen.visibleFrame,
+                preferences: DockPreferences.current(),
+                dockBarFrame: nil)
         }
     }
 
@@ -426,14 +527,15 @@ public final class DockPanelController {
         self.contentView.autoresizingMask = [.width, .height]
         self.stage.addSubview(self.attentionOverlay)
         self.stage.addSubview(self.contentView)
-        guard self.content == .usage else { return }
-        // Accessibility display settings can change while the panel is up; the highlight follows them.
+        self.updateContrast()
+        // Accessibility display settings can change while the panel is up; the panel follows them.
         self.displayOptionsObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil,
             queue: .main)
         { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.updateContrast()
                 self?.updateAttention(forceRedraw: true)
             }
         }
@@ -529,7 +631,10 @@ public final class DockPanelController {
         }
         self.contentView.onDragBegan = { [weak self] in
             guard let self else { return }
-            self.dragOriginFrame = self.panel.frame
+            let frame = self.panel.frame
+            // An animation still under way would pull the panel out of the user's hand.
+            self.place(at: frame)
+            self.dragOriginFrame = frame
         }
         self.contentView.onDragMoved = { [weak self] delta in
             self?.dragMoved(by: delta)
@@ -623,21 +728,71 @@ public final class DockPanelController {
         return true
     }
 
+    private static let animationDuration: TimeInterval = 0.2
+
+    private var isAnimating: Bool {
+        guard let animationDeadline else { return false }
+        return ProcessInfo.processInfo.systemUptime < animationDeadline
+    }
+
+    private static func isSame(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
+        abs(lhs.minX - rhs.minX) <= 0.5 && abs(lhs.minY - rhs.minY) <= 0.5
+            && abs(lhs.width - rhs.width) <= 0.5 && abs(lhs.height - rhs.height) <= 0.5
+    }
+
     private func setFrame(_ target: CGRect, animated: Bool) {
-        let current = self.panel.frame
-        guard abs(current.minX - target.minX) > 0.5 || abs(current.minY - target.minY) > 0.5
-            || abs(current.width - target.width) > 0.5 || abs(current.height - target.height) > 0.5
-        else { return }
+        // Mid-animation the window's frame says where it is passing, not where it is going.
+        let heading = self.isAnimating ? self.requestedFrame ?? self.panel.frame : self.panel.frame
+        self.requestedFrame = target
+        guard !Self.isSame(heading, target) else { return }
+        self.refusedFrame = nil
 
         guard animated, self.isVisible, self.panel.isVisible else {
-            self.panel.setFrame(target, display: true)
+            self.place(at: target)
             return
         }
+        self.animationID += 1
+        let id = self.animationID
+        self.animationDeadline = ProcessInfo.processInfo.systemUptime + Self.animationDuration + 1
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.2
+            // Set before the animation it belongs to.
+            context.completionHandler = { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.animationID == id else { return }
+                    self.animationDeadline = nil
+                }
+            }
+            context.duration = Self.animationDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             self.panel.animator().setFrame(target, display: true)
         }
+    }
+
+    /// Puts the window at `frame` at once, ending any animation that would carry it elsewhere.
+    private func place(at frame: CGRect) {
+        if self.isAnimating {
+            self.animationID += 1
+            self.animationDeadline = nil
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0
+                self.panel.animator().setFrame(frame, display: false)
+            }
+        }
+        self.panel.setFrame(frame, display: true)
+    }
+
+    /// Puts a panel something else moved (macOS rearranging windows for a display, say) back where it was last laid
+    /// out. Runs after each read of a Dock that has not changed. Never during a drag or the panel's own animation,
+    /// and only once for a spot macOS will not let the panel leave. A hidden Dock changes nothing here: the layout
+    /// already uses the place the Dock rests at.
+    private func restorePlace() {
+        guard self.isVisible, self.panel.isVisible, !self.isCollapsed, self.dragOriginFrame == nil, !self.isAnimating,
+              let requestedFrame
+        else { return }
+        let current = self.panel.frame
+        guard !Self.isSame(current, requestedFrame), current != self.refusedFrame else { return }
+        self.place(at: requestedFrame)
+        self.refusedFrame = Self.isSame(self.panel.frame, requestedFrame) ? nil : self.panel.frame
     }
 
     // MARK: - Attention
@@ -652,6 +807,13 @@ public final class DockPanelController {
 
     var attentionDisplayOptions: DockAttentionDisplayOptions {
         self.attentionDisplayOptionsOverride ?? .current
+    }
+
+    /// Follows Increase Contrast, which both panels' readouts and their edge honour.
+    private func updateContrast() {
+        let increases = self.attentionDisplayOptions.increaseContrast
+        self.contentView.increasesContrast = increases
+        self.attentionOverlay.showsBorder = increases
     }
 
     /// Recomputes the highlight from the snapshot and the setting, and fades it in or out when it changes.
@@ -685,6 +847,20 @@ public final class DockPanelController {
     /// The overlay, for tests.
     var attentionOverlayForTesting: DockAttentionOverlayView {
         self.attentionOverlay
+    }
+
+    /// The window, for tests that move it behind the controller's back.
+    var windowForTesting: NSWindow {
+        self.panel
+    }
+
+    /// The readout, for tests that drag it.
+    var contentViewForTesting: DockPanelContentView {
+        self.contentView
+    }
+
+    var isAnimatingForTesting: Bool {
+        self.isAnimating
     }
 
     var usageContentForTesting: DockUsageContentView? {
@@ -759,7 +935,9 @@ public final class DockPanelController {
 
     private func startObserving() {
         guard self.geometryObserver == nil else { return }
-        self.geometryObserver = self.geometryMonitor.addObserver(owner: self) { [weak self] in
+        let checkPlace: @MainActor () -> Void = { [weak self] in self?.restorePlace() }
+        let monitor = self.geometryMonitor
+        self.geometryObserver = monitor.addObserver(owner: self, onUnchangedRead: checkPlace) { [weak self] in
             self?.relayout(animated: true)
             self?.onDockChanged?()
         }

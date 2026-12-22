@@ -428,7 +428,7 @@ final class DockUsageContentView: DockPanelContentView {
     }
 
     private func drawSeparators(_ layout: DockUsageSectionLayout) {
-        NSColor.labelColor.withAlphaComponent(0.14).setFill()
+        self.dividerColor.setFill()
         for separator in layout.separators {
             separator.fill()
         }
@@ -601,7 +601,7 @@ final class DockUsageContentView: DockPanelContentView {
             string: DockUsageFormatting.compactReset(at: resetsAt, now: now),
             attributes: [
                 .font: Self.roundedDigitFont(ofSize: 8.5 * self.metrics.scale, weight: .medium),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ])
     }
 
@@ -640,7 +640,7 @@ final class DockUsageContentView: DockPanelContentView {
         guard count > 0 else { return nil }
         return NSAttributedString(string: "+\(count)", attributes: [
             .font: self.headerFont,
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
         ])
     }
 
@@ -648,7 +648,7 @@ final class DockUsageContentView: DockPanelContentView {
     func usageHeaderText(
         _ title: String,
         style: DockUsageHeaderStyle,
-        color: NSColor = .secondaryLabelColor) -> NSAttributedString
+        color: NSColor? = nil) -> NSAttributedString
     {
         switch style {
         case .regular:
@@ -656,7 +656,7 @@ final class DockUsageContentView: DockPanelContentView {
         case .small:
             NSAttributedString(string: title.uppercased(), attributes: [
                 .font: NSFont.systemFont(ofSize: 6.5 * self.metrics.scale, weight: .semibold),
-                .foregroundColor: color,
+                .foregroundColor: color ?? self.secondaryTextColor,
                 .kern: 0.2 * self.metrics.scale,
             ])
         case .initial:
@@ -776,7 +776,7 @@ final class DockUsageContentView: DockPanelContentView {
         let isArtwork = provider.icon.map { !$0.isTemplate } ?? false
         if isArtwork { self.drawIcon(for: provider, in: rect) }
         if provider.isOutdated(now: now) {
-            context.setAlpha(0.45)
+            context.setAlpha(self.dimmedAlpha)
         }
         if !isArtwork { self.drawIcon(for: provider, in: rect) }
     }
@@ -828,7 +828,7 @@ final class DockUsageContentView: DockPanelContentView {
     /// carries the alarm.
     private func drawExhaustedTrack(in bar: CGRect) {
         let radius = bar.height / 2
-        NSColor.systemRed.withAlphaComponent(0.25).setFill()
+        NSColor.systemRed.withAlphaComponent(self.increasesContrast ? 0.45 : 0.25).setFill()
         NSBezierPath(roundedRect: bar, xRadius: radius, yRadius: radius).fill()
         let outline = NSBezierPath(
             roundedRect: bar.insetBy(dx: 0.5, dy: 0.5), xRadius: radius - 0.5, yRadius: radius - 0.5)
@@ -843,7 +843,7 @@ final class DockUsageContentView: DockPanelContentView {
         func text(_ string: String, size: CGFloat) -> NSAttributedString {
             NSAttributedString(string: string, attributes: [
                 .font: NSFont.systemFont(ofSize: size, weight: .medium),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ])
         }
         let scale = self.metrics.scale
@@ -978,7 +978,7 @@ extension DockUsageContentView {
         }), let label = largest(from: max(9.5 * scale, number.1 * 0.55), to: minimum.label * scale, { size in
             NSAttributedString(string: DockUsageText.string("dock_usage_credits"), attributes: [
                 .font: NSFont.systemFont(ofSize: size, weight: .medium),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ])
         }) else { return nil }
         return (number.0, label.0, number.1)
@@ -995,7 +995,7 @@ extension DockUsageContentView {
         let labelFont = NSFont.systemFont(ofSize: Self.minimumCreditsSize.label * scale, weight: .medium)
         let label = NSAttributedString(string: DockUsageText.string("dock_usage_credits"), attributes: [
             .font: labelFont,
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
         ])
         guard label.size().width <= rect.width else { return nil }
         var size = max(preferredSize, Self.minimumCreditsSize.number * scale)

@@ -38,6 +38,41 @@ struct DockPanelPlacementTests {
         #expect(abs(DockPanelMetrics(tileSize: 38).thickness - 52) <= 1)
     }
 
+    /// A 36 pt Dock in the middle of each edge.
+    private static let smallDocks: [(DockEdge, CGRect)] = [
+        (.bottom, CGRect(x: 555, y: 5, width: 600, height: 50)),
+        (.left, CGRect(x: 5, y: 300, width: 50, height: 500)),
+        (.right, CGRect(x: 1655, y: 300, width: 50, height: 500)),
+    ]
+
+    @Test(arguments: smallDocks)
+    func `at the Large size both panels stay on screen, clear of a small Dock and of each other`(
+        edge: DockEdge,
+        bar: CGRect)
+    {
+        let geometry = Self.geometry(edge: edge, bar: bar, tileSize: DockPanelConfiguration.largeTileSize)
+        let tiles = DockPanelPlacementResolver.fittingTiles(
+            requested: 2, placement: .dockTrailing, allowsAlternateEnd: false, geometry: geometry)
+        #expect(tiles == 2)
+        let usage = DockPanelPlacementResolver.frame(
+            tiles: tiles, placement: .dockTrailing, allowsAlternateEnd: false, geometry: geometry)
+        let room = DockPanelPlacementResolver.availableWidgetLength(placement: .dockLeading, geometry: geometry)
+        let widgets = DockWidgetLayout.visible(
+            DockWidgetKind.defaultOrder, availableLength: room, metrics: geometry.metrics, edge: edge)
+        #expect(!widgets.isEmpty)
+        let strip = DockPanelPlacementResolver.frame(
+            length: DockWidgetLayout.length(for: widgets, metrics: geometry.metrics, edge: edge),
+            placement: .dockLeading,
+            allowsAlternateEnd: false,
+            geometry: geometry)
+        for frame in [usage, strip] {
+            #expect(Self.screen.contains(frame))
+            #expect(!frame.intersects(bar))
+            #expect((edge.isHorizontal ? frame.height : frame.width) == geometry.metrics.thickness)
+        }
+        #expect(!usage.intersects(strip))
+    }
+
     @Test
     func `trailing placement hugs the right end of a bottom Dock`() {
         let frame = DockPanelPlacementResolver.frame(tiles: 2, placement: .dockTrailing, geometry: Self.geometry())

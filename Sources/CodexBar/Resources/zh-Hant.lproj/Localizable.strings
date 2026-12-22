@@ -3177,3 +3177,15 @@
 "dock_orca_wait_alert_subtitle" = "每個問題或核准要求只通知一次，不含工作區名稱。代理程式暫停期間不通知。";
 "dock_orca_awake_title" = "僅在代理程式工作時保持喚醒";
 "dock_orca_awake_subtitle" = "只要 Orca 回報有代理程式在工作，就讓這台 Mac 保持喚醒；一旦沒有代理程式在工作、處於低耗電模式或電池電量低於 20%%，就立即允許睡眠。顯示器仍可睡眠。「%2$@」設定中的「%1$@」則在代理程式打開期間一直有效，即使它處於閒置狀態。";
+"dock_usage_side_dragged" = "你拖移到的位置";
+"dock_size_large" = "大";
+"dock_size_large_footer" = "「大」會放大文字，並需要 Dock 旁有更多空間。";
+"dock_shortcut_widgets" = "打開小工具選單";
+"dock_shortcut_agents" = "打開代理程式選單";
+"dock_shortcuts_footer" = "錄製之前不會設定任何快速鍵。快速鍵在任何 App 中都有效；再按一次可關閉選單。";
+"dock_welcome_title" = "歡迎使用 Best Dock Energy";
+"dock_welcome_panels" = "兩個面板位於 Dock 旁邊。一個顯示你的 AI 方案還剩多少，另一個顯示 CPU、記憶體和時間等小工具。";
+"dock_welcome_accessibility" = "取得「輔助使用」權限後，Best Dock Energy 可以讀取 Dock 的起訖位置，讓面板始終緊鄰在旁。沒有此權限時，面板會停在螢幕角落。";
+"dock_welcome_later" = "如果選擇「允許」，macOS 會請你確認。你也可以稍後在「設定」→ Dock 中操作。";
+"dock_welcome_allow" = "允許";
+"dock_welcome_not_now" = "稍後再說";

@@ -213,6 +213,12 @@ public final class DockGeometryTracker {
 
     public init() {}
 
+    /// Leaves `seconds` in which nobody read the Dock out of the last reading's age, so a first read that fails after
+    /// the screen was locked for an hour still gets the grace period instead of sending the panels to the corners.
+    func skipTime(_ seconds: TimeInterval) {
+        self.lastReading?.time += seconds
+    }
+
     func geometry(observedTopLeftBar: CGRect?, preferences: DockPreferences) -> DockGeometry? {
         self.geometry(
             observedTopLeftBar: observedTopLeftBar,
@@ -519,6 +525,43 @@ public enum DockBarRead: Equatable, Sendable {
     }
 }
 
+/// Finds the Dock's process, and keeps the last one through a lookup that finds nothing.
+///
+/// The system's list of running apps sometimes comes back empty for a moment although the Dock never stopped. The
+/// process found before then still counts, as long as it is still running the Dock's own executable: one that ended,
+/// or whose number another program has taken since, does not.
+final class DockProcessLookup: @unchecked Sendable {
+    static let dockExecutablePath = "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"
+
+    private let find: @Sendable () -> pid_t?
+    private let isDock: @Sendable (pid_t) -> Bool
+    /// Guards `last`: reads come from the monitor's queue and from the main thread.
+    private let lock = NSLock()
+    private var last: pid_t?
+
+    init(find: @escaping @Sendable () -> pid_t?, isDock: @escaping @Sendable (pid_t) -> Bool) {
+        self.find = find
+        self.isDock = isDock
+    }
+
+    func processIdentifier() -> pid_t? {
+        let found = self.find()
+        return self.lock.withLock {
+            self.last = found ?? self.last.flatMap { self.isDock($0) ? $0 : nil }
+            return self.last
+        }
+    }
+
+    /// The executable `pid` runs, or nil when there is no such process.
+    static func executablePath(of pid: pid_t) -> String? {
+        // PROC_PIDPATHINFO_MAXSIZE, which Swift does not import.
+        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return nil }
+        return String(bytes: buffer.prefix(Int(length)), encoding: .utf8)
+    }
+}
+
 /// Reads the Dock bar's frame through the Accessibility API. Optional: the panel still works
 /// without access, it just cannot hug the Dock's end as the Dock grows and shrinks.
 ///
@@ -548,10 +591,16 @@ public enum DockAccessibility {
         return self.readDockBar(dockPID: pid).frame
     }
 
+    private static let dockProcess = DockProcessLookup(
+        find: {
+            NSRunningApplication.runningApplications(withBundleIdentifier: dockBundleIdentifier)
+                .first { !$0.isTerminated }?.processIdentifier
+        },
+        isDock: { DockProcessLookup.executablePath(of: $0) == DockProcessLookup.dockExecutablePath })
+
     /// The running Dock's process, or nil while it is starting or restarting.
     static func dockProcessIdentifier() -> pid_t? {
-        NSRunningApplication.runningApplications(withBundleIdentifier: self.dockBundleIdentifier)
-            .first { !$0.isTerminated }?.processIdentifier
+        self.dockProcess.processIdentifier()
     }
 
     /// Reads the bar of the Dock running as `dockPID`. Makes Accessibility calls without checking trust

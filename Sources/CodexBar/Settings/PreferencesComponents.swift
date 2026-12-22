@@ -81,6 +81,9 @@ struct GlobalShortcutRecorder: NSViewRepresentable {
     let name: KeyboardShortcuts.Name
     static let preferredWidth: CGFloat = 170
 
+    /// Token Bar: Settings → Dock records its own two shortcuts with this control.
+    var name: KeyboardShortcuts.Name = .openMenu
+
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }

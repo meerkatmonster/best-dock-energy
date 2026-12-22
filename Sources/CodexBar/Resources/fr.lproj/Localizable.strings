@@ -3201,3 +3201,15 @@
 "dock_orca_wait_alert_subtitle" = "Une notification par question ou approbation, sans nom d’espace de travail. Aucune pendant que les agents sont en pause.";
 "dock_orca_awake_title" = "Empêcher la veille seulement quand des agents travaillent";
 "dock_orca_awake_subtitle" = "Garde ce Mac éveillé tant qu’Orca signale des agents au travail, et le laisse s’endormir dès qu’aucun ne travaille, en mode économie d’énergie ou sur batterie à moins de 20 %%. L’écran peut toujours s’éteindre. « %1$@ », dans les réglages %2$@, reste actif tant qu’un agent est ouvert, même inactif.";
+"dock_usage_side_dragged" = "Là où vous l’avez fait glisser";
+"dock_size_large" = "Grande";
+"dock_size_large_footer" = "« Grande » agrandit le texte et demande plus de place à côté du Dock.";
+"dock_shortcut_widgets" = "Ouvrir le menu des widgets";
+"dock_shortcut_agents" = "Ouvrir le menu des agents";
+"dock_shortcuts_footer" = "Rien n’est défini tant que vous n’enregistrez pas de raccourci. Il fonctionne depuis n’importe quelle app ; utilisez-le de nouveau pour fermer le menu.";
+"dock_welcome_title" = "Bienvenue dans Best Dock Energy";
+"dock_welcome_panels" = "Deux panneaux se placent à côté de votre Dock. L’un indique ce qu’il reste de vos forfaits d’IA ; l’autre affiche des widgets comme le processeur, la mémoire et l’heure.";
+"dock_welcome_accessibility" = "Avec l’accès Accessibilité, Best Dock Energy peut lire où commence et où finit votre Dock, pour que les panneaux restent juste à côté. Sans cet accès, ils restent dans les coins de l’écran.";
+"dock_welcome_later" = "Si vous choisissez « Autoriser », macOS vous demande de confirmer. Vous pouvez aussi le faire plus tard dans Réglages → Dock.";
+"dock_welcome_allow" = "Autoriser";
+"dock_welcome_not_now" = "Plus tard";

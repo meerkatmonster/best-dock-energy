@@ -3191,3 +3191,15 @@
 "dock_orca_wait_alert_subtitle" = "每个问题或批准请求只通知一次，不含工作区名称。代理暂停期间不通知。";
 "dock_orca_awake_title" = "仅在代理工作时保持唤醒";
 "dock_orca_awake_subtitle" = "只要 Orca 报告有代理在工作，就让这台 Mac 保持唤醒；一旦没有代理在工作、处于低电量模式或电池电量低于 20%%，就立即允许睡眠。显示器仍可睡眠。“%2$@”设置中的“%1$@”则在代理打开期间一直有效，即使它处于空闲状态。";
+"dock_usage_side_dragged" = "你拖到的位置";
+"dock_size_large" = "大";
+"dock_size_large_footer" = "“大”会放大文字，并需要程序坞旁有更多空间。";
+"dock_shortcut_widgets" = "打开小组件菜单";
+"dock_shortcut_agents" = "打开代理菜单";
+"dock_shortcuts_footer" = "录制之前不会设置任何快捷键。快捷键在任何 App 中都有效；再按一次可关闭菜单。";
+"dock_welcome_title" = "欢迎使用 Best Dock Energy";
+"dock_welcome_panels" = "两个面板位于程序坞旁边。一个显示你的 AI 套餐还剩多少，另一个显示 CPU、内存和时间等小组件。";
+"dock_welcome_accessibility" = "获得“辅助功能”权限后，Best Dock Energy 可以读取程序坞的起止位置，让面板始终紧挨在旁边。没有该权限时，面板会停在屏幕角落。";
+"dock_welcome_later" = "如果选择“允许”，macOS 会请你确认。你也可以稍后在“设置”→ Dock 中操作。";
+"dock_welcome_allow" = "允许";
+"dock_welcome_not_now" = "以后再说";

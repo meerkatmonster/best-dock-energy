@@ -7,7 +7,7 @@ import TokenBarDock
 //   swift run --disable-sandbox TokenBarDockDemo [--tiles N] [--style glass|dark]
 //       [--placement leading|trailing|free:0.5] [--providers N] [--seconds N] [--used] [--low]
 //       [--weekly-only-claude]
-//       [--over-fullscreen] [--no-stats] [--dock-tile-size N] [--match-dock-size]
+//       [--over-fullscreen] [--no-stats] [--dock-tile-size N] [--match-dock-size] [--large]
 //       [--widgets cpu,memory,network,...] [--world-clock-zone Asia/Tokyo]
 //       [--agents idle|busy|many|ended|paused|reminder|timed|not-running|unreachable|format-changed|pause-failed|all]
 //       [--no-attention] [--a11y reduce-motion,increase-contrast,reduce-transparency]
@@ -46,7 +46,7 @@ struct DemoOptions {
     var showsStats = true
     /// Pretend the Dock uses this icon size, to preview other Dock sizes without changing the Dock.
     var dockTileSize: CGFloat?
-    var matchesDockSize = false
+    var size = DockPanelSize.standard
     /// Widgets for the strip, in priority order.
     var widgets = DockWidgetKind.defaultOrder
     /// Zone for the world clock widget, as a `TimeZone` identifier.
@@ -83,7 +83,8 @@ struct DemoOptions {
             case "--over-fullscreen": self.overFullScreen = true
             case "--no-stats": self.showsStats = false
             case "--dock-tile-size": self.dockTileSize = iterator.next().flatMap(Double.init).map { CGFloat($0) }
-            case "--match-dock-size": self.matchesDockSize = true
+            case "--match-dock-size": self.size = .matchDock
+            case "--large": self.size = .large
             case "--agents":
                 let name = iterator.next() ?? ""
                 self.cyclesAgents = name == "all"
@@ -155,7 +156,7 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
             showsOverFullScreenApps: options.overFullScreen,
             // Two panels share the Dock, one per end.
             allowsAlternateEnd: !options.showsStats,
-            minimumTileSize: options.matchesDockSize ? 0 : DockPanelConfiguration.readableTileSize)
+            minimumTileSize: options.size.minimumTileSize)
         self.controller = DockPanelController(content: .usage, configuration: configuration)
         self.controller.highlightsAttention = options.highlightsAttention
         self.controller.attentionDisplayOptionsOverride = options.displayOptions
@@ -166,6 +167,7 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
         statsConfiguration.widgetKinds = options.widgets
         statsConfiguration.worldClockTimeZoneIdentifier = options.worldClockZone
         self.statsController = DockPanelController(content: .widgets, configuration: statsConfiguration)
+        self.statsController.attentionDisplayOptionsOverride = options.displayOptions
 
         if let tileSize = options.dockTileSize {
             // Simulate a Dock of that size, centred on the real Dock's edge. Reuses the shared monitor's last

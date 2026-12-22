@@ -3205,3 +3205,15 @@
 "dock_orca_wait_alert_subtitle" = "Una notifica per ogni domanda o approvazione, senza nomi degli spazi di lavoro. Nessuna mentre gli agenti sono in pausa.";
 "dock_orca_awake_title" = "Resta sveglio solo mentre gli agenti lavorano";
 "dock_orca_awake_subtitle" = "Tiene sveglio questo Mac finché Orca segnala agenti al lavoro e lo lascia dormire appena nessuno lavora, in modalità risparmio energetico o con la batteria sotto il 20%%. Lo schermo può comunque spegnersi. “%1$@”, nelle impostazioni %2$@, resta attivo finché un agente è aperto, anche se inattivo.";
+"dock_usage_side_dragged" = "Dove l’hai trascinato";
+"dock_size_large" = "Grande";
+"dock_size_large_footer" = "«Grande» ingrandisce il testo e richiede più spazio accanto al Dock.";
+"dock_shortcut_widgets" = "Apri il menu dei widget";
+"dock_shortcut_agents" = "Apri il menu degli agenti";
+"dock_shortcuts_footer" = "Nessuna è impostata finché non la registri. Funziona da qualsiasi app; premila di nuovo per chiudere il menu.";
+"dock_welcome_title" = "Ti diamo il benvenuto in Best Dock Energy";
+"dock_welcome_panels" = "Due pannelli stanno accanto al Dock. Uno mostra quanto resta dei tuoi piani IA; l’altro mostra widget come CPU, memoria e ora.";
+"dock_welcome_accessibility" = "Con l’accesso Accessibilità, Best Dock Energy può leggere dove inizia e finisce il Dock, così i pannelli restano proprio accanto. Senza, restano negli angoli dello schermo.";
+"dock_welcome_later" = "Se scegli «Consenti», macOS ti chiede di confermare. Puoi farlo anche più tardi in Impostazioni → Dock.";
+"dock_welcome_allow" = "Consenti";
+"dock_welcome_not_now" = "Non ora";

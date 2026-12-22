@@ -420,7 +420,7 @@ class DockWidgetsContentView: DockPanelContentView {
         let track = NSBezierPath(ovalIn: CGRect(
             x: center.x - radius, y: center.y - radius, width: diameter, height: diameter))
         track.lineWidth = lineWidth
-        NSColor.labelColor.withAlphaComponent(0.18).setStroke()
+        self.trackColor.setStroke()
         track.stroke()
 
         if let fraction = reading.fraction, fraction > 0 {
@@ -440,8 +440,8 @@ class DockWidgetsContentView: DockPanelContentView {
         let caption = self.gaugeCaption(
             reading.caption,
             color: reading.captionShowsLevel
-                ? Self.statusColor(for: reading.level, normal: .secondaryLabelColor)
-                : .secondaryLabelColor,
+                ? Self.statusColor(for: reading.level, normal: self.secondaryTextColor)
+                : self.secondaryTextColor,
             fitting: innerWidth - 2 * scale)
         let numberSize = number.text.size()
         let captionSize = caption.size()
@@ -454,7 +454,7 @@ class DockWidgetsContentView: DockPanelContentView {
             self.drawSymbol(
                 symbol,
                 pointSize: 11 * scale,
-                color: .secondaryLabelColor,
+                color: self.secondaryTextColor,
                 weight: .regular,
                 centeredIn: CGRect(
                     x: center.x - innerWidth / 2,
@@ -540,7 +540,7 @@ class DockWidgetsContentView: DockPanelContentView {
             let parts = row.rate.map(SystemStatsFormatting.rateParts)
             let unit = NSAttributedString(string: parts?.unit ?? "", attributes: [
                 .font: NSFont.systemFont(ofSize: 6.5 * scale, weight: .semibold),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ])
             let unitSize = unit.size()
             let number = self.valueText(
@@ -565,7 +565,7 @@ class DockWidgetsContentView: DockPanelContentView {
 
     private func drawTrend(_ series: [Double], peak: Double, color: NSColor, in rect: CGRect) {
         // A faint baseline keeps the row anchored before any data has arrived.
-        NSColor.labelColor.withAlphaComponent(0.14).setFill()
+        self.dividerColor.setFill()
         CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: self.hairline).fill()
         guard series.count > 1, peak > 0 else { return }
 
@@ -608,7 +608,7 @@ class DockWidgetsContentView: DockPanelContentView {
             string: SystemStatsFormatting.batteryStatus(battery, style: .compact),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 7 * scale, weight: .medium),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ])
         let numberSize = number.text.size()
         let statusSize = status.size()
@@ -720,7 +720,7 @@ class DockWidgetsContentView: DockPanelContentView {
 
         // Divider between the date and the event.
         let dividerX = rect.minX + dateWidth + 5 * scale
-        NSColor.labelColor.withAlphaComponent(0.14).setFill()
+        self.dividerColor.setFill()
         CGRect(x: dividerX, y: rect.midY - rect.height * 0.36, width: self.hairline, height: rect.height * 0.72).fill()
 
         let textRect = CGRect(
@@ -760,7 +760,7 @@ class DockWidgetsContentView: DockPanelContentView {
             repeat {
                 line = NSAttributedString(string: text, attributes: [
                     .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium),
-                    .foregroundColor: NSColor.secondaryLabelColor,
+                    .foregroundColor: self.secondaryTextColor,
                     .paragraphStyle: paragraph,
                 ])
                 size -= 0.5
@@ -869,7 +869,7 @@ class DockWidgetsContentView: DockPanelContentView {
         let detailFont = NSFont.monospacedDigitSystemFont(ofSize: 8 * scale, weight: .medium)
         let caption = NSAttributedString(string: lines.caption, attributes: [
             .font: captionFont,
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
             .kern: 0.4 * scale,
             .paragraphStyle: truncating,
         ])
@@ -880,7 +880,7 @@ class DockWidgetsContentView: DockPanelContentView {
         ])
         let detailAttributes: [NSAttributedString.Key: Any] = [
             .font: detailFont,
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
             .paragraphStyle: truncating,
         ]
         let fullDetail = NSAttributedString(string: lines.detail + lines.detailSuffix, attributes: detailAttributes)
@@ -927,7 +927,7 @@ class DockWidgetsContentView: DockPanelContentView {
         let parts = Self.timeParts(self.formatters.time.string(from: now))
         let suffix = NSAttributedString(string: parts.suffix, attributes: [
             .font: NSFont.systemFont(ofSize: 7 * scale, weight: .semibold),
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
         ])
         let suffixWidth = parts.suffix.isEmpty ? 0 : suffix.size().width + 2 * scale
         let time = self.valueText(
@@ -948,7 +948,7 @@ class DockWidgetsContentView: DockPanelContentView {
         guard showsDate else { return }
         let date = NSAttributedString(string: self.formatters.date.string(from: now), attributes: [
             .font: NSFont.systemFont(ofSize: 8 * scale, weight: .medium),
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
         ])
         self.drawCaptionLine(date, centeredIn: rect, width: date.size().width)
     }
@@ -965,7 +965,7 @@ class DockWidgetsContentView: DockPanelContentView {
         let parts = Self.timeParts(formatter.string(from: now))
         let suffix = NSAttributedString(string: parts.suffix, attributes: [
             .font: NSFont.systemFont(ofSize: 7 * scale, weight: .semibold),
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
         ])
         let suffixWidth = parts.suffix.isEmpty ? 0 : suffix.size().width + 2 * scale
         let time = self.valueText(
@@ -980,7 +980,7 @@ class DockWidgetsContentView: DockPanelContentView {
             string: DockWorldClock.placeLabel(for: zone.identifier),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 8 * scale, weight: .medium),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ])
         let offset = DockWorldClock.dayOffset(of: zone, relativeTo: self.formatters.calendar.timeZone, at: now)
         let marker = DockWorldClock.dayMarker(forOffset: offset).map { marker in

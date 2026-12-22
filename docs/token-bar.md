@@ -115,7 +115,22 @@ Widgets, Dock Settings… and Quit Best Dock Energy, plus Resume All Agents whil
 Agents… is disabled while Orca is not running or cannot be read, as in the Agents menu; Resume All Agents never
 is. Size, style,
 crowding and full-screen behaviour are in **Settings → Dock** only, which is ordered: usage panel, Orca agents,
-widgets, appearance, then the two histories.
+widgets, appearance, keyboard shortcut, then the two histories.
+
+**Keyboard shortcuts.** Settings → Dock → Keyboard shortcut records two, both unset until then: one opens the widget
+menu, the other the Orca agents menu (offered, and registered, only while Orca agents are shown). They work from any
+app. Pressing one again closes its menu; while any other menu or a dialog is open it does nothing. If the panel is
+hidden, has no room or is behind a full-screen app, the menu opens where the panel would be, and an invisible window
+holds the key focus so the arrow keys and Escape work (`DockPanelController.menuAnchor`, `TokenBarMenuShortcuts`).
+
+**Size** in Settings is Standard (laid out for Dock icons of at least 48 pt), Large (at least 64 pt, so text is a third
+bigger) or Match Dock size (no minimum). A Dock with larger icons than the minimum is followed. Large takes more room
+beside the Dock, so more widgets wait for room and the usage panel narrows sooner. It is stored in
+`tokenBarDockUsesLargeSize`; `tokenBarDockMatchesDockSize` keeps its old meaning and wins, so an older version reads
+Standard. `TokenBarDockDemo --large` previews it.
+
+**Side** in Settings names the Dock's end the usage panel sits at. After a drag it adds and selects "Where you dragged
+it"; choosing an end puts the panel back there. The right-click menu ticks neither end meanwhile.
 
 It records each day's peak chip temperature while the temperature widget shows (see "Temperature history" below).
 
@@ -213,8 +228,13 @@ writes:
 Best Dock Energy build has them on (`TokenBarPaceWarnings`, marker `tokenBarPaceWarningsOnByDefault`, written once by
 the first launch), and there a warning needs two at-risk readings in a row. An install with any sign of earlier use (a
 saved refresh interval, finished detection, an Accessibility request, or a CodexBar config file) keeps upstream's
-behaviour in full. A warning that is on only by default never asks for notification permission: it shows, with its
-sound, if notifications are already allowed. The switch is Settings → Notifications, and using it counts as a choice.
+behaviour in full. A warning that is on only by default makes its sound with its notification, so it is silent where
+notifications are not allowed. The switch is Settings → Notifications, and using it counts as a choice.
+
+**Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
+on, or when the first alert is due (`TokenBarNotificationRequest`; `AppNotifications.post` asks, then shows that alert
+once allowed). The cost: the first alert waits for the answer, and is lost if the answer is no. An install that has
+already answered macOS is not asked again.
 
 **Saved Antigravity sign-ins are kept.** Upstream 0.87.0 reads Antigravity through `agy usage --json` (v1.5.22 or
 later) and retired its own Google sign-in and account switching. It then deletes what it had saved. Best Dock Energy
@@ -305,14 +325,16 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar/TokenBarCredentialNotices.swift` | The warnings beside sources that read a sign-in, and the "install Claude Code" notice. |
 | `Sources/TokenBarDock/DockGeometry.swift`, `DockGeometryMonitor.swift`, `DockBarReader.swift` | Reading the Dock: Accessibility reads and why they fail, the shared monitor and its triggers, frame plausibility and resting thickness, and the helper process that reads the Dock when the Dock refuses Best Dock Energy (see "Things that will surprise you"). |
 | `Sources/CodexBar/TokenBar/TokenBarDockReaderHelper.swift` | Runs this executable as the Dock reader helper when started with `--tokenbar-dock-reader`, and names it as the helper the panels may start. |
-| `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
+| `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift`, `DockWelcome.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
 | `Sources/TokenBarDock/DockAttention.swift` | The attention highlight: which summaries trigger it, what it draws for each display setting, its one fade, and its VoiceOver sentence. |
 | `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
 | `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
 | `Sources/CodexBar/TokenBar/UsageStore+TokenBarAdaptiveRefresh.swift` | Adaptive's five-minute limit while the usage panel is watched. |
 | `Sources/CodexBar/TokenBar/SettingsStore+TokenBarDetection.swift` | Looking again for `codex` and `claude` at the next launch. |
-| `Sources/CodexBar/TokenBar/TokenBarPaceWarnings.swift` | Pace warnings in a fresh install: the default, the two readings, and no permission request. |
+| `Sources/CodexBar/TokenBar/TokenBarPaceWarnings.swift` | Pace warnings in a fresh install: the default, the two readings, and when the sound plays. |
+| `Sources/CodexBar/TokenBar/TokenBarWelcome.swift`, `TokenBarNotificationRequest.swift` | The first-launch window, and when a fork build asks to show notifications. |
+| `Sources/CodexBar/TokenBar/TokenBarMenuShortcuts.swift` | The optional keyboard shortcuts for the widget menu and the agents menu, and their Settings section. |
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
 | `Sources/TokenBarDock/OrcaWaitAlerts.swift` | When an agent's wait for you is worth a notification, and its words. |
@@ -398,6 +420,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   provider errors). It renames only the phrases in `phrasesNamingThisApp`; sentences about a remote host's CodexBar,
   the shared config file or the CodexBar CLI stay. After an upstream merge, look for new errors that name CodexBar; a
   listed phrase that upstream rewords fails `TokenBarAboutTests`.
+- `Sources/CodexBar/Settings/PreferencesComponents.swift`: `OpenMenuShortcutRecorder` takes the shortcut's name,
+  `.openMenu` by default, so Settings → Dock can record its own two with it.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
 - `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and
@@ -408,8 +432,10 @@ Hooks in upstream files, to re-check after every upstream merge:
 - Pace warnings: `SettingsStore.swift` calls `TokenBarPaceWarnings.noteLaunch` first in `loadDefaultsState` (before
   `refreshFrequency` is written) and uses its default in `loadNotificationDefaults`; `PredictivePaceWarnings.swift`
   asks `tokenBarConfirmsPaceWarning` before `recordObservation`; that file and `UsageStore+BackgroundRefresh.swift`
-  clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` passes
-  `mayRequestPermission` to `AppNotifications.post`, a new parameter that is true everywhere else.
+  clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` asks
+  `playsSoundAtOnce` whether the sound comes with the notification instead.
+- `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
+  `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
 - `Sources/CodexBar/StatusItem/StatusItemMenu.swift`: `onCancelTracking`, so a usage menu the Dock panel opened can
   tell a deliberate close from one nobody asked for.
 - `PreferencesAboutPane.swift`, `ShareStatsCardView.swift`, `StatusItemController.swift`: `AppBrand.name` in place of
@@ -871,15 +897,13 @@ the bundle path, so keep it in `/Applications`.
 
 ### First launch
 
-A fresh install asks for two things as soon as it starts, before you click anything, and offers a third:
+macOS asks a fresh install for nothing until the user has chosen something:
 
-- **Notifications**, from upstream's startup request (`AppNotifications.requestAuthorizationOnStartup`), for quota
-  warnings and resets. Declining changes nothing else.
-
-- **Accessibility**, once, so the panels can follow the Dock's ends as it grows and shrinks. Without it the
-  panels park in the screen corners and say why. Best Dock Energy does not ask again if you decline (unless a later build
-  is signed differently); allow it later from a panel's right-click menu or Settings → Dock. See "Accessibility
-  and re-signing" below.
+- **Accessibility**, so the panels can follow the Dock's ends as it grows and shrinks. One window explains it first and
+  the system prompt follows only **Allow**. Without it the panels park in the screen corners and say why; allow it
+  later from a panel's right-click menu or Settings → Dock. See "Accessibility and re-signing" below.
+- **Notifications**, for quota warnings and resets, when the first alert is due or the user turns one on. Declining
+  changes nothing else.
 - **Calendars** (full access) is not asked for at launch, although the Calendar widget is on by default. The widget
   shows "Allow access"; choose **Allow Calendar Access…** in its menu.
 
@@ -1093,6 +1117,13 @@ corners at their narrowest.
 
 **What Best Dock Energy does about Accessibility:**
 
+- **A fresh install explains itself first.** At its first launch one small window says what the panels are and why
+  Accessibility helps, with **Allow** and **Not Now** (`TokenBarWelcome.swift`; the rules are in `DockWelcome`). The
+  system prompt appears only after Allow. Closing the window is Not Now, after which no launch asks again, not even
+  under a new signature; the user's own **Allow Accessibility…** then shows the system prompt once, which also lists
+  the app in System Settings. Quitting with the window open shows it again at the next launch. An install with an
+  Accessibility record, a saved panel setting or the permission already granted never sees it and works as below.
+  The answer is `tokenBarDockWelcomeAnswer` (`pending`, `allowed` or `notNow`).
 - **It asks again, once per signature.** At launch it records a fingerprint of its own signature: the Team ID and
   the SHA-256 of the signing certificate (for an ad-hoc signature, the code directory hash), read with `SecCode`,
   with no Keychain access and no prompt. When it is not trusted and the fingerprint differs from the last build's,
@@ -1114,7 +1145,7 @@ corners at their narrowest.
   `log show --last 1d --predicate 'subsystem == "io.github.meerkatmonster.BestDockEnergy" AND category == "accessibility"'`.
 
 It keeps this in its own defaults: `tokenBarDockHasRequestedAccessibility`, `tokenBarDockAccessibilitySignature`,
-`tokenBarDockAccessibilityWasTrusted` and `tokenBarDockAccessibilityAskedSignatures`.
+`tokenBarDockAccessibilityWasTrusted`, `tokenBarDockAccessibilityAskedSignatures` and `tokenBarDockWelcomeAnswer`.
 
 **Fixing it by hand**, if switching Best Dock Energy on in System Settings has no effect:
 
@@ -1214,6 +1245,9 @@ instead; needs-you wins when both are present. It follows what the section shows
   into the colour; the words carry the meaning, and amber and rose differ in lightness as well as hue.
 - **Accessibility settings.** Increase Contrast swaps the glow for a solid 2 pt rim and lightens the tint; Reduce
   Transparency draws a flat fill and a solid rim, no glow. Both are followed live.
+- **Increase Contrast without a highlight** reaches both panels' ordinary drawing too: grey text turns to the full
+  label colour, bar tracks, dividers and dimmed readouts become stronger, and each panel gets a solid 1 pt edge. With
+  the setting off nothing is drawn differently. Turning it on or off redraws the panels at once; no timer watches it.
 - **VoiceOver** hears "Orca: 2 need you" (or "Orca: 1 needs attention") once each time the highlight rises, at
   medium priority; a growing list does not repeat it.
 - Switching the setting off removes the highlight and the announcement; the section's rows are unchanged.
@@ -1523,6 +1557,10 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
   (`DockWidgetsContentView`).
+- **Reading the Dock** stops in those same states except full-screen Spaces, where a missed change could show the
+  panels misplaced for a moment on return (`DockGeometryMonitor.isSuspended`). Waking the display, unlocking the
+  screen or switching back to the session reads it at once, and the time in between does not count towards the 10
+  seconds a failed read may keep the last frame.
 - **The strip's clocks** redraw as each minute turns. Timers do not count time asleep, so the timer is set again
   after a wake.
 - **Calendar access** is never requested at launch, although the Calendar widget is on by default. The system
@@ -1596,6 +1634,13 @@ lives in the app's own defaults domain, so a build with another bundle identifie
     with Best Dock Energy, and runs only while the panels are shown. It is started from the executable on disk, so after
     an in-place reinstall a running Best Dock Energy starts the new binary as its helper; a changed protocol reads as no
     answer and is backed off. Only a Best Dock Energy build (`TokenBarFeatures`) answers `--tokenbar-dock-reader`.
+  - **Panels something else moved.** After each read of a Dock that has not changed, a panel more than half a point
+    from where it was last laid out is put back at once (`DockPanelController.restorePlace`), so macOS rearranging
+    windows for a display cannot leave one over the Dock. Never during a drag or the panel's own animation, and only
+    once for a spot macOS will not let it leave. New targets are compared with the last one requested, not with the
+    window's frame, which is in between during an animation.
+  - **The Dock's process.** macOS's list of running apps sometimes leaves the Dock out for a moment. The process found
+    last is then kept, as long as it still runs the Dock's own executable (`DockProcessLookup`).
   - **Odd frames.** Frames no Dock can have (thinner than 8pt, thicker than 600pt, or longer than the screens)
     count as no reading.
   - **Checking it.** Every decision is logged once per change:

@@ -256,6 +256,21 @@ final class DockAttentionOverlayView: NSView {
         }
     }
 
+    /// A solid 1 pt line around the panel at rest, for Increase Contrast. A highlight's own, wider rim replaces it.
+    var showsBorder = false {
+        didSet { if self.showsBorder != oldValue { self.updateBorder() } }
+    }
+
+    static let borderWidth: CGFloat = 1
+
+    private func updateBorder() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        self.layer?.borderColor = CGColor(gray: 0.85, alpha: 1)
+        self.layer?.borderWidth = self.showsBorder && self.treatment.rimWidth <= 0 ? Self.borderWidth : 0
+        CATransaction.commit()
+    }
+
     /// The shade drawn now: the highlight's, or the resting floor when that is deeper.
     var shade: CGFloat {
         max(self.treatment.shade, self.restingShade)
@@ -342,6 +357,7 @@ final class DockAttentionOverlayView: NSView {
         self.glow.shadowRadius = treatment.glowRadius
         self.layoutLayers()
         CATransaction.commit()
+        self.updateBorder()
     }
 
     override func layout() {

@@ -12,6 +12,12 @@ class DockPanelContentView: NSView {
         didSet { if self.edge != oldValue { self.needsDisplay = true } }
     }
 
+    /// Increase Contrast is on: secondary text is drawn in the label colour, tracks and dividers stand out, and
+    /// out-of-date figures fade less. Off, nothing is drawn differently.
+    var increasesContrast = false {
+        didSet { if self.increasesContrast != oldValue { self.needsDisplay = true } }
+    }
+
     /// Draws a hover/press wash. Off for interactive glass, which reacts on its own.
     var drawsInteractionWash = true
 
@@ -323,13 +329,38 @@ class DockPanelContentView: NSView {
         1 / max(1, self.window?.backingScaleFactor ?? 2)
     }
 
+    /// Captions, titles and countdowns.
+    var secondaryTextColor: NSColor {
+        self.increasesContrast ? .labelColor : .secondaryLabelColor
+    }
+
+    /// The dash that stands in for a missing figure.
+    var tertiaryTextColor: NSColor {
+        self.increasesContrast ? .labelColor : .tertiaryLabelColor
+    }
+
+    /// The empty part of a meter or ring.
+    var trackColor: NSColor {
+        .labelColor.withAlphaComponent(self.increasesContrast ? 0.45 : 0.18)
+    }
+
+    /// Hairlines between parts of a panel.
+    var dividerColor: NSColor {
+        .labelColor.withAlphaComponent(self.increasesContrast ? 0.45 : 0.14)
+    }
+
+    /// The opacity of figures that are out of date.
+    var dimmedAlpha: CGFloat {
+        self.increasesContrast ? 0.7 : 0.45
+    }
+
     private func centeredMessageText(_ message: String) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
         return NSAttributedString(string: message, attributes: [
             .font: NSFont.systemFont(ofSize: max(8, 10 * self.metrics.scale), weight: .medium),
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
             .paragraphStyle: paragraph,
         ])
     }
@@ -355,10 +386,10 @@ class DockPanelContentView: NSView {
             options: [.usesLineFragmentOrigin])
     }
 
-    func headerText(_ title: String, color: NSColor = .secondaryLabelColor) -> NSAttributedString {
+    func headerText(_ title: String, color: NSColor? = nil) -> NSAttributedString {
         NSAttributedString(string: title.uppercased(), attributes: [
             .font: self.headerFont,
-            .foregroundColor: color,
+            .foregroundColor: color ?? self.secondaryTextColor,
             .kern: 0.5 * self.metrics.scale,
         ])
     }
@@ -370,7 +401,7 @@ class DockPanelContentView: NSView {
     /// A rounded meter: a faint track with `fraction` of it filled.
     func drawMeter(in rect: CGRect, fraction: Double?, color: NSColor) {
         let radius = rect.height / 2
-        NSColor.labelColor.withAlphaComponent(0.18).setFill()
+        self.trackColor.setFill()
         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
         guard let fraction, fraction > 0 else { return }
         var fill = rect
@@ -409,11 +440,11 @@ class DockPanelContentView: NSView {
                     attributes: [.font: font, .foregroundColor: color])
                 composed.append(NSAttributedString(string: unit, attributes: [
                     .font: Self.roundedDigitFont(ofSize: size * unitScale, weight: .semibold),
-                    .foregroundColor: color.withAlphaComponent(0.7),
+                    .foregroundColor: color.withAlphaComponent(self.increasesContrast ? 1 : 0.7),
                 ]))
                 text = composed
             } else {
-                text = Self.missingValueText(figureFont: font)
+                text = Self.missingValueText(figureFont: font, color: self.tertiaryTextColor)
             }
             if text.size().width <= width || size <= 7 {
                 return (text, font)
@@ -425,13 +456,13 @@ class DockPanelContentView: NSView {
     /// The dash drawn where a figure has no reading: regular weight at 0.7 of the figure's size, in the tertiary
     /// colour. Drawn at the figure's size and weight it became a short bold pill that read as a tiny meter. It is
     /// raised to sit where the middle of the figure's digits would, so it still lines up with figures beside it.
-    static func missingValueText(figureFont: NSFont) -> NSAttributedString {
+    static func missingValueText(figureFont: NSFont, color: NSColor = .tertiaryLabelColor) -> NSAttributedString {
         let font = NSFont.systemFont(ofSize: figureFont.pointSize * 0.7, weight: .regular)
         // An en dash sits at about half the x-height; centre it on the figure's cap height instead.
         let raise = max(0, figureFont.capHeight / 2 - font.xHeight / 2)
         return NSAttributedString(string: "–", attributes: [
             .font: font,
-            .foregroundColor: NSColor.tertiaryLabelColor,
+            .foregroundColor: color,
             .baselineOffset: raise,
         ])
     }

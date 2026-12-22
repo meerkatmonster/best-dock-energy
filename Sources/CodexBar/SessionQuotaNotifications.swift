@@ -615,8 +615,8 @@ final class SessionQuotaNotifier: SessionQuotaNotifying {
         let idPrefix = PredictivePaceWarningNotificationLogic.notificationIDPrefix(provider: provider, event: event)
         self.logger.info("enqueuing", metadata: ["prefix": idPrefix])
         // Token Bar: a warning that is on by default makes no sound unless its notification can show.
-        let mayRequestPermission = TokenBarPaceWarnings.mayRequestPermission()
-        if soundEnabled, mayRequestPermission {
+        let playsSoundAtOnce = TokenBarPaceWarnings.playsSoundAtOnce()
+        if soundEnabled, playsSoundAtOnce {
             (NSSound(named: "Glass") ?? NSSound(named: "Ping"))?.play()
         }
         if onScreenAlertEnabled {
@@ -626,8 +626,7 @@ final class SessionQuotaNotifier: SessionQuotaNotifying {
             idPrefix: idPrefix,
             title: copy.title,
             body: copy.body,
-            soundEnabled: soundEnabled && !mayRequestPermission,
-            mayRequestPermission: mayRequestPermission)
+            soundEnabled: soundEnabled && !playsSoundAtOnce)
     }
 
     func postLimitReset(

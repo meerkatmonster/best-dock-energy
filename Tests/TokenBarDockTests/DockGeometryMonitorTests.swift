@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -241,5 +242,132 @@ struct DockGeometryMonitorTests {
         gate.signal()
         try? await Task.sleep(for: .milliseconds(50))
         #expect(monitor.geometry == nil)
+    }
+
+    // MARK: - Nobody looking
+
+    @Test
+    func `nothing is read while suspended, and resuming reads at once`() async {
+        let log = ReadLog()
+        let monitor = Self.makeMonitor(log: log)
+        var deliveries = 0
+        let token = monitor.addObserver { deliveries += 1 }
+        defer { monitor.removeObserver(token) }
+        await Self.waitUntil { deliveries == 1 }
+
+        monitor.isSuspended = true
+        #expect(monitor.isWatching)
+        #expect(!monitor.isPolling)
+        let before = log.count
+        log.setBar(CGRect(x: 60, y: 5, width: 880, height: 72))
+        monitor.refresh()
+        // An app launching behind the lock screen asks for a burst of reads.
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(log.count == before)
+        #expect(deliveries == 1)
+
+        let start = ContinuousClock.now
+        monitor.isSuspended = false
+        #expect(monitor.isPolling)
+        await Self.waitUntil { deliveries == 2 }
+        // Well before the poll's first turn.
+        #expect(ContinuousClock.now - start < .seconds(DockGeometryMonitor.pollInterval))
+        #expect(monitor.geometry?.dockBarFrame?.width == 880)
+    }
+
+    @Test
+    func `a panel shown while suspended is placed on resume`() async {
+        let log = ReadLog()
+        let monitor = Self.makeMonitor(log: log)
+        monitor.isSuspended = true
+        var deliveries = 0
+        let token = monitor.addObserver { deliveries += 1 }
+        #expect(monitor.isWatching)
+        #expect(!monitor.isPolling)
+        let before = log.count
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(log.count == before && monitor.geometry == nil)
+        monitor.isSuspended = false
+        await Self.waitUntil { deliveries == 1 }
+        #expect(deliveries == 1)
+        monitor.removeObserver(token)
+        #expect(!monitor.isPolling)
+        // With nobody watching, resuming starts nothing.
+        monitor.isSuspended = true
+        monitor.isSuspended = false
+        #expect(!monitor.isPolling)
+    }
+
+    @Test
+    func `unlocking the screen reads the Dock`() async {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { .init(displayAsleep: false, sessionLocked: false, sessionInactive: false) })
+        let log = ReadLog()
+        let monitor = Self.makeMonitor(log: log)
+        activity.onChange = { monitor.isSuspended = !$0 }
+        let token = monitor.addObserver {}
+        defer { monitor.removeObserver(token) }
+        await Self.waitUntil { monitor.geometry != nil }
+
+        distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+        await Self.waitUntil { monitor.isSuspended }
+        #expect(monitor.isSuspended)
+        let before = log.count
+        distributed.post(name: SystemActivityMonitor.screenUnlocked, object: nil)
+        await Self.waitUntil { log.count > before }
+        #expect(log.count > before)
+        #expect(!monitor.isSuspended)
+    }
+
+    @Test
+    func `the time spent suspended does not use up the grace period`() async {
+        final class Clock {
+            var now: TimeInterval = 100
+        }
+        let clock = Clock()
+        let screen = DockLoginSequenceTests.screen
+        let preferences = DockLoginSequenceTests.preferences
+        let tracker = DockGeometryTracker()
+        let log = ReadLog()
+        log.setBar(DockLoginSequenceTests.finalBar)
+        // Reads fail once the log's bar is empty, as Accessibility does while the Dock wakes up.
+        let monitor = DockGeometryMonitor(
+            read: {
+                let bar = log.record(onMainThread: Thread.isMainThread)
+                return DockGeometryMonitor.Reading(
+                    topLeftBar: bar.isEmpty ? nil : bar, preferences: preferences)
+            },
+            resolve: { reading in
+                tracker.geometry(
+                    observedTopLeftBar: reading.topLeftBar,
+                    preferences: reading.preferences,
+                    screens: [screen],
+                    now: clock.now)
+            },
+            resumed: { tracker.skipTime($0) },
+            now: { clock.now })
+        let token = monitor.addObserver {}
+        defer { monitor.removeObserver(token) }
+        await Self.waitUntil { monitor.geometry != nil }
+        let frame = monitor.geometry?.dockBarFrame
+        #expect(frame != nil)
+
+        monitor.isSuspended = true
+        clock.now += 3600
+        log.setBar(.zero)
+        let before = log.count
+        monitor.isSuspended = false
+        await Self.waitUntil { log.count >= before + 2 }
+        #expect(monitor.geometry?.dockBarFrame == frame)
+        // The ordinary ten seconds still apply from there.
+        clock.now += DockGeometryTracker.accessibilityGracePeriod + 1
+        monitor.refresh()
+        await Self.waitUntil { monitor.geometry?.dockBarFrame == nil }
+        #expect(monitor.geometry?.dockBarFrame == nil)
     }
 }

@@ -3200,3 +3200,15 @@
 "dock_orca_wait_alert_subtitle" = "En notis per fråga eller godkännande, utan namn på arbetsytor. Inga medan agenter är pausade.";
 "dock_orca_awake_title" = "Håll vaken bara medan agenter arbetar";
 "dock_orca_awake_subtitle" = "Håller den här Mac-datorn vaken så länge Orca rapporterar arbetande agenter och låter den sova så snart ingen arbetar, i lågströmsläge eller med batteri under 20 %%. Skärmen kan fortfarande släckas. ”%1$@” i inställningarna för %2$@ är aktivt så länge en agent är öppen, även när den är inaktiv.";
+"dock_usage_side_dragged" = "Dit du drog den";
+"dock_size_large" = "Stor";
+"dock_size_large_footer" = "”Stor” gör texten större och kräver mer plats bredvid Dock.";
+"dock_shortcut_widgets" = "Öppna widgetmenyn";
+"dock_shortcut_agents" = "Öppna agentmenyn";
+"dock_shortcuts_footer" = "Inget är inställt förrän du spelar in ett kortkommando. Det fungerar från alla appar; tryck igen för att stänga menyn.";
+"dock_welcome_title" = "Välkommen till Best Dock Energy";
+"dock_welcome_panels" = "Två paneler sitter bredvid Dock. Den ena visar hur mycket som är kvar av dina AI-abonnemang, den andra visar widgetar som processor, minne och tid.";
+"dock_welcome_accessibility" = "Med åtkomst till Hjälpmedel kan Best Dock Energy läsa var Dock börjar och slutar, så att panelerna håller sig precis bredvid. Utan den stannar de i skärmens hörn.";
+"dock_welcome_later" = "Om du väljer ”Tillåt” ber macOS dig bekräfta. Du kan också göra det senare i Inställningar → Dock.";
+"dock_welcome_allow" = "Tillåt";
+"dock_welcome_not_now" = "Inte nu";

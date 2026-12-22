@@ -11,7 +11,7 @@ struct TokenBarDockPane: View {
     var body: some View {
         Form {
             if self.model.needsAccessibility {
-                TokenBarAccessibilitySection()
+                TokenBarAccessibilitySection(allow: self.model.allowAccessibilityHandler)
             }
 
             Section {
@@ -29,8 +29,9 @@ struct TokenBarDockPane: View {
                 .accessibilityLabel(Text(L("dock_usage_width")))
                 .disabled(!self.model.preferences.showsUsagePanel)
                 Picker(L("dock_usage_side"), selection: self.usageSide) {
-                    Text(TokenBarDockSideTitle.title(for: .dockTrailing, dockEdge: self.dockEdge)).tag(true)
-                    Text(TokenBarDockSideTitle.title(for: .dockLeading, dockEdge: self.dockEdge)).tag(false)
+                    ForEach(TokenBarUsageSide.choices(for: self.model.preferences.usagePlacement), id: \.self) { side in
+                        Text(side.title(dockEdge: self.dockEdge)).tag(side)
+                    }
                 }
                 .accessibilityLabel(Text(L("dock_usage_side")))
                 .disabled(!self.model.preferences.showsUsagePanel)
@@ -73,9 +74,10 @@ struct TokenBarDockPane: View {
             }
 
             Section {
-                Picker(L("dock_size"), selection: self.$model.preferences.matchesDockSize) {
-                    Text(L("dock_size_readable")).tag(false)
-                    Text(L("dock_size_match_dock")).tag(true)
+                Picker(L("dock_size"), selection: self.$model.preferences.size) {
+                    Text(L("dock_size_readable")).tag(DockPanelSize.standard)
+                    Text(L("dock_size_large")).tag(DockPanelSize.large)
+                    Text(L("dock_size_match_dock")).tag(DockPanelSize.matchDock)
                 }
                 .accessibilityLabel(Text(L("dock_size")))
                 Picker(L("dock_style"), selection: self.$model.preferences.style) {
@@ -97,10 +99,15 @@ struct TokenBarDockPane: View {
             } header: {
                 TokenBarSectionHeader(L("dock_section_appearance"))
             } footer: {
-                Text(L("dock_appearance_footer"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("dock_appearance_footer"))
+                    Text(L("dock_size_large_footer"))
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
+
+            TokenBarMenuShortcutsSection(showsAgents: self.model.showsOrcaAgents)
 
             TokenBarCapacitySection(model: self.model)
 
@@ -113,11 +120,43 @@ struct TokenBarDockPane: View {
         }
     }
 
-    /// True when the usage panel sits after (right of, or below) the Dock.
-    private var usageSide: Binding<Bool> {
+    private var usageSide: Binding<TokenBarUsageSide> {
         Binding(
-            get: { self.model.preferences.usagePlacement != .dockLeading },
-            set: { self.model.preferences.usagePlacement = $0 ? .dockTrailing : .dockLeading })
+            get: { TokenBarUsageSide(self.model.preferences.usagePlacement) },
+            set: { self.model.preferences.usagePlacement = $0.placement ?? self.model.preferences.usagePlacement })
+    }
+}
+
+/// What the Side picker offers: the Dock's two ends and, only while the panel sits there, where it was dragged to.
+enum TokenBarUsageSide: Hashable {
+    case trailing
+    case leading
+    case dragged
+
+    init(_ placement: DockPanelPlacement) {
+        self = switch placement {
+        case .dockTrailing: .trailing
+        case .dockLeading: .leading
+        case .free: .dragged
+        }
+    }
+
+    static func choices(for placement: DockPanelPlacement) -> [TokenBarUsageSide] {
+        TokenBarUsageSide(placement) == .dragged ? [.trailing, .leading, .dragged] : [.trailing, .leading]
+    }
+
+    /// Where choosing this puts the panel. Nil leaves it where it is.
+    var placement: DockPanelPlacement? {
+        switch self {
+        case .trailing: .dockTrailing
+        case .leading: .dockLeading
+        case .dragged: nil
+        }
+    }
+
+    func title(dockEdge: DockEdge) -> String {
+        guard let placement = self.placement else { return L("dock_usage_side_dragged") }
+        return TokenBarDockSideTitle.title(for: placement, dockEdge: dockEdge)
     }
 }
 
@@ -135,6 +174,8 @@ enum TokenBarDockSideTitle {
 
 /// Shown while Token Bar is not trusted for Accessibility: what that costs, and the way to allow it.
 private struct TokenBarAccessibilitySection: View {
+    let allow: (@MainActor () -> Void)?
+
     var body: some View {
         Section {
             Label {
@@ -150,7 +191,11 @@ private struct TokenBarAccessibilitySection: View {
             }
             .accessibilityElement(children: .combine)
             Button(L("dock_accessibility_allow")) {
-                DockAccessibilityNotice.openSettings()
+                if let allow = self.allow {
+                    allow()
+                } else {
+                    DockAccessibilityNotice.openSettings()
+                }
             }
             // Named explicitly, so the row's other text cannot be merged into or replace the button's name.
             .accessibilityLabel(Text(L("dock_accessibility_allow")))

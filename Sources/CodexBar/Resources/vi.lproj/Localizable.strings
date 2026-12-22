@@ -3202,3 +3202,15 @@
 "dock_orca_wait_alert_subtitle" = "Một thông báo cho mỗi câu hỏi hoặc yêu cầu phê duyệt, không kèm tên không gian làm việc. Không thông báo khi các tác tử đang tạm dừng.";
 "dock_orca_awake_title" = "Chỉ giữ máy thức khi tác tử làm việc";
 "dock_orca_awake_subtitle" = "Giữ máy Mac này thức khi Orca báo có tác tử đang làm việc, và cho máy ngủ ngay khi không còn tác tử nào làm việc, ở Chế độ nguồn điện thấp hoặc khi pin dưới 20%%. Màn hình vẫn có thể tắt. “%1$@” trong cài đặt %2$@ vẫn bật chừng nào còn tác tử đang mở, kể cả khi nó không hoạt động.";
+"dock_usage_side_dragged" = "Nơi bạn đã kéo đến";
+"dock_size_large" = "Lớn";
+"dock_size_large_footer" = "“Lớn” làm chữ to hơn và cần nhiều chỗ hơn bên cạnh Dock.";
+"dock_shortcut_widgets" = "Mở menu tiện ích";
+"dock_shortcut_agents" = "Mở menu tác tử";
+"dock_shortcuts_footer" = "Chưa có phím tắt nào cho đến khi bạn ghi lại. Phím tắt hoạt động từ mọi ứng dụng; nhấn lại để đóng menu.";
+"dock_welcome_title" = "Chào mừng bạn đến với Best Dock Energy";
+"dock_welcome_panels" = "Hai bảng nằm cạnh Dock của bạn. Một bảng cho biết các gói AI của bạn còn lại bao nhiêu; bảng kia hiển thị các tiện ích như CPU, bộ nhớ và giờ.";
+"dock_welcome_accessibility" = "Với quyền Trợ năng, Best Dock Energy có thể đọc vị trí đầu và cuối của Dock để các bảng luôn nằm sát bên. Nếu không có quyền này, các bảng nằm ở góc màn hình.";
+"dock_welcome_later" = "Nếu bạn chọn “Cho phép”, macOS sẽ yêu cầu xác nhận. Bạn cũng có thể làm việc này sau trong Cài đặt → Dock.";
+"dock_welcome_allow" = "Cho phép";
+"dock_welcome_not_now" = "Để sau";

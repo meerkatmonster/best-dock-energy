@@ -130,6 +130,30 @@ struct TokenBarDockMenuTests {
         }
     }
 
+    // MARK: - Side in Settings
+
+    @Test
+    func `Settings names the panel's real side, and says so while it is where it was dragged`() {
+        #expect(TokenBarUsageSide(.dockTrailing) == .trailing)
+        #expect(TokenBarUsageSide(.dockLeading) == .leading)
+        #expect(TokenBarUsageSide(.free(fraction: 0.9)) == .dragged)
+        for placement in [DockPanelPlacement.dockTrailing, .dockLeading] {
+            #expect(TokenBarUsageSide.choices(for: placement) == [.trailing, .leading])
+        }
+        let dragged = TokenBarUsageSide.choices(for: .free(fraction: 0.5))
+        #expect(dragged.map { $0.title(dockEdge: .bottom) }
+            == ["Right of the Dock", "Left of the Dock", "Where you dragged it"])
+        #expect(dragged.map { $0.title(dockEdge: .left) }
+            == ["Below the Dock", "Above the Dock", "Where you dragged it"])
+    }
+
+    @Test
+    func `choosing a side puts a dragged panel back, and choosing where it was dragged leaves it there`() {
+        #expect(TokenBarUsageSide.trailing.placement == .dockTrailing)
+        #expect(TokenBarUsageSide.leading.placement == .dockLeading)
+        #expect(TokenBarUsageSide.dragged.placement == nil)
+    }
+
     // MARK: - Words
 
     @Test
@@ -137,7 +161,7 @@ struct TokenBarDockMenuTests {
         let keys = [
             "dock_menu_refresh_now", "dock_menu_reorder_widgets", "dock_menu_hide_widgets", "dock_menu_settings",
             "dock_menu_quit", "dock_side_below", "dock_side_above", "dock_usage_side_after",
-            "dock_usage_side_before",
+            "dock_usage_side_before", "dock_usage_side_dragged", "dock_size_large", "dock_size_large_footer",
         ]
         for language in TokenBarAgentsTextTests.locales {
             for key in keys {

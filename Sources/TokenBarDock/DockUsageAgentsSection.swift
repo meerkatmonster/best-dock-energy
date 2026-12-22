@@ -427,7 +427,7 @@ extension DockUsageContentView {
             if summary.isDimmed, content != .resume {
                 // The same dimming as a provider row whose figures are out of date. Resume is a control, not a
                 // reading, so it stays as it is.
-                context.setAlpha(0.45)
+                context.setAlpha(self.dimmedAlpha)
             }
             switch content {
             case .active:
@@ -435,7 +435,7 @@ extension DockUsageContentView {
                 if style == .full, summary.status == .notRunning, self.drawOrcaClosedRow(in: row) { continue }
                 let dot = style == .narrow ? self.drawnUrgentColor(for: summary) : nil
                 var label = self.activeRowLabel
-                var labelColor = NSColor.secondaryLabelColor
+                var labelColor = self.secondaryTextColor
                 if case .failed = summary.pause, inner.header == nil {
                     // No header at this size to say a pause went wrong, so the row marks it.
                     label = "!"
@@ -454,7 +454,7 @@ extension DockUsageContentView {
                     in: row,
                     labels: self.peakRowLabels(style: style),
                     value: self.peakRowValue(summary),
-                    color: .secondaryLabelColor,
+                    color: self.secondaryTextColor,
                     dot: nil,
                     minimumLevel: level)
             case let .attention(index):
@@ -592,7 +592,7 @@ extension DockUsageContentView {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         if summary.isDimmed {
-            NSGraphicsContext.current?.cgContext.setAlpha(0.45)
+            NSGraphicsContext.current?.cgContext.setAlpha(self.dimmedAlpha)
         }
         count.draw(at: CGPoint(x: trailing - count.size().width, y: header.minY))
     }
@@ -664,7 +664,7 @@ extension DockUsageContentView {
             width: header.width,
             now: now)
         let reminder = DockAgentsFormatting.isPauseReminderDue(summary.pause, now: now)
-        let color: NSColor = reminder ? .systemOrange : .secondaryLabelColor
+        let color: NSColor = reminder ? .systemOrange : self.secondaryTextColor
         var x = header.minX
         if content.showsSymbol, let symbol = self.headerPauseSymbol {
             // Centred on the title's capitals.
@@ -694,7 +694,7 @@ extension DockUsageContentView {
         let phrase = DockAgentsText.format("dock_agents_header_active_count", count)
         let text = NSMutableAttributedString(string: phrase, attributes: [
             .font: NSFont.systemFont(ofSize: size, weight: .medium),
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: self.secondaryTextColor,
         ])
         let range = (phrase as NSString).range(of: count)
         if range.location != NSNotFound {
@@ -716,7 +716,7 @@ extension DockUsageContentView {
         }
         guard let symbol = self.agentsSymbol("pause.circle", pointSize: glyph.height, weight: .semibold)
         else { return }
-        self.drawAgentsSymbol(symbol, in: glyph, color: isHovered ? .labelColor : .secondaryLabelColor)
+        self.drawAgentsSymbol(symbol, in: glyph, color: isHovered ? .labelColor : self.secondaryTextColor)
     }
 
     func agentsSymbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight) -> NSImage? {
@@ -763,7 +763,7 @@ extension DockUsageContentView {
         labels: [String],
         value: String?,
         color: NSColor,
-        labelColor: NSColor = .secondaryLabelColor,
+        labelColor: NSColor? = nil,
         dot: NSColor?,
         minimumLevel: Int = 0)
     {
@@ -786,7 +786,7 @@ extension DockUsageContentView {
         }
         guard let fit else { return }
         let font = self.countLabelFont(level: fit.level)
-        self.agentsSmallText(fit.label, color: labelColor, font: font).draw(at: CGPoint(
+        self.agentsSmallText(fit.label, color: labelColor ?? self.secondaryTextColor, font: font).draw(at: CGPoint(
             x: textArea.minX,
             y: baseline + font.descender + (number.font.capHeight - font.capHeight) / 2))
     }
@@ -838,7 +838,7 @@ extension DockUsageContentView {
         let textArea = self.agentsTextArea(for: row)
         let font = self.agentsLabelFont
         let text = self.agentsSmallText(
-            DockAgentsText.string("dock_agents_row_orca_closed"), color: .secondaryLabelColor, font: font)
+            DockAgentsText.string("dock_agents_row_orca_closed"), color: self.secondaryTextColor, font: font)
         guard text.size().width <= textArea.width else { return false }
         text.draw(at: CGPoint(x: textArea.minX, y: textArea.midY - font.capHeight / 2 + font.descender))
         return true
@@ -857,7 +857,9 @@ extension DockUsageContentView {
     private func drawAttentionRow(_ agent: OrcaAgent, in row: CGRect) {
         let scale = self.metrics.scale
         let textArea = self.agentsTextArea(for: row)
-        let color = self.neutralAttentionAccents ? NSColor.labelColor : Self.attentionColor(for: agent.state)
+        // A stopped agent's grey is too faint for Increase Contrast.
+        let isNeutral = self.neutralAttentionAccents || (self.increasesContrast && agent.state == .stopped)
+        let color = isNeutral ? NSColor.labelColor : Self.attentionColor(for: agent.state)
         let font = self.agentsLabelFont
         let midY = textArea.midY
         let baselineY = midY - font.capHeight / 2 + font.descender
@@ -902,7 +904,7 @@ extension DockUsageContentView {
         let scale = self.metrics.scale
         let countColor: NSColor = hidden.contains(where: \.state.needsUser)
             ? (self.neutralAttentionAccents ? .labelColor : .systemOrange)
-            : .secondaryLabelColor
+            : self.secondaryTextColor
         let more = DockAgentsText.string("dock_agents_row_more")
         let verb = DockAgentsText.string(
             hidden.allSatisfy(\.state.needsUser) ? "dock_agents_row_need_you" : "dock_agents_row_need_attention")
@@ -913,7 +915,7 @@ extension DockUsageContentView {
             ])
             text.append(NSAttributedString(string: rest, attributes: [
                 .font: self.agentsLabelFont,
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: self.secondaryTextColor,
             ]))
             return text
         }
@@ -944,7 +946,7 @@ extension DockUsageContentView {
                 time: time.full,
                 isElapsed: resumesAt == nil,
                 count: count,
-                color: reminder ? .systemOrange : .secondaryLabelColor)
+                color: reminder ? .systemOrange : self.secondaryTextColor)
             return
         } else {
             labels = [DockAgentsText.string("dock_agents_row_agents_frozen")]
@@ -954,7 +956,7 @@ extension DockUsageContentView {
             labels: labels,
             value: count,
             color: .labelColor,
-            labelColor: reminder && !hasHeader ? .systemOrange : .secondaryLabelColor,
+            labelColor: reminder && !hasHeader ? .systemOrange : self.secondaryTextColor,
             dot: nil)
     }
 
@@ -1013,7 +1015,7 @@ extension DockUsageContentView {
         let labels = (resumesAt == nil ? ["dock_agents_row_paused_for", "dock_agents_row_for"]
             : ["dock_agents_row_resumes_in", "dock_agents_row_left"]).map(DockAgentsText.string)
         for label in labels {
-            let text = self.agentsSmallText(label, color: .secondaryLabelColor, font: font)
+            let text = self.agentsSmallText(label, color: self.secondaryTextColor, font: font)
             guard text.size().width <= valueX - 3 * scale - textArea.minX else { continue }
             text.draw(at: CGPoint(x: textArea.minX, y: baselineY))
             break
@@ -1098,11 +1100,11 @@ extension DockUsageContentView {
         case .failed:
             return (nil, nil, .alert, height)
         case .pausing, .resuming:
-            let text = self.agentsSmallText("…", color: .secondaryLabelColor, font: self.agentsBadgeFont)
+            let text = self.agentsSmallText("…", color: self.secondaryTextColor, font: self.agentsBadgeFont)
             return (text, nil, nil, max(height, text.size().width + padding * 2))
         case .running:
             let value = self.agentsCountText(summary.activeCount, summary: summary) ?? "–"
-            let color: NSColor = value == "–" ? .tertiaryLabelColor : .labelColor
+            let color: NSColor = value == "–" ? self.tertiaryTextColor : .labelColor
             let text = self.agentsSmallText(value, color: color, font: self.agentsBadgeFont)
             let dot = self.drawnUrgentColor(for: summary)
             return (text, dot, nil, max(height, (text.size().width + padding * 2).rounded(.up)))
@@ -1117,7 +1119,7 @@ extension DockUsageContentView {
         context.saveGState()
         defer { context.restoreGState() }
         if summary.isDimmed {
-            context.setAlpha(0.45)
+            context.setAlpha(self.dimmedAlpha)
         }
 
         let reminder = DockAgentsFormatting.isPauseReminderDue(summary.pause, now: now)
@@ -1134,7 +1136,7 @@ extension DockUsageContentView {
             let width = (height * 0.9).rounded()
             self.drawPauseBars(
                 in: CGRect(x: pill.midX - width / 2, y: pill.midY - height / 2, width: width, height: height),
-                color: reminder ? .white : .secondaryLabelColor)
+                color: reminder ? .white : self.secondaryTextColor)
             return
         case .alert:
             let font = NSFont.systemFont(ofSize: 8 * scale, weight: .heavy)
