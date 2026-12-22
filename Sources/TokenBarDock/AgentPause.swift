@@ -8,7 +8,8 @@ import Foundation
 // Product rules, decided by the owner:
 // - Pausing never resumes on its own unless the user picked a timed pause. "Until I resume" is the default.
 // - The first timed choice is 45 minutes. After 45 minutes of an untimed pause the panel shows a gentle reminder.
-// - Terminal agents are included.
+// - Terminal agents are included. None is found at present, because root's `login` above them is not in the process
+// list.
 // - Agents must never stay frozen without the panel saying so. If Token Bar quits deliberately while paused, it asks
 //   whether to resume first. If it crashes and does not come back within a minute, the crash helper resumes them.
 

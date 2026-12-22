@@ -131,12 +131,13 @@ When [Orca](https://orca.dev) is installed, the usage panel counts your Orca age
 failed) by reading Orca's local runtime on your Mac, using the local access token Orca keeps for it. It reads
 states, times and workspace names, never your prompts or replies. Choose an agent to open it in Orca.
 
-**Pause All Agents** freezes the processes of Orca's Claude Code and Codex agents (so they stop using CPU) until you
-resume them. It only ever runs when you choose it, and shows what it will freeze first. If Best Dock Energy crashes, a
-small helper resumes them about a minute later; if you quit while agents are paused, it asks whether to resume them or
-keep them paused. Pausing can interrupt work: a reply that was streaming may fail, command timeouts can fire right
-after resuming, and a frozen `git` command keeps its lock until resumed. See
-[docs/token-bar.md](/docs/token-bar.md#pause-all-agents) for the details.
+**Pause All Agents** freezes the processes of the Claude Code and Codex agents in Orca's chats (so they stop using CPU)
+until you resume them. Agents you started directly in an Orca terminal tab cannot be paused at present, because macOS
+runs the `login` process above them as root and Best Dock Energy only looks at your own processes. It only ever runs
+when you choose it, and shows what it will freeze first. If Best Dock Energy crashes, a small helper resumes them about
+a minute later; if you quit while agents are paused, it asks whether to resume them or keep them paused. Pausing can
+interrupt work: a reply that was streaming may fail, command timeouts can fire right after resuming, and a frozen `git`
+command keeps its lock until resumed. See [docs/token-bar.md](/docs/token-bar.md#pause-all-agents) for the details.
 
 Best Dock Energy is not affiliated with Orca or Stably AI, and Orca may change how it reports agents at any time.
 

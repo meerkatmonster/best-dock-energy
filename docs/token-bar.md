@@ -1420,18 +1420,21 @@ go after three minutes without any. With the option on, a Mac on battery uses mo
 
 ### Pause All Agents
 
-Pausing freezes the process trees of Orca's verified agents (SIGSTOP), so they stop using CPU at once, and thaws
-them on resume (SIGCONT). Open it from the pause glyph in the AGENTS header, from the Agents menu, from a panel's
-right-click menu (the usage panel's), or with VoiceOver's "Pause agents…" action.
+Pausing freezes the process trees of Orca's verified agents (SIGSTOP), so they stop using CPU at once, and thaws them on
+resume (SIGCONT). Agents in Orca's chats can be paused. Agents started directly in an Orca terminal tab cannot be at
+present: the macOS `login` process above them runs as root, Best Dock Energy lists only processes that run as you, and
+so it cannot confirm that the terminal is Orca's. Open Pause All Agents from the pause glyph in the AGENTS header, from
+the Agents menu, from a panel's right-click menu (the usage panel's), or with VoiceOver's "Pause agents…" action.
 
 **The pause menu is the confirmation.** It opens at once: it shows the last measured plan, or "Checking agents…" until
 the first one arrives a second or so later, and fills itself in while open (measuring takes about 1.3 s, for
 code-signature checks and a half-second CPU sample, and never runs on the main thread; Best Dock Energy also measures
 ahead when the pointer reaches the AGENTS section or the Agents menu opens). It lists what it would freeze, busiest
-first, with CPU and memory, says how many running agents it cannot pause (agents of another kind, on another host, or
-whose signature does not check out), and warns when some agents look mid-reply. It says "At least" before that number
-when an idle agent among those listed may hide a working one, and nothing when it knows of none. Then it offers
-**Pause Until I Resume** (the default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
+first, with CPU and memory, says how many running agents it cannot pause (agents in a terminal, of another kind, on
+another host, or whose signature does not check out), and warns when some agents look mid-reply. It says "At least"
+before that number when an idle agent among those listed may hide a working one, and nothing when it knows of none. Then
+it offers **Pause Until I Resume** (the default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you
+picked a time.
 
 **While paused** the AGENTS section shows PAUSED with the elapsed time (or the time left, as "31m left") and a
 Resume control that resumes at once. A deliberate pause is drawn without warning colours. After 45 minutes of an
@@ -1478,11 +1481,15 @@ What pausing does and does not free:
   process cannot act on that until it is resumed, so it would otherwise sit frozen in memory for nothing.
 - **If the pause folder is deleted or damaged** while agents are paused, Best Dock Energy and the helper each still have
   the pause in memory. When the folder is gone, whichever notices first resumes the agents this pause froze (the helper
-  looks four times a second); when the journal only cannot be read, they stay paused and Resume works from memory. Only
+  looks four times a second); when the journal only cannot be read, they stay paused and Resume works from memory. That
+  needs a folder the app can use for its lock: while the folder is replaced by a symbolic link, or belongs to someone
+  else, Resume fails and the agents stay paused. Remove the link and Resume works again. Only
   after Keep Paused and Quit does nothing remember them, so resume before you delete anything. If the folder comes back
   later, the next pause clears its old record when none of those processes is stopped, and otherwise shows PAUSED with
   Resume, without resuming anything itself.
-- **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds.
+- **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds. A known
+  limit: if you stop one of those same processes yourself (`kill -STOP`) before it has noticed, the app takes that for a
+  pause whose record was deleted, and resumes the process once.
 
 **Resuming by hand.** Right-click either panel → Resume All Agents; it is there whenever a pause may still hold
 agents, even with Orca quit or uninstalled, or the section switched off. If Best Dock Energy will not start, run:
@@ -1516,9 +1523,10 @@ never by name:
 - **Chat agents:** a live record in `~/Library/Application Support/orca/provider-processes/*.json` whose start time
   matches the kernel's to the microsecond, running code that carries Claude Code's or Codex's signing identifier and
   its maker's Developer ID team (`AgentRuntime`), an Orca-signed parent, and the record's owner (the Orca app) above it.
-- **Terminal agents:** the same signature check, running in a system shell under `/usr/bin/login` under an
-  Orca-signed process. The shell is paused too (stopped first, resumed last) only while the agent is its terminal's
-  foreground job; otherwise only the agent's own subtree is paused.
+- **Terminal agents** (the rule is in place, but none is found at present: `KernelProcessTable.processes` lists by
+  effective user, which leaves out root's `login`): the same signature check, running in a system shell under
+  `/usr/bin/login` under an Orca-signed process. The shell is paused too (stopped first, resumed last) only while the
+  agent is its terminal's foreground job; otherwise only the agent's own subtree is paused.
 - **Where the agent is installed does not matter.** Orca starts your own copy when there is one (`~/.local/bin/claude`,
   Homebrew) and otherwise its managed one, and the maker signs both alike. A path, a name or a signature alone never
   selects a process. Signatures are the slow part, so they are checked last, and only for processes that a record or an
