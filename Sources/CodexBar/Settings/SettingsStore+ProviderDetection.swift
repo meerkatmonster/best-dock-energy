@@ -47,7 +47,7 @@ extension SettingsStore {
     }
 
     func applyProviderDetection() async {
-        guard !self.providerDetectionCompleted else { return }
+        guard !self.providerDetectionCompleted, !self.tokenBarUserHasChosenProviders() else { return }
         // Provider-specific by design: detection reads each provider's installed app, CLI, or credential artifact.
         let codexCLIInstalled = BinaryLocator.resolveCodexBinary() != nil
         let claudeCLIInstalled = BinaryLocator.resolveClaudeBinary() != nil
@@ -90,6 +90,12 @@ extension SettingsStore {
                 "antigravity": enabledProviders.contains(.antigravity) ? "1" : "0",
             ])
 
+        self.applyDetectedProviders(enabledProviders, foundCLI: codexCLIInstalled || claudeCLIInstalled)
+        logger.info("Provider detection completed")
+    }
+
+    /// - Parameter foundCLI: Whether `codex` or `claude` was found. Token Bar looks again next launch when not.
+    func applyDetectedProviders(_ enabledProviders: Set<UsageProvider>, foundCLI: Bool) {
         // Token Bar: `enablementAfterDetection` returns `contains` unchanged in upstream builds; in Token Bar builds it
         // never turns on a provider that would read another app's sign-in (nil leaves the entry as it is).
         for provider in [UsageProvider.codex, .claude, .gemini, .antigravity] {
@@ -101,7 +107,6 @@ extension SettingsStore {
                 }
             }
         }
-        self.providerDetectionCompleted = true
-        logger.info("Provider detection completed")
+        self.tokenBarFinishDetection(foundCLI: foundCLI)
     }
 }
