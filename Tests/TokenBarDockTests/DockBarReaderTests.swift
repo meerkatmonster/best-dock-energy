@@ -526,3 +526,64 @@ struct DockBarReaderTests {
         #expect(!reader.usesHelper)
     }
 }
+
+struct DockProcessLookupTests {
+    private final class Processes: @unchecked Sendable {
+        private let lock = NSLock()
+        private var listed: pid_t? = 733
+        private var docks: Set<pid_t> = [733]
+
+        func set(listed: pid_t?, docks: Set<pid_t>) {
+            self.lock.withLock {
+                self.listed = listed
+                self.docks = docks
+            }
+        }
+
+        var lookup: DockProcessLookup {
+            DockProcessLookup(
+                find: { self.lock.withLock { self.listed } },
+                isDock: { pid in self.lock.withLock { self.docks.contains(pid) } })
+        }
+    }
+
+    @Test
+    func `a Dock still running is kept through an empty lookup`() {
+        let processes = Processes()
+        let lookup = processes.lookup
+        #expect(lookup.processIdentifier() == 733)
+        processes.set(listed: nil, docks: [733])
+        #expect(lookup.processIdentifier() == 733)
+        #expect(lookup.processIdentifier() == 733)
+    }
+
+    @Test
+    func `a Dock that ended, or whose number was reused, is not kept`() {
+        let processes = Processes()
+        let lookup = processes.lookup
+        #expect(lookup.processIdentifier() == 733)
+        processes.set(listed: nil, docks: [])
+        #expect(lookup.processIdentifier() == nil)
+        // Once given up, it does not come back by itself.
+        processes.set(listed: nil, docks: [733])
+        #expect(lookup.processIdentifier() == nil)
+        processes.set(listed: 901, docks: [901])
+        #expect(lookup.processIdentifier() == 901)
+    }
+
+    @Test
+    func `nothing found yet stays nothing`() {
+        let processes = Processes()
+        processes.set(listed: nil, docks: [733])
+        #expect(processes.lookup.processIdentifier() == nil)
+    }
+
+    @Test
+    func `a process's executable is read, and a process that does not exist has none`() {
+        let own = DockProcessLookup.executablePath(of: ProcessInfo.processInfo.processIdentifier)
+        #expect(own?.hasPrefix("/") == true)
+        #expect(own != DockProcessLookup.dockExecutablePath)
+        #expect(DockProcessLookup.executablePath(of: pid_t.max) == nil)
+        #expect(FileManager.default.isExecutableFile(atPath: DockProcessLookup.dockExecutablePath))
+    }
+}

@@ -1527,6 +1527,8 @@ lives in the app's own defaults domain, so a build with another bundle identifie
     windows for a display cannot leave one over the Dock. Never during a drag or the panel's own animation, and only
     once for a spot macOS will not let it leave. New targets are compared with the last one requested, not with the
     window's frame, which is in between during an animation.
+  - **The Dock's process.** macOS's list of running apps sometimes leaves the Dock out for a moment. The process found
+    last is then kept, as long as it still runs the Dock's own executable (`DockProcessLookup`).
   - **Odd frames.** Frames no Dock can have (thinner than 8pt, thicker than 600pt, or longer than the screens)
     count as no reading.
   - **Checking it.** Every decision is logged once per change:
