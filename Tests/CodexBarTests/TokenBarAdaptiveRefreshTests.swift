@@ -68,8 +68,8 @@ struct TokenBarAdaptiveRefreshTests {
 
     @Test
     func `figures count as out of date by the schedule the user chose`() {
-        func age(_ frequency: RefreshFrequency) -> TimeInterval {
-            TokenBarUsageDetails.outdatedAge(frequency: frequency, lowPowerModeEnabled: false)
+        func age(_ frequency: RefreshFrequency, lowPower: Bool = false) -> TimeInterval {
+            TokenBarUsageDetails.outdatedAge(frequency: frequency, lowPowerModeEnabled: lowPower)
         }
         #expect(age(.oneMinute) == 600)
         #expect(age(.fiveMinutes) == 600)
@@ -78,5 +78,12 @@ struct TokenBarAdaptiveRefreshTests {
         #expect(age(.thirtyMinutes) == 45 * 60)
         #expect(age(.manual) == 5 * 3600)
         #expect(DockUsageFormatting.outdatedAge == 600)
+        // Low-power mode refreshes every 30 minutes at most, whichever interval was chosen.
+        for frequency in RefreshFrequency.allCases where frequency.seconds != nil {
+            #expect(age(frequency, lowPower: true) == 45 * 60)
+        }
+        #expect(age(.adaptive, lowPower: true) == 600)
+        #expect(age(.adaptiveAgentAware, lowPower: true) == 600)
+        #expect(age(.manual, lowPower: true) == 5 * 3600)
     }
 }

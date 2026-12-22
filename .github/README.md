@@ -104,8 +104,9 @@ Settings → Providers:
 
 - **Gemini and Antigravity** stay off until you turn them on, even when their tools are installed (CodexBar turns
   them on by itself). Once on, Gemini reads the Gemini CLI's saved sign-in, or your browser's Google cookies, and can
-  renew that sign-in on the Gemini CLI's behalf; Antigravity reads the Antigravity app's local session and saved
-  Google sign-in. Settings shows a warning on their usage source.
+  renew that sign-in on the Gemini CLI's behalf; Antigravity runs your own `agy` command, which uses its own Google
+  sign-in, and Best Dock Energy reads that tool's local conversation files to count usage. Settings shows a warning on
+  their usage source.
 
 ## Privacy, in short
 

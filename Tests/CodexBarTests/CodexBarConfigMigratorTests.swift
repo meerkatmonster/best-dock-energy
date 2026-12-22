@@ -34,6 +34,46 @@ struct CodexBarConfigMigratorTests {
         }
     }
 
+    /// Token Bar: an account list the config already has must not cost the user the older one.
+    @Test(arguments: ["none", "same", "other"])
+    func `old saved accounts are deleted only once Antigravity's are in the config`(inConfig: String) throws {
+        func accounts(_ token: String) -> ProviderTokenAccountData {
+            ProviderTokenAccountData(
+                version: 1,
+                accounts: [ProviderTokenAccount(
+                    id: UUID(), label: "Synthetic", token: token, addedAt: 0, lastUsed: nil)],
+                activeIndex: 0)
+        }
+        let configStore = testConfigStore(suiteName: "antigravity-kept-\(UUID().uuidString)")
+        let directory = configStore.fileURL.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try TokenBarBuild.withOverrideForTesting(true) {
+            var config = CodexBarConfig.makeDefault()
+            if inConfig != "none" {
+                config.setProviderConfig(ProviderConfig(
+                    id: .antigravity, tokenAccounts: accounts(inConfig == "same" ? "synthetic-old" : "synthetic-new")))
+            }
+            try configStore.save(config)
+            let legacyURL = directory.appendingPathComponent("token-accounts.json")
+            let legacyStore = FileTokenAccountStore(fileURL: legacyURL)
+            try legacyStore.storeAccounts([.antigravity: accounts("synthetic-old"), .zai: accounts("synthetic-zai")])
+            let saved = try Data(contentsOf: legacyURL)
+            let defaults = InMemoryUserDefaults()
+
+            let migrated = try Self.migrate(
+                configStore: configStore,
+                defaults: defaults,
+                stores: Self.legacyStores(
+                    secrets: CountingLegacySecretStore(), accountStore: legacyStore, legacyAccountsURL: legacyURL))
+
+            #expect(migrated.providerConfig(for: .antigravity)?.tokenAccounts?.accounts.map(\.token)
+                == [inConfig == "other" ? "synthetic-new" : "synthetic-old"])
+            #expect(migrated.providerConfig(for: .zai)?.tokenAccounts?.accounts.map(\.token) == ["synthetic-zai"])
+            #expect((try? Data(contentsOf: legacyURL)) == (inConfig == "other" ? saved : nil))
+            #expect(defaults.bool(forKey: Self.legacyMigrationCompletedKey))
+        }
+    }
+
     @Test
     func `shared legacy migration preserves provider fields and configured values`() throws {
         let defaults = InMemoryUserDefaults(values: [
@@ -541,8 +581,9 @@ struct CodexBarConfigMigratorTests {
 
     private static func legacyStores(
         secrets: CountingLegacySecretStore,
-        accountStore: CountingTokenAccountStore,
-        syntheticTokenStore: CountingLegacySecretStore? = nil) -> CodexBarConfigMigrator.LegacyStores
+        accountStore: any ProviderTokenAccountStoring,
+        syntheticTokenStore: CountingLegacySecretStore? = nil,
+        legacyAccountsURL: URL = FileTokenAccountStore.defaultURL()) -> CodexBarConfigMigrator.LegacyStores
     {
         CodexBarConfigMigrator.LegacyStores(
             zaiTokenStore: secrets,
@@ -558,7 +599,8 @@ struct CodexBarConfigMigratorTests {
             augmentCookieStore: secrets,
             ampCookieStore: secrets,
             copilotTokenStore: secrets,
-            tokenAccountStore: accountStore)
+            tokenAccountStore: accountStore,
+            legacyAccountsURL: legacyAccountsURL)
     }
 }
 

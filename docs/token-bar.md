@@ -244,8 +244,9 @@ does not use those accounts either, but deletes none of them
 `AntigravityCredentialRetirement` (`~/.codexbar/antigravity/oauth_creds.json` and the Antigravity entry of
 `token-accounts.json`), the Antigravity descriptor's `configNormalizer` (the accounts in `config.json`, on every load
 and save), and `CodexBarConfigMigrator` (accounts still in `token-accounts.json`, which it deletes after importing the
-rest; ours imports them all). An official CodexBar 0.87.0 or later on the same Mac shares these files and still
-deletes them. To delete them yourself, remove the first file and Antigravity's `tokenAccounts` in the config file.
+rest; ours imports them all, and keeps that file when the config already had other Antigravity accounts). An official
+CodexBar 0.87.0 or later on the same Mac shares these files and still deletes them. To delete them yourself, remove the
+first file and Antigravity's `tokenAccounts` in the config file.
 
 **CPU temperature.** The reading comes from private IOKit sensor calls (see "Things that will surprise you"). A
 fresh install starts with it off; **Settings → Dock → Temperature → Show CPU temperature (uses an undocumented
@@ -1054,6 +1055,9 @@ read-only permission and no secrets: the release script's tests, the packaging t
 the Dock tests, a build of the app, and the app's `TokenBar*` test suites. A newer push cancels the older run, so a commit
 that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
 so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
+
+It builds with Xcode 26.6, while releases are built with Xcode 27. So a symbol that only the macOS 27 SDK declares needs
+`#if compiler(>=6.4)` around its `if #available(macOS 27.0, *)`, which alone does not hide it from the older compiler.
 
 ### Signed updates
 

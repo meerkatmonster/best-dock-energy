@@ -285,7 +285,7 @@ final class ProviderPluginCookieBroker: @unchecked Sendable {
                     if failure.profileDenied {
                         return "Cannot read \(failure.browser.displayName)'s profile. In System Settings → "
                             + "Privacy & Security → Files & Folders, turn on \(failure.browser.displayName) "
-                            + "under CodexBar, then refresh."
+                            + "under \(TokenBarBuild.appName), then refresh."
                     }
                     let permission = failure.browser.usesKeychainForCookieDecryption
                         ? "Keychain permission" : "browser permission"

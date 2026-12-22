@@ -89,7 +89,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | Shared with CodexBar: usage history by provider and, with OpenAI web extras on, the ChatGPT usage page's figures | `~/Library/Application Support/com.steipete.codexbar/` |
 | Shared with CodexBar: the latest figures for each Codex account with its **email address**, a separate Codex sign-in for each account you add, and other working files | `~/Library/Application Support/CodexBar/` |
 | Shared with CodexBar: cost caches and logs | `~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/` |
-| Google accounts an earlier version saved for Antigravity. No longer used, and not deleted | `~/.codexbar/antigravity/oauth_creds.json` and the config file in `~/.config/codexbar/` |
+| Google accounts an earlier version saved for Antigravity. No longer used, and not deleted | `~/.codexbar/antigravity/oauth_creds.json`, the config file in `~/.config/codexbar/` and, in rare cases, `~/Library/Application Support/CodexBar/token-accounts.json` |
 | Saved cookies and tokens | Your login Keychain (items `com.steipete.codexbar.cache` and `com.steipete.CodexBar`) |
 
 None of this is uploaded. iCloud sync, which CodexBar offers, does not work in Best Dock Energy builds.

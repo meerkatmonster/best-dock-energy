@@ -570,10 +570,14 @@ public final class DockPanelController {
                 self.attentionOverlay.restingShade = Self.glassRestingShade
                 glass.appearance = NSAppearance(named: .darkAqua)
                 glass.contentView = content
+                // Only the macOS 27 SDK (Xcode 27, Swift 6.4) declares `effectIsInteractive`, and `#available` does
+                // not hide it from an older compiler. CI builds with Xcode 26.6, which keeps the drawn wash.
+                #if compiler(>=6.4)
                 if #available(macOS 27.0, *) {
                     glass.effectIsInteractive = true
                     self.contentView.drawsInteractionWash = false
                 }
+                #endif
                 background = glass
             } else {
                 let effect = NSVisualEffectView(frame: container.bounds)
