@@ -41,6 +41,40 @@ struct DockUsageDrawingTests {
         return rep
     }
 
+    // MARK: - An empty limit
+
+    /// A solid red bar would read as a full one.
+    @Test(arguments: [CGFloat(2), 3, 4])
+    func `an empty limit's bar is hollow at every height`(height: CGFloat) throws {
+        let scale: CGFloat = 8
+        let rep = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(40 * scale),
+            pixelsHigh: Int(height * scale),
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0))
+        let context = try #require(NSGraphicsContext(bitmapImageRep: rep))
+        context.cgContext.scaleBy(x: scale, y: scale)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+        DockUsagePanelLayoutTests.view(tiles: 6)
+            .drawExhaustedTrack(in: CGRect(x: 0, y: 0, width: 40, height: height))
+        context.flushGraphics()
+        let column = rep.pixelsWide / 2
+        let opacity = try (0..<rep.pixelsHigh).map { row in
+            try #require(rep.colorAt(x: column, y: row)).alphaComponent
+        }
+        #expect(opacity.first ?? 0 > 0.9 && opacity.last ?? 0 > 0.9)
+        // At least a third of the height shows the faint middle.
+        #expect(opacity.filter { $0 < 0.35 }.count * 3 >= opacity.count, "\(height) pt")
+    }
+
     // MARK: - Credits
 
     @Test

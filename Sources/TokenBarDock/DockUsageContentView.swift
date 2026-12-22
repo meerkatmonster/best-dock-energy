@@ -907,13 +907,16 @@ final class DockUsageContentView: DockPanelContentView {
 
     /// A faintly red, outlined track. Anything stronger reads as a full bar, which means plenty left; the red figure
     /// carries the alarm.
-    private func drawExhaustedTrack(in bar: CGRect) {
+    func drawExhaustedTrack(in bar: CGRect) {
         let radius = bar.height / 2
         NSColor.systemRed.withAlphaComponent(self.increasesContrast ? 0.45 : 0.25).setFill()
         NSBezierPath(roundedRect: bar, xRadius: radius, yRadius: radius).fill()
+        // On a bar this thin a 1 pt outline would leave nothing hollow: its two edges meet.
+        let lineWidth: CGFloat = bar.height < 4 ? 0.5 : 1
+        let inset = lineWidth / 2
         let outline = NSBezierPath(
-            roundedRect: bar.insetBy(dx: 0.5, dy: 0.5), xRadius: radius - 0.5, yRadius: radius - 0.5)
-        outline.lineWidth = 1
+            roundedRect: bar.insetBy(dx: inset, dy: inset), xRadius: radius - inset, yRadius: radius - inset)
+        outline.lineWidth = lineWidth
         NSColor.systemRed.setStroke()
         outline.stroke()
     }
