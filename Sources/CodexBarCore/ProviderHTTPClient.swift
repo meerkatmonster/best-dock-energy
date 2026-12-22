@@ -185,6 +185,8 @@ public final class ProviderHTTPClient: ProviderHTTPTransport, @unchecked Sendabl
         #if !os(Linux)
         configuration.waitsForConnectivity = false
         #endif
+        // Token Bar: replies can hold account details, so none is written to disk.
+        configuration.urlCache = URLCache(memoryCapacity: 4 << 20, diskCapacity: 0)
         return configuration
     }
 

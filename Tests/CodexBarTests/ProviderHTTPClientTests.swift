@@ -97,6 +97,13 @@ struct ProviderHTTPClientTests {
     }
 
     @Test
+    func `default client configuration never caches replies on disk`() throws {
+        let cache = try #require(ProviderHTTPClient.defaultConfiguration().urlCache)
+        #expect(cache.diskCapacity == 0)
+        #expect(cache.memoryCapacity > 0)
+    }
+
+    @Test
     func `client loads requests through an injected session`() async throws {
         StubURLProtocol.requests = []
         StubURLProtocol.handler = { request in

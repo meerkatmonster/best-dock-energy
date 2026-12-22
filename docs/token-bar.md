@@ -248,6 +248,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar` | The app-side glue: coordinator, shared settings object, Settings pane, app name, feature gate, usage-menu lookup, `TokenBarAgentsController` (Orca agents and Pause All Agents), and `TokenBarCleanLaunch` (relaunches a copy an agent started; see "Things that will surprise you"). |
 | `Sources/CodexBarCore/TokenBar` | `AgentSessionEnvironment`: which environment variables an Orca or Claude Code agent session sets. `TokenBarBuild` and `TokenBarCredentialPolicy`: whether this is a Best Dock Energy build (the `TokenBarFeatures` gate, including bundled helpers), and its credential defaults. `ProjectLinks.swift`: the web addresses the app shows. |
 | `Sources/CodexBar/TokenBar/TokenBarAbout.swift` | Settings → About's links and footer, the notices it lists, and what a Best Dock Energy build does where upstream points at CodexBar. See "About, notices and upstream pointers". |
+| `Sources/CodexBar/TokenBar/TokenBarResponseCache.swift` | Deletes, once, the provider replies earlier versions cached on disk. |
 | `Sources/CodexBar/Resources/TokenBar`, `Scripts/tokenbar_notices.py` | CodexBar's licence for Acknowledgements and the plain-text notices, and the script that writes both. |
 | `Sources/CodexBar/TokenBar/TokenBarCredentialNotices.swift` | The warnings beside sources that read a sign-in, and the "install Claude Code" notice. |
 | `Sources/TokenBarDock/DockGeometry.swift`, `DockGeometryMonitor.swift`, `DockBarReader.swift` | Reading the Dock: Accessibility reads and why they fail, the shared monitor and its triggers, frame plausibility and resting thickness, and the helper process that reads the Dock when the Dock refuses Best Dock Energy (see "Things that will surprise you"). |
@@ -304,13 +305,18 @@ Hooks in upstream files, to re-check after every upstream merge:
   `TokenBarFeatures.isEnabled`), then upstream's `CodexBarSingleInstance` check, then one line,
   `TokenBarRenameLaunch.migrateIfNeeded()`, that runs the one-time rename migration (see "The name, and what keeps the
   old one"). Keep that order: the copy that hands over must not hold the lock the clean copy needs, and a second copy
-  must not migrate anything. Then `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
+  must not migrate anything. Next, `TokenBarResponseCache.removeAtLaunch()` (see the next entry). Then `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
   one line at the top of `applicationShouldTerminate` that asks `tokenBarDockCoordinator?.terminationReply()` first,
   so a deliberate quit while Orca agents are paused can ask to resume them (nil, the default, lets upstream's quit
   path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`
   (Best Dock Energy's packaging removes it, so even a Developer ID–signed Best Dock Energy gets the disabled updater). It asks
   `TokenBarUpstreamPointers.usesHomebrewUpdater` before choosing the Homebrew updater, and the Help menu's address
   comes from `ProjectLinks`.
+- `Sources/CodexBarCore/ProviderHTTPClient.swift`: one line in `defaultConfiguration()` that gives the shared provider
+  client a 4 MB memory cache and no disk cache, because replies can hold account details. The files earlier versions
+  left in `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy` are deleted once by `TokenBarResponseCache`, which
+  touches only `URLCache`'s own files in that one folder. `URLSession.shared` (currency rates and model prices, which
+  are public) still uses the system's shared cache and may make a new file there.
 - `CodexBarSingleInstance.swift`: `relaunchedFrom`, the process ID a clean copy gets from the copy that started it. That
   copy waits for the clean one to check in with LaunchServices, so the clean one must not wait for it to exit.
 - `PreferencesAboutPane.swift`: Best Dock Energy's link rows, footer and notices in place of upstream's, and the icon's

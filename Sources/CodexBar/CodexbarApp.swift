@@ -65,6 +65,7 @@ enum CodexBarEntryPoint {
         }
         // Token Bar: only the copy that keeps running may move the old settings and histories.
         TokenBarRenameLaunch.migrateIfNeeded()
+        TokenBarResponseCache.removeAtLaunch()
         TerminalLauncher().cleanUpAbandonedConfigs()
         KeychainACLInspectionSubprocess.enableForCurrentExecutable()
         CodexBarApp.main()
