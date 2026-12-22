@@ -99,6 +99,15 @@ public struct OrcaAgent: Sendable, Equatable, Identifiable, Codable {
     }
 }
 
+extension OrcaAgent {
+    /// Whether Orca lists it as an agent in a terminal, open or parked. A parked one with a session ID looks like a
+    /// chat.
+    var isInTerminal: Bool {
+        if case .terminal = self.surface { return true }
+        return self.paneID != nil
+    }
+}
+
 /// The workspace an agent lives in, and the exact selector that opens it.
 public struct OrcaWorkspaceRef: Sendable, Equatable, Hashable, Codable {
     /// Orca's display name for the workspace. It can echo a prompt (Orca auto-names workspaces from the first

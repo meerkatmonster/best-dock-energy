@@ -1429,8 +1429,9 @@ the first one arrives a second or so later, and fills itself in while open (meas
 code-signature checks and a half-second CPU sample, and never runs on the main thread; Best Dock Energy also measures
 ahead when the pointer reaches the AGENTS section or the Agents menu opens). It lists what it would freeze, busiest
 first, with CPU and memory, says how many running agents it cannot pause (agents of another kind, on another host, or
-whose signature does not check out), and warns when some agents look mid-reply. Then it offers **Pause Until I
-Resume** (the default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
+whose signature does not check out), and warns when some agents look mid-reply. It says "At least" before that number
+when an idle agent among those listed may hide a working one, and nothing when it knows of none. Then it offers
+**Pause Until I Resume** (the default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
 
 **While paused** the AGENTS section shows PAUSED with the elapsed time (or the time left, as "31m left") and a
 Resume control that resumes at once. A deliberate pause is drawn without warning colours. After 45 minutes of an

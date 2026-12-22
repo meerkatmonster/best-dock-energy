@@ -1572,8 +1572,8 @@ extension TokenBarAgentsControllerTests {
         // One that ended while the plan was measured was never left out.
         harness.controller.prefetchPlan(maximumAge: -1)
         harness.feed.send(Self.snapshot([Self.agent("a", .working), Self.agent("b", .finished)]))
-        await Self.settle { harness.controller.planUnpausable == 1 }
-        #expect(harness.controller.planUnpausable == 1)
+        await Self.settle { harness.controller.planUnpausable?.count == 1 }
+        #expect(harness.controller.planUnpausable == UnpausableAgents(count: 1))
     }
 
     @Test
