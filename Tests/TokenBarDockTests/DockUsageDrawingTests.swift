@@ -41,6 +41,50 @@ struct DockUsageDrawingTests {
         return rep
     }
 
+    // MARK: - A sentence in place of rows
+
+    /// The sentence runs across both halves, so the divider between them would go through its words.
+    @Test(arguments: [DockEdge.bottom, .left])
+    func `a sentence is crossed by no divider, and the agents keep theirs`(edge: DockEdge) throws {
+        var provider = DockProviderUsage(id: "a", name: "a", tint: .systemTeal)
+        provider.notice = "Wait"
+        let view = DockUsagePanelLayoutTests.view(tiles: 6, edge: edge, providers: [provider])
+        view.snapshot.agents = DockAgentsSummary(
+            status: .ready,
+            activeCount: 3,
+            peakToday: 3,
+            peakAt: nil,
+            attention: [],
+            pause: .running,
+            takenAt: Self.now)
+        let layout = try #require(view.sectionLayout)
+        #expect(view.centeredMessage(fitting: layout.usage.size) == "Wait")
+        #expect(layout.separators.count == 2)
+        // The start of each divider, clear of the words in the middle.
+        let ends = layout.separators.map { separator in
+            edge.isHorizontal
+                ? CGRect(x: separator.minX - 1, y: separator.minY, width: separator.width + 2, height: 6)
+                : CGRect(x: separator.minX, y: separator.minY - 1, width: 6, height: separator.height + 2)
+        }
+        let rep = try Self.render(view)
+        #expect(Self.paintedPixels(rep, in: ends[0]) == 0)
+        #expect(Self.paintedPixels(rep, in: ends[1]) > 0)
+    }
+
+    /// Pixels with any paint at all in `area`: a divider is fainter than text.
+    private static func paintedPixels(_ rep: NSBitmapImageRep, in area: CGRect) -> Int {
+        let scale = CGFloat(rep.pixelsWide) / rep.size.width
+        var count = 0
+        for x in Int(area.minX * scale)..<Int((area.maxX * scale).rounded(.up)) {
+            for y in Int(area.minY * scale)..<Int((area.maxY * scale).rounded(.up))
+                where (rep.colorAt(x: x, y: rep.pixelsHigh - 1 - y)?.alphaComponent ?? 0) > 0.01
+            {
+                count += 1
+            }
+        }
+        return count
+    }
+
     // MARK: - An empty limit
 
     /// A solid red bar would read as a full one.

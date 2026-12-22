@@ -1293,7 +1293,8 @@ first keeps the active count ("active 38"); the second is today's peak, or, whil
 when any do. The number beside the dot is never the active count, which has its word instead. While failed or stopped
 agents show, Clear takes the first row with "40 active" beside it where both fit (in a longer language the count is left
 to the hover text). A pause shows "paused 12m" and a pause that went wrong "Problem" and "7 active", above Resume. There
-is no pause glyph at this size: the Agents menu and the right-click menu pause.
+is no pause glyph at this size: the Agents menu and the right-click menu pause. The section stays narrow while a lone
+provider, or a sentence such as "Install the Codex CLI to see usage", needs the width.
 
 - **6 icons on a bottom Dock** have the full section, 1.5 icons wide. The usage bars are 15% shorter for it, and with
   two or more providers every reset countdown still fits, also beside "100%". A lone provider's large figure needs the

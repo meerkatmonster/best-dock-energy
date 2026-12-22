@@ -131,7 +131,8 @@ final class DockUsageContentView: DockPanelContentView {
             edge: self.edge,
             isCompact: self.isCompact,
             showsAgents: self.agents != nil,
-            hasLoneProvider: self.snapshot.providers.count == 1,
+            // A lone provider's large figure needs the width for its countdown, and a sentence for its words.
+            keepsUsageWide: self.snapshot.providers.count == 1 || self.messageInPlaceOfRows != nil,
             badgeWidth: self.agents.map { self.agentsBadgeContent(for: $0).width } ?? 0,
             hairline: self.hairline,
             notice: self.accessibilityNoticeRect)
@@ -451,7 +452,8 @@ final class DockUsageContentView: DockPanelContentView {
         if let message = self.centeredMessage(fitting: layout.usage.size) {
             self.drawCenteredMessage(message, in: layout.usage)
             if let agents {
-                self.drawSeparators(layout)
+                // Not the divider between session and weekly: the sentence runs across both.
+                self.drawSeparators(layout.separators.suffix(layout.agentsSection == nil ? 0 : 1))
                 self.drawAgentsSection(layout, summary: agents, now: self.now())
             }
             return
@@ -459,7 +461,7 @@ final class DockUsageContentView: DockPanelContentView {
         if self.isCompact {
             self.drawCompactGrid(in: layout.usage, now: now)
         } else if let session = layout.session, let weekly = layout.weekly {
-            self.drawSeparators(layout)
+            self.drawSeparators(layout.separators[...])
             // From the badge's left edge to the half's right: the badge itself keeps clear of the notice.
             let badgeHalfMaxX = (layout.badgeHalf == .session ? session : weekly).maxX
             let reserve = layout.badge.map { badgeHalfMaxX - $0.minX + 3 * self.metrics.scale }
@@ -488,20 +490,24 @@ final class DockUsageContentView: DockPanelContentView {
         }
     }
 
-    /// The words drawn in place of rows: that there is no provider, or, when no row has a figure to show, what each
-    /// one needs ("Install the Codex CLI to see usage"). Nil draws the rows, also where the words do not fit.
+    /// The words drawn in place of rows, or nil to draw the rows, also where the words do not fit.
     func centeredMessage(fitting size: CGSize) -> String? {
+        guard let message = self.messageInPlaceOfRows else { return nil }
+        return self.snapshot.providers.isEmpty || self.centeredMessageFits(message, in: size) ? message : nil
+    }
+
+    /// What there is to say in place of rows, whether or not it fits: that there is no provider, or, when no row has a
+    /// figure to show, what each one needs ("Install the Codex CLI to see usage").
+    private var messageInPlaceOfRows: String? {
         let providers = self.snapshot.providers
         guard !providers.isEmpty else { return self.snapshot.emptyText }
         let notices = providers.compactMap { $0.hasFigures || $0.omitsBothWindows ? nil : $0.notice }
-        guard notices.count == providers.count else { return nil }
-        let message = notices.joined(separator: "\n")
-        return self.centeredMessageFits(message, in: size) ? message : nil
+        return notices.count == providers.count ? notices.joined(separator: "\n") : nil
     }
 
-    private func drawSeparators(_ layout: DockUsageSectionLayout) {
+    private func drawSeparators(_ separators: ArraySlice<CGRect>) {
         self.dividerColor.setFill()
-        for separator in layout.separators {
+        for separator in separators {
             separator.fill()
         }
     }
