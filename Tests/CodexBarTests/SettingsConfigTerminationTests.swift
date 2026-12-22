@@ -268,6 +268,84 @@ struct SettingsConfigTerminationTests {
         }
     }
 
+    @Test
+    func `a quit held open for paused agents saves settings once it is approved, and replies once`() async throws {
+        try await self.withSettings { settings in
+            settings.opencodeWorkspaceID = "wrk_paused"
+            let delegate = self.makeDelegate(settings)
+            var settle: (@MainActor (Bool) -> Void)?
+            delegate.tokenBarTerminationReply = { whenSettled in
+                settle = whenSettled
+                return .terminateLater
+            }
+            var replies: [Bool] = []
+            var savedAtReply: String?
+            delegate.replyToApplicationShouldTerminate = { _, shouldTerminate in
+                replies.append(shouldTerminate)
+                savedAtReply = try? settings.configStore.load()?.providerConfig(for: .opencode)?.workspaceID
+            }
+
+            #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateLater)
+            #expect(replies.isEmpty)
+            #expect(try settings.configStore.load()?.providerConfig(for: .opencode)?.workspaceID == nil)
+
+            let settleReply = try #require(settle)
+            settleReply(true)
+            // Another quit request while the settings are saved joins the first.
+            #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateLater)
+            try await self.waitUntil { !replies.isEmpty }
+            await self.drainSaves(settings)
+            self.deliverTerminationReplies()
+            #expect(replies == [true])
+            #expect(savedAtReply == "wrk_paused")
+        }
+    }
+
+    @Test
+    func `a quit held open for paused agents replies at once when there is nothing to save`() async throws {
+        try await self.withSettings { settings in
+            let delegate = self.makeDelegate(settings)
+            var settle: (@MainActor (Bool) -> Void)?
+            delegate.tokenBarTerminationReply = { whenSettled in
+                settle = whenSettled
+                return .terminateLater
+            }
+            var replies: [Bool] = []
+            delegate.replyToApplicationShouldTerminate = { _, shouldTerminate in replies.append(shouldTerminate) }
+            #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateLater)
+            let settleReply = try #require(settle)
+            settleReply(true)
+            #expect(replies == [true])
+        }
+    }
+
+    @Test
+    func `cancelling a quit over paused agents saves nothing early and keeps the app running`() async throws {
+        try await self.withSettings { settings in
+            settings.opencodeWorkspaceID = "wrk_cancelled"
+            let delegate = self.makeDelegate(settings)
+            var replies: [Bool] = []
+            delegate.replyToApplicationShouldTerminate = { _, shouldTerminate in replies.append(shouldTerminate) }
+
+            // Cancel in the first prompt.
+            delegate.tokenBarTerminationReply = { _ in .terminateCancel }
+            #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateCancel)
+            #expect(replies.isEmpty)
+
+            // Don't Quit after a problem, once the quit was already held open.
+            var settle: (@MainActor (Bool) -> Void)?
+            delegate.tokenBarTerminationReply = { whenSettled in
+                settle = whenSettled
+                return .terminateLater
+            }
+            #expect(delegate.applicationShouldTerminate(NSApplication.shared) == .terminateLater)
+            let settleReply = try #require(settle)
+            settleReply(false)
+            #expect(replies == [false])
+            #expect(try settings.configStore.load()?.providerConfig(for: .opencode)?.workspaceID == nil)
+        }
+    }
+
     private func makeDelegate(_ settings: SettingsStore) -> AppDelegate {
         let delegate = AppDelegate()
         // Avoid configure's unrelated CloudSyncPersistence reads and lazy UI dependencies.

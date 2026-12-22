@@ -293,9 +293,11 @@ Hooks in upstream files, to re-check after every upstream merge:
   exits when `TokenBarCleanLaunch.relaunchIfNeeded()` has started a clean copy (it does nothing unless
   `TokenBarFeatures.isEnabled`), followed by one line, `TokenBarRenameLaunch.migrateIfNeeded()`, that runs the
   one-time rename migration (see "The name, and what keeps the old one"); `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
-  one line at the top of `applicationShouldTerminate` that asks `tokenBarDockCoordinator?.terminationReply()` first,
-  so a deliberate quit while Orca agents are paused can ask to resume them (nil, the default, lets upstream's quit
-  path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`
+  in `applicationShouldTerminate`, a call to `tokenBarTerminationReply` (which asks
+  `tokenBarDockCoordinator?.terminationReply(whenSettled:)`) before upstream's quit work, now in
+  `finishBeforeTermination`, so a deliberate quit while Orca agents are paused can ask to resume them. Nil, the
+  default, runs that work at once; when the quit is held open (`.terminateLater`), it runs once the choice has been
+  carried out, and the app replies to AppKit exactly once; and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`
   (Best Dock Energy's packaging removes it, so even a Developer ID–signed Best Dock Energy gets the disabled updater). It asks
   `TokenBarUpstreamPointers.usesHomebrewUpdater` before choosing the Homebrew updater, and the Help menu's address
   comes from `ProjectLinks`.
@@ -1130,6 +1132,8 @@ What pausing does and does not free:
   - Keep Paused and Quit tells the crash helper to stand down, so the agents stay frozen until Best Dock Energy is opened
     again, which restores PAUSED at launch (a timed pause still ends at its time). If that cannot be recorded, it
     asks before quitting, because the helper would resume the agents.
+  - A restart, shutdown or logout goes on by itself after either choice: Best Dock Energy holds that same quit open
+    while it works, instead of cancelling it and quitting again. Only Cancel and Don't Quit stop it.
   - A second ⌘Q while either is being carried out waits for it. Quitting while agents are resuming waits for the
     resume, then asks only if something stayed frozen.
 - **If Best Dock Energy crashes or is killed** while agents are paused, a small helper the pause started outside Best Dock Energy

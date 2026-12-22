@@ -562,8 +562,8 @@ final class TokenBarDockCoordinator {
     }
 
     /// The app's quit path asks here first: nil lets the quit go on.
-    func terminationReply() -> NSApplication.TerminateReply? {
-        self.agents.terminationReply()
+    func terminationReply(whenSettled: @escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply? {
+        self.agents.terminationReply(whenSettled: whenSettled)
     }
 
     // MARK: - Menus

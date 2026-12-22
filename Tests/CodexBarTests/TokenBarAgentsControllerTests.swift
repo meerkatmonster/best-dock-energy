@@ -211,7 +211,9 @@ struct TokenBarAgentsControllerTests {
         var changes = 0
         var quitChoice: AgentQuitPrompt.Choice = .cancel
         var prompts = 0
-        var terminations = 0
+        /// What each quit held open came to, in order: true went ahead.
+        var settled: [Bool] = []
+        var terminations: Int { self.settled.count(where: { $0 }) }
         var announcements: [String] = []
         var settingsOpened = 0
         var problems: [TokenBarAgentsController.QuitProblem] = []
@@ -237,7 +239,6 @@ struct TokenBarAgentsControllerTests {
                 self.prompts += 1
                 return self.quitChoice
             },
-            terminate: { [unowned self] in self.terminations += 1 },
             announce: { [unowned self] in self.announcements.append($0) },
             askAfterQuitProblem: { [unowned self] problem in
                 self.problems.append(problem)
@@ -252,6 +253,11 @@ struct TokenBarAgentsControllerTests {
 
         init(engine: FakeEngine = FakeEngine()) {
             self.engine = engine
+        }
+
+        /// A quit request, as the app's `applicationShouldTerminate` makes it.
+        func quit() -> NSApplication.TerminateReply? {
+            self.controller.terminationReply { [unowned self] in self.settled.append($0) }
         }
     }
 
@@ -405,7 +411,7 @@ struct TokenBarAgentsControllerTests {
 
         #expect(harness.controller.pauseState == .running)
         #expect(harness.pauseErrors == ["Agents could not be paused."])
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
 
         // The engine's own refusals are explained in its words, translated.
         let refusing = FakeEngine()
@@ -568,7 +574,7 @@ struct TokenBarAgentsControllerTests {
     func `quitting while running asks nothing`() {
         let harness = Harness()
         harness.controller.start()
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
         #expect(harness.prompts == 0)
     }
 
@@ -580,7 +586,7 @@ struct TokenBarAgentsControllerTests {
         await Self.settle { harness.controller.pauseState == paused }
 
         harness.quitChoice = .cancel
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateCancel)
         #expect(harness.prompts == 1)
         #expect(!harness.engine.calls.contains("resume"))
         #expect(harness.terminations == 0)
@@ -594,12 +600,12 @@ struct TokenBarAgentsControllerTests {
         await Self.settle { harness.controller.pauseState == paused }
 
         harness.quitChoice = .resumeAndQuit
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.engine.calls.contains("resume"))
         #expect(harness.terminations == 1)
         // The second pass through the quit path goes straight on.
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
         #expect(harness.prompts == 1)
     }
 
@@ -610,7 +616,7 @@ struct TokenBarAgentsControllerTests {
         aware.controller.start()
         await Self.settle { aware.controller.pauseState == paused }
         aware.quitChoice = .keepPausedAndQuit
-        #expect(aware.controller.terminationReply() == .terminateCancel)
+        #expect(aware.quit() == .terminateLater)
         await Self.settle { aware.terminations > 0 }
         #expect(aware.engine.calls.contains("keepPausedForQuit"))
         #expect(!aware.engine.calls.contains("resume"))
@@ -621,10 +627,10 @@ struct TokenBarAgentsControllerTests {
         // An engine that cannot keep agents paused across a quit: the user decides, and Don't Quit stays.
         plain.quitChoice = .keepPausedAndQuit
         plain.quitAnyway = false
-        #expect(plain.controller.terminationReply() == .terminateCancel)
+        #expect(plain.quit() == .terminateLater)
         await Self.settle { !plain.problems.isEmpty }
         #expect(plain.problems == [.keepPausedNotSaved])
-        #expect(plain.terminations == 0)
+        #expect(plain.settled == [false])
         #expect(!plain.engine.calls.contains("resume"))
     }
 
@@ -659,7 +665,7 @@ struct TokenBarAgentsControllerTests {
         #expect(harness.controller.contextMenuItems().map(\.title).contains("Resume All Agents"))
         // A quit now asks first.
         harness.quitChoice = .cancel
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateCancel)
         #expect(harness.prompts == 1)
 
         harness.controller.stop()
@@ -762,7 +768,7 @@ struct TokenBarAgentsControllerTests {
         harness.controller.tick()
         await Self.settle { harness.controller.pauseState == .running }
         #expect(harness.controller.pauseState == .running)
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
     }
 
     @Test
@@ -823,21 +829,21 @@ struct TokenBarAgentsControllerTests {
 
         harness.quitChoice = .resumeAndQuit
         harness.quitAnyway = false
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         // A second quit while the first is being carried out neither asks nor quits.
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { !harness.problems.isEmpty }
         #expect(harness.problems == [.resumeIncomplete])
-        #expect(harness.terminations == 0)
+        #expect(harness.settled == [false])
         #expect(harness.prompts == 1)
         #expect(harness.controller.pauseState == partial)
 
         // Asked again, the user quits anyway.
         harness.quitAnyway = true
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.problems == [.resumeIncomplete, .resumeIncomplete])
-        #expect(harness.controller.terminationReply() == nil)
+        #expect(harness.quit() == nil)
     }
 
     @Test
@@ -851,7 +857,7 @@ struct TokenBarAgentsControllerTests {
 
         harness.quitChoice = .resumeAndQuit
         harness.quitAnyway = true
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.problems == [.resumeIncomplete])
         #expect(harness.terminations == 1)
@@ -868,7 +874,7 @@ struct TokenBarAgentsControllerTests {
 
         harness.quitChoice = .keepPausedAndQuit
         harness.quitAnyway = true
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         #expect(harness.problems == [.keepPausedNotSaved])
         #expect(engine.calls.contains("keepPausedForQuit"))
@@ -885,11 +891,56 @@ struct TokenBarAgentsControllerTests {
 
         harness.controller.resumeAll()
         #expect(harness.controller.pauseState == .resuming)
-        #expect(harness.controller.terminationReply() == .terminateCancel)
+        #expect(harness.quit() == .terminateLater)
         await Self.settle { harness.terminations > 0 }
         // The resume finished, so the quit went on without a prompt.
         #expect(harness.terminations == 1)
         #expect(harness.prompts == 0)
+    }
+
+    @Test
+    func `a quit while agents are resuming can still be cancelled when some stayed frozen`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let harness = Harness(engine: FakeEngine(state: paused))
+        harness.engine.resumeResult = .failed(message: "Some agents could not be resumed.")
+        harness.engine.resumeDelay = .milliseconds(50)
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.controller.resumeAll()
+        harness.quitChoice = .cancel
+        #expect(harness.quit() == .terminateLater)
+        #expect(harness.settled.isEmpty)
+        await Self.settle { !harness.settled.isEmpty }
+        #expect(harness.settled == [false])
+        #expect(harness.prompts == 1)
+        // Cancelled for good: the next quit asks again.
+        #expect(harness.quit() == .terminateCancel)
+        #expect(harness.prompts == 2)
+    }
+
+    /// AppKit waits for the reply in a modal loop. When the quit came in on the main dispatch queue, as this test
+    /// body does, no main-actor task runs until that loop ends, so the choice must be carried out without one.
+    @Test(arguments: [AgentQuitPrompt.Choice.resumeAndQuit, .keepPausedAndQuit])
+    func `a quit settles inside the modal loop that waits for it`(_ choice: AgentQuitPrompt.Choice) async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let harness = Harness(engine: QuitAwareEngine(state: paused))
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.quitChoice = choice
+        #expect(harness.quit() == .terminateLater)
+        #expect(harness.settled.isEmpty, "The answer must never come before the reply")
+        Self.runModalLoop { !harness.settled.isEmpty }
+        #expect(harness.settled == [true])
+    }
+
+    /// Spins the main run loop the way AppKit does while a quit is held open.
+    static func runModalLoop(until condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(10)
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(mode: .modalPanel, before: Date().addingTimeInterval(0.05))
+        }
     }
 
     @Test

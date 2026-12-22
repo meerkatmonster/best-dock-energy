@@ -80,8 +80,6 @@ final class TokenBarAgentsController {
     private let now: @MainActor () -> Date
     /// Asks the user what to do about paused agents before a deliberate quit.
     private let askBeforeQuit: @MainActor (AgentPauseState) -> AgentQuitPrompt.Choice
-    /// Quits the app again once the quit prompt's choice has been carried out.
-    private let terminate: @MainActor () -> Void
     /// Tells VoiceOver users once that an untimed pause has run long.
     private let announce: @MainActor (String) -> Void
     /// Asks whether to quit anyway after the quit prompt's choice could not be carried out. True quits.
@@ -104,6 +102,8 @@ final class TokenBarAgentsController {
     private var isStarted = false
     /// A deliberate quit while a pause may hold agents, from the prompt to the real quit.
     private var quit: QuitStage = .none
+    /// Says whether the quit being held open goes ahead. Set exactly while `quit` is `.working`.
+    private var quitSettled: (@MainActor (Bool) -> Void)?
     /// Counts pause and resume requests; a result arriving after a newer request, or after `stop()`, is dropped.
     private var generation = 0
     /// A pause or resume this controller started is still running. Its result, not the engine's own reports, sets
@@ -153,7 +153,6 @@ final class TokenBarAgentsController {
         now: @escaping @MainActor () -> Date = Date.init,
         askBeforeQuit: @escaping @MainActor (AgentPauseState) -> AgentQuitPrompt.Choice = TokenBarAgentsController
             .runQuitAlert,
-        terminate: @escaping @MainActor () -> Void = { NSApp.terminate(nil) },
         announce: @escaping @MainActor (String) -> Void = TokenBarAgentsController.postAnnouncement,
         askAfterQuitProblem: @escaping @MainActor (QuitProblem) -> Bool = TokenBarAgentsController.runQuitProblemAlert,
         scheduleAfterMenus: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = TokenBarAgentsController
@@ -175,7 +174,6 @@ final class TokenBarAgentsController {
         self.onChange = onChange
         self.now = now
         self.askBeforeQuit = askBeforeQuit
-        self.terminate = terminate
         self.announce = announce
         self.askAfterQuitProblem = askAfterQuitProblem
         self.scheduleAfterMenus = scheduleAfterMenus
@@ -792,102 +790,129 @@ final class TokenBarAgentsController {
         case keepPausedNotSaved
     }
 
-    /// Called from the app's `applicationShouldTerminate`. Nil lets the quit go on; otherwise the reply to give.
+    /// Called from the app's `applicationShouldTerminate`. Nil lets the quit go on at once; otherwise the reply to give.
     ///
-    /// While a pause may hold agents, asks first. "Resume and Quit" resumes, then quits again; "Keep Paused and
-    /// Quit" tells the engine the quit is deliberate, so its crash helper leaves the agents paused. If either cannot
-    /// be carried out, the user decides whether to quit anyway; a quit never goes ahead silently on a failure. While
-    /// a resume is still running, the quit waits for it and then asks if anything stayed frozen.
-    func terminationReply() -> NSApplication.TerminateReply? {
+    /// While a pause may hold agents, asks first. "Resume and Quit" resumes the agents; "Keep Paused and Quit" tells
+    /// the engine the quit is deliberate, so its crash helper leaves them paused. Either way the reply is
+    /// `.terminateLater`: AppKit holds this very quit open, so a restart, shutdown or logout that asked for it goes on
+    /// afterwards. Only Cancel, or Don't Quit after a problem, cancels it.
+    ///
+    /// `whenSettled` is called exactly once for each quit held open, never before this returns: true to go ahead,
+    /// false to cancel. Asking again meanwhile returns `.terminateLater` without a second call.
+    ///
+    /// While a resume is still running, the quit waits for it and then asks if anything stayed frozen.
+    func terminationReply(whenSettled: @escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply? {
         switch self.quit {
         case .approved: return nil
-        case .working: return .terminateCancel
+        case .working: return .terminateLater
         case .none: break
         }
         if self.pauseState == .resuming {
-            self.quit = .working
-            self.waitForSettledPause { [weak self] in
-                self?.quit = .none
-                self?.terminate()
-            }
-            return .terminateCancel
+            self.holdQuit(whenSettled)
+            self.finishResumingThenQuit()
+            return .terminateLater
         }
         guard AgentQuitPrompt.isNeeded(for: self.pauseState) else { return nil }
-        switch self.askBeforeQuit(self.pauseState) {
-        case .cancel:
-            return .terminateCancel
-        case .resumeAndQuit:
-            self.quit = .working
-            self.resumeThenQuit()
-            return .terminateCancel
-        case .keepPausedAndQuit:
-            self.quit = .working
-            self.keepPausedThenQuit()
-            return .terminateCancel
+        let choice = self.askBeforeQuit(self.pauseState)
+        guard choice != .cancel else { return .terminateCancel }
+        self.holdQuit(whenSettled)
+        self.carryOut(choice)
+        return .terminateLater
+    }
+
+    private func holdQuit(_ whenSettled: @escaping @MainActor (Bool) -> Void) {
+        self.quit = .working
+        self.quitSettled = whenSettled
+    }
+
+    private func carryOut(_ choice: AgentQuitPrompt.Choice) {
+        switch choice {
+        case .cancel: self.settleQuit(false)
+        case .resumeAndQuit: self.resumeThenQuit()
+        case .keepPausedAndQuit: self.keepPausedThenQuit()
         }
     }
 
     private func resumeThenQuit() {
-        let generation = self.beginOperation(.resuming)
-        let engine = self.engine
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let state = await Self.value(within: self.resumeBeforeQuitTimeout) { await engine.resume() }
-            if let state {
-                self.finishOperation(generation, state: state)
-            }
+        self.resumeForQuit { [weak self] state in
             if state == .running {
-                self.approveQuit()
+                self?.settleQuit(true)
             } else {
                 // Partial or too slow: the journal still holds what is frozen. Say so before going on.
-                self.quitHitProblem(.resumeIncomplete)
+                self?.quitHitProblem(.resumeIncomplete)
             }
         }
     }
 
-    private func keepPausedThenQuit() {
-        guard let handler = self.engine as? AgentPauseQuitHandling else {
-            self.quitHitProblem(.keepPausedNotSaved)
-            return
-        }
-        Task { @MainActor [weak self] in
+    /// The user had already asked to resume. Nothing left frozen: quit without a word. Otherwise ask as usual.
+    private func finishResumingThenQuit() {
+        self.resumeForQuit { [weak self] state in
             guard let self else { return }
-            let saved = await Self.value(within: self.resumeBeforeQuitTimeout) { await handler.keepPausedForQuit() }
-            if saved == true {
-                self.approveQuit()
-            } else {
-                self.quitHitProblem(.keepPausedNotSaved)
+            switch state {
+            case .running: self.settleQuit(true)
+            case nil: self.quitHitProblem(.resumeIncomplete)
+            case .paused, .pausing, .resuming, .failed: self.carryOut(self.askBeforeQuit(self.pauseState))
             }
+        }
+    }
+
+    /// Resumes, then hands over the state, or nil when it took too long. Safe while another resume runs: the engine
+    /// does one at a time, and the second finds nothing left to do.
+    private func resumeForQuit(_ done: @escaping @MainActor (AgentPauseState?) -> Void) {
+        let generation = self.beginOperation(.resuming)
+        let engine = self.engine
+        self.whileQuitting({ await engine.resume() }, then: { [weak self] state in
+            if let state {
+                self?.finishOperation(generation, state: state)
+            }
+            done(state)
+        })
+    }
+
+    private func keepPausedThenQuit() {
+        let handler = self.engine as? AgentPauseQuitHandling
+        self.whileQuitting({ await handler?.keepPausedForQuit() ?? false }, then: { [weak self] saved in
+            if saved == true {
+                self?.settleQuit(true)
+            } else {
+                self?.quitHitProblem(.keepPausedNotSaved)
+            }
+        })
+    }
+
+    /// Runs `work` off the main actor and hands its result, or nil after `resumeBeforeQuitTimeout`, to `done`.
+    ///
+    /// AppKit waits for the reply inside a modal loop that may have been entered from the main dispatch queue. A
+    /// main-actor task cannot run there, so nothing on this path may need one: `done` comes through the run loop.
+    private func whileQuitting<T: Sendable>(
+        _ work: @escaping @Sendable () async -> T,
+        then done: @escaping @MainActor (T?) -> Void)
+    {
+        let timeout = self.resumeBeforeQuitTimeout
+        let done = MainRunLoopCallback(done)
+        Task.detached {
+            await done.deliver(Self.value(within: timeout, of: work))
         }
     }
 
     private func quitHitProblem(_ problem: QuitProblem) {
-        if self.askAfterQuitProblem(problem) {
-            self.approveQuit()
-        } else {
-            self.quit = .none
+        let quits = self.askAfterQuitProblem(problem)
+        self.settleQuit(quits)
+        if !quits {
             // Show whatever the engine now knows, for example a partial resume.
             self.reconcileWithEngine()
         }
     }
 
-    private func approveQuit() {
-        self.quit = .approved
-        self.terminate()
-    }
-
-    /// Runs `done` once the pause state is no longer resuming (or pausing), checking every few hundred milliseconds.
-    private func waitForSettledPause(_ done: @escaping @MainActor () -> Void) {
-        Task { @MainActor [weak self] in
-            while let self, self.pauseState == .resuming || self.pauseState == .pausing {
-                try? await Task.sleep(for: .milliseconds(200))
-            }
-            done()
-        }
+    private func settleQuit(_ approved: Bool) {
+        self.quit = approved ? .approved : .none
+        let settled = self.quitSettled
+        self.quitSettled = nil
+        settled?(approved)
     }
 
     /// `work`'s result, or nil when it takes longer than `timeout`. The work itself keeps running.
-    static func value<T: Sendable>(
+    nonisolated static func value<T: Sendable>(
         within timeout: TimeInterval,
         of work: @escaping @Sendable () async -> T) async -> T?
     {
@@ -900,8 +925,8 @@ final class TokenBarAgentsController {
                 }
                 if first { continuation.resume(returning: value) }
             }
-            Task { await finish(work()) }
-            Task {
+            Task.detached { await finish(work()) }
+            Task.detached {
                 try? await Task.sleep(for: .seconds(timeout))
                 finish(nil)
             }
@@ -973,6 +998,23 @@ final class TokenBarAgentsController {
                 .announcement: text,
                 .priority: NSAccessibilityPriorityLevel.medium.rawValue,
             ])
+    }
+}
+
+/// A main-actor callback that background work can call. It goes through the main run loop rather than the main
+/// dispatch queue, so it also arrives while AppKit waits in a modal loop for the reply to a quit.
+private struct MainRunLoopCallback<Value: Sendable>: @unchecked Sendable {
+    private let body: @MainActor (Value) -> Void
+
+    init(_ body: @escaping @MainActor (Value) -> Void) {
+        self.body = body
+    }
+
+    func deliver(_ value: Value) {
+        RunLoop.main.perform(inModes: [.default, .modalPanel]) {
+            MainActor.assumeIsolated { self.body(value) }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 }
 
