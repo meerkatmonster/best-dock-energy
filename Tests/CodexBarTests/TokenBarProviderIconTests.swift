@@ -178,8 +178,16 @@ struct TokenBarProviderIconTests {
         appearance: NSAppearance.Name) -> (red: CGFloat, green: CGFloat, blue: CGFloat)?
     {
         guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 72, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            bitmapDataPlanes: nil,
+            pixelsWide: 72,
+            pixelsHigh: 72,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0),
             let context = NSGraphicsContext(bitmapImageRep: bitmap),
             let named = NSAppearance(named: appearance)
         else { return nil }
@@ -203,8 +211,16 @@ struct TokenBarProviderIconTests {
     @MainActor
     private static func opaqueSpan(_ image: NSImage, appearance: NSAppearance.Name, pixels: Int) -> Int? {
         guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            bitmapDataPlanes: nil,
+            pixelsWide: pixels,
+            pixelsHigh: pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0),
             let context = NSGraphicsContext(bitmapImageRep: bitmap),
             let named = NSAppearance(named: appearance)
         else { return nil }
@@ -232,8 +248,16 @@ struct TokenBarProviderIconTests {
         pixels: Int = 72) -> (darkest: CGFloat, lightest: CGFloat)?
     {
         guard let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            bitmapDataPlanes: nil,
+            pixelsWide: pixels,
+            pixelsHigh: pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0),
             let context = NSGraphicsContext(bitmapImageRep: bitmap),
             let named = NSAppearance(named: appearance)
         else { return nil }

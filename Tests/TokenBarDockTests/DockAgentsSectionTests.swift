@@ -495,7 +495,8 @@ struct DockAgentsSectionTests {
         let after = AgentPauseState.paused(
             since: Self.now.addingTimeInterval(-AgentPauseDuration.reminderAfter), resumesAt: nil, agentCount: 9)
         let timed = AgentPauseState.paused(
-            since: Self.now.addingTimeInterval(-3 * 3600), resumesAt: Self.now.addingTimeInterval(600),
+            since: Self.now.addingTimeInterval(-3 * 3600),
+            resumesAt: Self.now.addingTimeInterval(600),
             agentCount: 9)
         #expect(!DockAgentsFormatting.isPauseReminderDue(before, now: Self.now))
         #expect(DockAgentsFormatting.isPauseReminderDue(after, now: Self.now))
@@ -719,8 +720,16 @@ struct DockAgentsSectionTests {
             Self.summary(pause: .paused(since: Self.now.addingTimeInterval(-7200), resumesAt: nil, agentCount: 120)),
         ]
         let rep = try #require(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            bitmapDataPlanes: nil,
+            pixelsWide: 400,
+            pixelsHigh: 400,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0))
         let context = try #require(NSGraphicsContext(bitmapImageRep: rep))
         for edge in [DockEdge.bottom, .left] {
             for tileSize: CGFloat in [16, 30, 80] {

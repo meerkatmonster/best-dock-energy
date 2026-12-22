@@ -358,7 +358,10 @@ struct OrcaAgentMonitorTests {
         harness.transport.defaultSocket = .failed(.socket(.connectionClosed))
         harness.clock.advance(by: 3)
         #expect(harness.monitor.reading == OrcaAgentMonitor.Reading(
-            source: .socket, lastSuccessAt: first, gap: .workspaces, isHeldOver: true,
+            source: .socket,
+            lastSuccessAt: first,
+            gap: .workspaces,
+            isHeldOver: true,
             failure: .socket(.connectionClosed)))
         harness.clock.advance(by: 3)
         // The third failure runs the CLI, which fails too: the list is gone and the count unknown, dated when Orca

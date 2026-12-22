@@ -333,7 +333,10 @@ struct AgentPauseJournalTests {
                 store: store, lockTimeout: 0.1, boot: .id("boot-1"), lookup: lookup, signals: signals) == .busy)
             held.release()
             #expect(PauseRecovery.resume(
-                store: store, boot: .id("boot-1"), lookup: lookup, signals: signals,
+                store: store,
+                boot: .id("boot-1"),
+                lookup: lookup,
+                signals: signals,
                 shouldProceed: { journal, _ in journal.generation == "G-other" }) == .superseded)
             Self.writeRaw("garbage", to: store.journalURL)
             Self.writeRaw("garbage", to: store.backupURL)
@@ -364,7 +367,12 @@ struct AgentPauseJournalTests {
         #expect(send(ProcessIdentity(pid: 1, startTime: 1), parent: nil) == .mismatch)
         #expect(signals.stops == [41])
         #expect(GuardedSignal.send(
-            .stop, to: child.identity, parent: nil, uid: getuid(), lookup: lookup, signals: signals,
+            .stop,
+            to: child.identity,
+            parent: nil,
+            uid: getuid(),
+            lookup: lookup,
+            signals: signals,
             accept: { _ in false }) == .mismatch)
         let unknown = StaticLookup(processes: [], unavailable: [41])
         #expect(GuardedSignal.send(

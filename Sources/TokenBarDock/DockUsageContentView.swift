@@ -703,7 +703,10 @@ final class DockUsageContentView: DockPanelContentView {
                     return true
                 }
                 let number = self.valueText(
-                    self.displayValue(window), unit: "%", color: .labelColor, preferredSize: numberSize,
+                    self.displayValue(window),
+                    unit: "%",
+                    color: .labelColor,
+                    preferredSize: numberSize,
                     fitting: geometry.number.width)
                 let room = geometry.number.maxX - number.text.size().width - (geometry.icon.maxX + 4 * scale)
                 return room >= countdown.size().width + 5 * scale

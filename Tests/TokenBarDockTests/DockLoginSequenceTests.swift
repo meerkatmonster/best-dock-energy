@@ -90,8 +90,10 @@ struct DockLoginSequenceTests {
         // (8, 1060, 74×42) in Accessibility's top-left coordinates, as observed; the window server
         // rounds the 73.8pt strip to whole points.
         let rounded = CGRect(
-            x: strip.minX.rounded(), y: strip.minY.rounded(),
-            width: strip.width.rounded(), height: strip.height.rounded())
+            x: strip.minX.rounded(),
+            y: strip.minY.rounded(),
+            width: strip.width.rounded(),
+            height: strip.height.rounded())
         #expect(rounded == CGRect(x: 8, y: 5, width: 74, height: 42))
     }
 

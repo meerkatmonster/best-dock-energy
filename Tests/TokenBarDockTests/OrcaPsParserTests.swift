@@ -127,7 +127,11 @@ enum OrcaFixtures {
                 self.agent(
                     session: self.sessionB, status: "monitoring", workingMode: "monitoring", agentType: "codex"),
                 self.agent(
-                    session: self.sessionC, state: "done", status: "done", outcome: "success", foldedChild: true,
+                    session: self.sessionC,
+                    state: "done",
+                    status: "done",
+                    outcome: "success",
+                    foldedChild: true,
                     childOf: "structured-agent-session-\(self.otherUUID):\(self.sessionA)"),
             ]),
             self.worktree(name: "Notes Folder", repo: "notes", kind: "folder-workspace", identity: nil, agents: [
@@ -510,7 +514,8 @@ struct OrcaPsParserTests {
     @Test
     func `subagents inside an agent are not agents, but orchestration workers are`() throws {
         let worker = OrcaFixtures.agent(
-            session: OrcaFixtures.sessionB, childOf: "structured-agent-session-x:y",
+            session: OrcaFixtures.sessionB,
+            childOf: "structured-agent-session-x:y",
             parentPaneKey: "structured-agent-session-x:y")
         let agents = try Self.agents(OrcaFixtures.result([OrcaFixtures.worktree(agents: [
             OrcaFixtures.agent(session: OrcaFixtures.sessionA), worker,

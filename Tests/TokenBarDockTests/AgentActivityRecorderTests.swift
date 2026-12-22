@@ -23,7 +23,12 @@ struct AgentActivityRecorderTests {
 
     static func agent(_ id: String, _ state: OrcaAgentState, since: Date?) -> OrcaAgent {
         OrcaAgent(
-            id: id, kind: .claude, state: state, since: since, unread: false, surface: .chat,
+            id: id,
+            kind: .claude,
+            state: state,
+            since: since,
+            unread: false,
+            surface: .chat,
             isOrchestrationWorker: false,
             workspace: OrcaWorkspaceRef(
                 displayName: "Example", projectName: "example", activationSelector: nil, isFolderWorkspace: false))

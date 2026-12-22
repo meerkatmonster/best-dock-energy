@@ -558,8 +558,11 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
                 snapshot = OrcaAgentsSnapshot(
                     status: .unreachable, agents: kept?.agents ?? [], takenAt: lastSuccessAt ?? now)
                 self.reading = Reading(
-                    source: kept.map { $0.viaFallback ? .cli : .socket }, lastSuccessAt: lastSuccessAt,
-                    gap: kept?.gap, isHeldOver: kept != nil, failure: failure)
+                    source: kept.map { $0.viaFallback ? .cli : .socket },
+                    lastSuccessAt: lastSuccessAt,
+                    gap: kept?.gap,
+                    isHeldOver: kept != nil,
+                    failure: failure)
             }
             self.peak = self.recorder.peak(now: now)
         }

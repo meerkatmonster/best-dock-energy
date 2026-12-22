@@ -203,7 +203,9 @@ struct OrcaRuntimeClientTests {
         defer { runtime.stop() }
         let status = try Self.client(runtime).status()
         #expect(status == OrcaRuntimeStatus(
-            runtimeID: FakeOrcaRuntime.runtimeID, appVersion: "9.9.9", protocolVersion: 3,
+            runtimeID: FakeOrcaRuntime.runtimeID,
+            appVersion: "9.9.9",
+            protocolVersion: 3,
             capabilities: ["a.v1", "b.v1"]))
         #expect(status.isSupported)
         #expect(runtime.receivedRequests.first?["method"] as? String == "status.get")
