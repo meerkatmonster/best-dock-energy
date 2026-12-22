@@ -8,7 +8,7 @@ import TokenBarPauseKit
 struct AgentPauseSelectionTests {
     @Test
     func `only verified chat and terminal agents are selected`() throws {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         let trees = fixture.trees()
         let ids = ["201-\(1_700_000_000_000_000 + 201)", "302-\(1_700_000_000_000_000 + 302)"]
         #expect(trees.map(\.id).sorted() == ids)
@@ -30,8 +30,18 @@ struct AgentPauseSelectionTests {
     }
 
     @Test
-    func `processes that must never be paused are never selected`() {
+    func `no terminal agent is found today, because root's login is not listed`() throws {
+        // `login` runs as root for the user, and the kernel call lists by effective user.
         let fixture = OrcaFixture.make()
+        #expect(fixture.table.process(300)?.uid == 0)
+        #expect(try !#require(fixture.table.processes()).contains { $0.uid != getuid() })
+        #expect(fixture.trees().map(\.leader.leader.pid) == [201])
+        #expect(try !#require(SystemAgentProcessInspector().processes()).contains { $0.uid != getuid() })
+    }
+
+    @Test
+    func `processes that must never be paused are never selected`() {
+        let fixture = OrcaFixture.makeListingLogin()
         let selected = Set(fixture.trees().flatMap(\.members).map(\.process.pid))
         // launchd, Orca and its helpers, caffeinate, the launcher and watcher, the idle terminal's login, zsh and
         // editor, the unsigned look-alike, the record mismatch, the non-Orca claude, and root-owned processes.
@@ -42,7 +52,7 @@ struct AgentPauseSelectionTests {
 
     @Test
     func `terminal agents can be left out`() {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         let snapshot = AgentProcessSnapshot(fixture.table.processes() ?? [])
         let leaders = fixture.finder(includeTerminalAgents: false).leaders(in: snapshot, inspector: fixture.table)
         #expect(leaders.map(\.leader.pid) == [201])
@@ -51,47 +61,47 @@ struct AgentPauseSelectionTests {
     @Test
     func `a chat leader needs a live record, an Orca parent and the record's owner above it`() {
         // The record is from another boot.
-        var fixture = OrcaFixture.make()
+        var fixture = OrcaFixture.makeListingLogin()
         fixture.records = fixture.records.map { var record = $0; record.bootID = "other-boot"; return record }
         #expect(fixture.trees().map(\.leader.leader.pid) == [302])
 
         // The parent is not signed by Orca.
-        fixture = OrcaFixture.make()
+        fixture = OrcaFixture.makeListingLogin()
         fixture.trusted[200] = nil
         #expect(fixture.trees().map(\.leader.leader.pid) == [302])
 
         // The owner is not the Orca app (the terminal agent only needs an Orca-signed host).
-        fixture = OrcaFixture.make()
+        fixture = OrcaFixture.makeListingLogin()
         fixture.trusted[100] = [OrcaFixture.orcaTeamRequirement]
         #expect(fixture.trees().map(\.leader.leader.pid) == [302])
 
         // Without a boot ID nothing is trusted.
-        fixture = OrcaFixture.make()
+        fixture = OrcaFixture.makeListingLogin()
         let snapshot = AgentProcessSnapshot(fixture.table.processes() ?? [])
         var finder = fixture.finder()
         finder.bootID = { nil }
         #expect(finder.leaders(in: snapshot, inspector: fixture.table).isEmpty)
 
         // The runtime's signature is from the wrong team.
-        fixture = OrcaFixture.make()
+        fixture = OrcaFixture.makeListingLogin()
         fixture.trusted[201] = [.developerID(team: "ABCDE12345", identifier: "com.anthropic.claude-code")]
         #expect(fixture.trees().map(\.leader.leader.pid) == [302])
     }
 
     @Test
     func `a terminal agent needs a system shell under login under Orca`() {
-        var fixture = OrcaFixture.make()
+        var fixture = OrcaFixture.makeListingLogin()
         fixture.trusted[300] = nil
         #expect(fixture.trees().map(\.leader.leader.pid) == [201])
 
-        fixture = OrcaFixture.make()
+        fixture = OrcaFixture.makeListingLogin()
         fixture.table.add(301, parent: 300, path: "/opt/homebrew/bin/fish")
         #expect(fixture.trees().map(\.leader.leader.pid) == [201])
     }
 
     @Test
     func `a tree that contains Token Bar itself is skipped whole`() {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         fixture.table.add(800, parent: 204, path: "/Applications/Best Dock Energy.app/Contents/MacOS/CodexBar")
         let trees = fixture.trees(selfPID: 800)
         #expect(trees.map(\.leader.leader.pid) == [302])
@@ -99,7 +109,7 @@ struct AgentPauseSelectionTests {
 
     @Test
     func `an agent started inside another agent's tree belongs to the outer tree`() throws {
-        var fixture = OrcaFixture.make()
+        var fixture = OrcaFixture.makeListingLogin()
         // A verified chat leader whose launcher sits inside the first agent's tool shell.
         fixture.table.add(211, parent: 203, path: "/usr/libexec/fixture-launcher")
         let nested = fixture.table.add(212, parent: 211, path: "\(OrcaFixture.runtimes)/claude/9.9.9/claude")
@@ -195,7 +205,7 @@ struct AgentPauseSelectionTests {
 struct AgentPauseSelectionStateTests {
     @Test
     func `a terminal agent's shell is selected only while the agent is in the foreground`() {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         #expect(fixture.trees().first { $0.leader.isTerminal }?.leader.shell?.pid == 301)
         // The user moved the agent to the background: its shell now runs other work.
         fixture.table.add(301, parent: 300, path: "/bin/zsh", foregroundGroup: 999)
@@ -212,7 +222,7 @@ struct AgentPauseSelectionStateTests {
 
     @Test
     func `already-stopped agents and processes are never selected`() {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         fixture.table.setStopped(302, true)
         fixture.table.setStopped(204, true)
         let trees = fixture.trees()
@@ -223,7 +233,7 @@ struct AgentPauseSelectionStateTests {
 
     @Test
     func `members carry their parent and depth for the stop-time checks`() throws {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         let chat = try #require(fixture.trees().first { $0.leader.leader.pid == 201 })
         #expect(chat.members.map(\.depth) == [2, 3, 4, 5])
         #expect(chat.members.map { $0.parent?.pid } == [200, 201, 203, 204])
@@ -234,7 +244,7 @@ struct AgentPauseSelectionStateTests {
 struct AgentPauseInstallLocationTests {
     /// The fixture with both agents running from where their makers' own installers put them.
     static func userInstalled() -> OrcaFixture {
-        let fixture = OrcaFixture.make()
+        let fixture = OrcaFixture.makeListingLogin()
         fixture.table.setPath(201, OrcaFixture.userClaude)
         fixture.table.setPath(302, OrcaFixture.userCodex)
         return fixture
@@ -246,7 +256,7 @@ struct AgentPauseInstallLocationTests {
         let trees = fixture.trees()
         #expect(trees.map(\.leader.leader.pid) == [201, 302])
         #expect(trees.map(\.leader.kind) == [.claude, .codex])
-        #expect(trees == OrcaFixture.make().trees())
+        #expect(trees == OrcaFixture.makeListingLogin().trees())
         for tree in trees {
             #expect(fixture.finder().reverify(tree.leader, inspector: fixture.table))
         }
@@ -325,7 +335,7 @@ struct AgentPauseInstallLocationTests {
 
     @Test(arguments: chatExclusions + terminalExclusions)
     func `an agent is left alone wherever it is installed when`(_ exclusion: Exclusion) {
-        for make in [OrcaFixture.make, Self.userInstalled] {
+        for make in [OrcaFixture.makeListingLogin, Self.userInstalled] {
             var fixture = make()
             exclusion.apply(&fixture)
             #expect(fixture.trees().map(\.leader.leader.pid) == exclusion.expected)
@@ -387,7 +397,7 @@ struct AgentPauseInstallLocationTests {
     func `an agent's path decides only which signature is asked about first`() throws {
         // Codex in the terminal, at a path that names it, and at one that names the other agent.
         for (path, asked) in [(OrcaFixture.userCodex, 1), ("/Users/fixture-user/claude/bin/tool", 2)] {
-            var fixture = OrcaFixture.make()
+            var fixture = OrcaFixture.makeListingLogin()
             fixture.table.setPath(302, path)
             let checked = OSAllocatedUnfairLock(initialState: 0)
             var finder = fixture.finder()

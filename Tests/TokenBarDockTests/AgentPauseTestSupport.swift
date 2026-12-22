@@ -25,6 +25,10 @@ final class FakeProcessTable: AgentProcessInspecting, @unchecked Sendable {
     private var usages: [Int32: AgentProcessUsage] = [:]
     private var unavailable: Set<Int32> = []
     private var listingFails = false
+    /// Root's `login` processes are listed too. The kernel call lists only processes whose effective user is this one,
+    /// so
+    /// on a real Mac they are missing, and no terminal agent is found. See `OrcaFixture.makeListingLogin()`.
+    var listsLogin = false
     /// Runs after each full listing, for simulating forks between rounds.
     var afterListing: (@Sendable (FakeProcessTable) -> Void)?
 
@@ -103,7 +107,11 @@ final class FakeProcessTable: AgentProcessInspecting, @unchecked Sendable {
     }
 
     func processes() -> [KernelProcess]? {
-        let listing: [KernelProcess]? = self.lock.withLock { self.listingFails ? nil : Array(self.table.values) }
+        let listing: [KernelProcess]? = self.lock.withLock {
+            self.listingFails ? nil : self.table.values.filter {
+                $0.uid == Self.uid || (self.listsLogin && self.paths[$0.pid] == "/usr/bin/login")
+            }
+        }
         self.afterListing?(self)
         return listing
     }
@@ -383,6 +391,14 @@ struct OrcaFixture {
         table.add(700, parent: 1, path: "/usr/bin/some-launcher")
         table.add(701, parent: 700, path: "\(self.runtimes)/claude/9.9.9/claude")
         fixture.trust(701, [self.claudeRequirement])
+        return fixture
+    }
+
+    /// The same, on a Mac where the app can see `login`. Terminal agents are found only then, so every test that needs
+    /// one uses this: it shows what the code does once the app lists `login`, not what happens today.
+    static func makeListingLogin() -> OrcaFixture {
+        let fixture = self.make()
+        fixture.table.listsLogin = true
         return fixture
     }
 
