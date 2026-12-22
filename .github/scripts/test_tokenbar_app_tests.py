@@ -154,7 +154,7 @@ class SettingsTidyTests(unittest.TestCase):
 
     def tidy(self, others_seen=False, before=(), since=0.0):
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            runner.tidy_settings(self.folder, set(before), since, others_seen, pause=lambda _: None)
+            runner.tidy_settings(self.folder, set(before), since, lambda: others_seen, pause=lambda _: None)
         return output.getvalue()
 
     def test_only_a_known_suite_plus_a_uuid_is_removed(self):

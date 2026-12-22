@@ -201,8 +201,11 @@ class StallWatch(threading.Thread):
         return self.stalled
 
 
-def tidy_settings(folder, before, since, others_seen, pause=time.sleep):
-    """Removes what the run left. The settings daemon writes a little late, so it waits until nothing new appears."""
+def tidy_settings(folder, before, since, saw_others, pause=time.sleep):
+    """Removes what the run left. The settings daemon writes a little late, so it waits until nothing new appears.
+
+    `saw_others` is asked after that wait, right before anything is removed.
+    """
     left = left_settings(folder, before, since)
     for _ in range(10):
         pause(1)
@@ -212,7 +215,7 @@ def tidy_settings(folder, before, since, others_seen, pause=time.sleep):
         left = again
     if not left:
         return
-    if others_seen:
+    if saw_others():
         print(f"Left {len(left)} test settings files in {folder}: another test run was active, and some may be its own.")
         return
     for path in left:
@@ -229,7 +232,7 @@ def run_tidily(command):
     watch = OtherRunWatch(os.getpid())
     watch.start()
     status = run(command)
-    tidy_settings(folder, before, since, watch.finish())
+    tidy_settings(folder, before, since, watch.finish)
     return status
 
 
