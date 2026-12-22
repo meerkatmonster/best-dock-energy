@@ -17,10 +17,11 @@ concurrency:
 jobs:
   test:
     if: github.repository == 'meerkatmonster/best-dock-energy'
-    # Not upstream's xcode-27 image: GitHub never had one free for this repository ("not acquired by Runner", three
-    # runs in a row). Release builds are made and tested with Xcode 27 on the owner's Mac.
-    runs-on: macos-26
-    timeout-minutes: 90
+    # GitHub's Apple silicon Macs (macos-26, xcode-27) often had none free: "not acquired by Runner", after 15 minutes,
+    # five times. The Intel ones carry the same Xcode and also cover the Intel half of the app. Release builds are made
+    # and tested with Xcode 27 on the owner's Apple silicon Mac.
+    runs-on: macos-26-intel
+    timeout-minutes: 150
     env:
       # As Scripts/test_environment.sh sets for upstream's runner: no Keychain and no real session files in tests.
       CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS: "1"

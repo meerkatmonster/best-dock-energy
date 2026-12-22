@@ -1056,7 +1056,8 @@ the Dock tests, a build of the app, and the app's `TokenBar*` test suites. A new
 that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
 so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
 
-It builds with Xcode 26.6, while releases are built with Xcode 27. So a symbol that only the macOS 27 SDK declares needs
+It runs on an Intel Mac with Xcode 26.6, because GitHub's Apple silicon Macs are often not available; releases are built
+and tested with Xcode 27 on Apple silicon. So a symbol that only the macOS 27 SDK declares needs
 `#if compiler(>=6.4)` around its `if #available(macOS 27.0, *)`, which alone does not hide it from the older compiler.
 
 ### Signed updates
