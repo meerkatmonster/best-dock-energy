@@ -349,6 +349,15 @@ final class TokenBarDockCoordinator {
         }
     }
 
+    private static func logAgentActivityEvent(_ event: AgentActivityRecorderEvent) {
+        let logger = CodexBarLog.logger("token-bar-agent-activity")
+        if event.isFailure {
+            logger.error(event.description)
+        } else {
+            logger.info(event.description)
+        }
+    }
+
     /// The Orca feed's state each time it changes: status, complete or partial, held over, source and error. It
     /// never carries names, IDs, the token or any text, so it is safe to log.
     private static func logOrcaFeed(_ state: OrcaAgentMonitor.FeedState) {
@@ -544,7 +553,9 @@ final class TokenBarDockCoordinator {
         let workspaces = OrcaWorkspaceDirectory()
         let engine = AgentPauseEngine(workspaceName: { workspaces.name(forWorkingDirectory: $0) })
         return TokenBarAgentsController(
-            feed: OrcaAgentMonitor(recorder: AgentActivityRecorder(), trace: TokenBarDockCoordinator.logOrcaFeed),
+            feed: OrcaAgentMonitor(
+                recorder: AgentActivityRecorder(trace: TokenBarDockCoordinator.logAgentActivityEvent),
+                trace: TokenBarDockCoordinator.logOrcaFeed),
             engine: engine,
             workspaces: workspaces,
             // The engine refuses to pause without its crash helper, which only a packaged app carries.
