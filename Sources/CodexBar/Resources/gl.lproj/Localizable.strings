@@ -3212,3 +3212,8 @@
 "dock_welcome_later" = "Se escolles «Permitir», macOS pediráche que o confirmes. Tamén o podes facer máis tarde en Axustes → Dock.";
 "dock_welcome_allow" = "Permitir";
 "dock_welcome_not_now" = "Agora non";
+"dock_agents_clear_button" = "Limpar";
+"dock_agents_clear_failed" = "Limpar todos os fallados (%d)";
+"dock_agents_clear_failed_stopped" = "Limpar todos os fallados e detidos (%d)";
+"dock_agents_clear_stopped" = "Limpar todos os detidos (%d)";
+"dock_agents_clear_tip" = "Orca segue a mostralos. Se un axente volve fallar ou deterse, aparecerá de novo.";

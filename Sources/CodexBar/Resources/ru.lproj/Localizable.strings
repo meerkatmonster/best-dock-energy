@@ -3214,3 +3214,8 @@
 "dock_welcome_later" = "Если выбрать «Разрешить», macOS попросит подтверждения. Это можно сделать и позже в разделе «Настройки» → Dock.";
 "dock_welcome_allow" = "Разрешить";
 "dock_welcome_not_now" = "Не сейчас";
+"dock_agents_clear_button" = "Убрать";
+"dock_agents_clear_failed" = "Убрать всех со сбоем (%d)";
+"dock_agents_clear_failed_stopped" = "Убрать всех со сбоем и остановленных (%d)";
+"dock_agents_clear_stopped" = "Убрать всех остановленных (%d)";
+"dock_agents_clear_tip" = "Orca по-прежнему показывает их. Если агент снова даст сбой или остановится, он появится опять.";

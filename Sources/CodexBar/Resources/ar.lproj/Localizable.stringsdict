@@ -485,5 +485,29 @@
       <string>%d وكيل ينتظرونك</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>zero</key>
+      <string>لم يُمسح أي وكيل</string>
+      <key>one</key>
+      <string>مُسح وكيل واحد</string>
+      <key>two</key>
+      <string>مُسح وكيلان</string>
+      <key>few</key>
+      <string>مُسح %d وكلاء</string>
+      <key>many</key>
+      <string>مُسح %d وكيلًا</string>
+      <key>other</key>
+      <string>مُسح %d وكيل</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

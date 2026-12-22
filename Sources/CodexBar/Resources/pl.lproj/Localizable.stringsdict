@@ -417,5 +417,25 @@
       <string>%d agenta czeka na Ciebie</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>Wyczyszczono %d agenta</string>
+      <key>few</key>
+      <string>Wyczyszczono %d agentów</string>
+      <key>many</key>
+      <string>Wyczyszczono %d agentów</string>
+      <key>other</key>
+      <string>Wyczyszczono %d agenta</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

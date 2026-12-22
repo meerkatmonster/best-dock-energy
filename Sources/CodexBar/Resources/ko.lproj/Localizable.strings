@@ -3181,3 +3181,8 @@
 "dock_welcome_later" = "‘허용’을 선택하면 macOS가 확인을 요청합니다. 나중에 설정 → Dock에서도 할 수 있습니다.";
 "dock_welcome_allow" = "허용";
 "dock_welcome_not_now" = "나중에";
+"dock_agents_clear_button" = "지우기";
+"dock_agents_clear_failed" = "실패 모두 지우기 (%d)";
+"dock_agents_clear_failed_stopped" = "실패 및 중지 모두 지우기 (%d)";
+"dock_agents_clear_stopped" = "중지 모두 지우기 (%d)";
+"dock_agents_clear_tip" = "Orca 목록에는 그대로 남습니다. 에이전트가 다시 실패하거나 중지되면 다시 표시됩니다.";

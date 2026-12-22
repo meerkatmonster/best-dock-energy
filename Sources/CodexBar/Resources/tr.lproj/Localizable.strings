@@ -3216,3 +3216,8 @@
 "dock_welcome_later" = "“İzin Ver” seçerseniz macOS onayınızı ister. Bunu daha sonra Ayarlar → Dock bölümünden de yapabilirsiniz.";
 "dock_welcome_allow" = "İzin Ver";
 "dock_welcome_not_now" = "Şimdi Değil";
+"dock_agents_clear_button" = "Temizle";
+"dock_agents_clear_failed" = "Tüm başarısızları temizle (%d)";
+"dock_agents_clear_failed_stopped" = "Tüm başarısız ve durdurulanları temizle (%d)";
+"dock_agents_clear_stopped" = "Tüm durdurulanları temizle (%d)";
+"dock_agents_clear_tip" = "Orca bunları listelemeye devam eder. Yeniden başarısız olan veya duran bir ajan yine görünür.";

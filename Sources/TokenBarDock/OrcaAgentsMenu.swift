@@ -41,19 +41,23 @@ public struct OrcaAgentsMenuActions {
     public var resumeAll: @MainActor () -> Void
     public var openOrca: @MainActor () -> Void
     public var openSettings: @MainActor () -> Void
+    /// Clears the failed and stopped agents the menu item counted. Without it the menu has no such item.
+    public var clearEnded: (@MainActor ([OrcaAgent]) -> Void)?
 
     public init(
         open: @escaping @MainActor (OrcaAgent) -> Void,
         pauseAll: @escaping @MainActor () -> Void,
         resumeAll: @escaping @MainActor () -> Void,
         openOrca: @escaping @MainActor () -> Void,
-        openSettings: @escaping @MainActor () -> Void)
+        openSettings: @escaping @MainActor () -> Void,
+        clearEnded: (@MainActor ([OrcaAgent]) -> Void)? = nil)
     {
         self.open = open
         self.pauseAll = pauseAll
         self.resumeAll = resumeAll
         self.openOrca = openOrca
         self.openSettings = openSettings
+        self.clearEnded = clearEnded
     }
 }
 
@@ -172,6 +176,11 @@ public enum OrcaAgentsMenu {
             if !ended.isEmpty {
                 menu.addItem(.separator())
                 menu.addItem(.sectionHeader(title: DockAgentsText.format("dock_agents_menu_ended", ended.count)))
+                if let clearEnded = actions.clearEnded {
+                    let clear = DockMenuItem(title: DockAgentsClearText.title(for: ended)) { clearEnded(ended) }
+                    clear.toolTip = DockAgentsClearText.tip
+                    menu.addItem(clear)
+                }
                 self.addRows(for: ended, to: menu, now: now, actions: actions)
             }
             if needsYou.isEmpty, ended.isEmpty, snapshot.status == .ready {

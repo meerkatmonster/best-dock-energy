@@ -3217,3 +3217,8 @@
 "dock_welcome_later" = "Jeśli wybierzesz „Zezwól”, macOS poprosi o potwierdzenie. Możesz to też zrobić później w Ustawienia → Dock.";
 "dock_welcome_allow" = "Zezwól";
 "dock_welcome_not_now" = "Nie teraz";
+"dock_agents_clear_button" = "Wyczyść";
+"dock_agents_clear_failed" = "Wyczyść wszystkich z błędem (%d)";
+"dock_agents_clear_failed_stopped" = "Wyczyść wszystkich z błędem i zatrzymanych (%d)";
+"dock_agents_clear_stopped" = "Wyczyść wszystkich zatrzymanych (%d)";
+"dock_agents_clear_tip" = "Orca nadal je pokazuje. Agent, który ponownie zgłosi błąd lub się zatrzyma, pojawi się znowu.";

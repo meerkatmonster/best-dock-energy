@@ -3215,3 +3215,8 @@
 "dock_welcome_later" = "หากเลือก “อนุญาต” macOS จะขอให้คุณยืนยัน คุณทำภายหลังได้ที่ การตั้งค่า → Dock";
 "dock_welcome_allow" = "อนุญาต";
 "dock_welcome_not_now" = "ไว้ภายหลัง";
+"dock_agents_clear_button" = "ล้าง";
+"dock_agents_clear_failed" = "ล้างที่ล้มเหลวทั้งหมด (%d)";
+"dock_agents_clear_failed_stopped" = "ล้างที่ล้มเหลวและหยุดทั้งหมด (%d)";
+"dock_agents_clear_stopped" = "ล้างที่หยุดทั้งหมด (%d)";
+"dock_agents_clear_tip" = "Orca ยังคงแสดงรายการเหล่านี้ เอเจนต์ที่ล้มเหลวหรือหยุดอีกครั้งจะแสดงขึ้นใหม่";

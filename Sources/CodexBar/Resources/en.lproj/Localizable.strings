@@ -3218,3 +3218,8 @@
 "dock_welcome_later" = "If you choose Allow, macOS asks you to confirm. You can also do this later in Settings → Dock.";
 "dock_welcome_allow" = "Allow";
 "dock_welcome_not_now" = "Not Now";
+"dock_agents_clear_button" = "Clear";
+"dock_agents_clear_failed" = "Clear All Failed (%d)";
+"dock_agents_clear_failed_stopped" = "Clear All Failed and Stopped (%d)";
+"dock_agents_clear_stopped" = "Clear All Stopped (%d)";
+"dock_agents_clear_tip" = "Orca still lists them. If one fails or stops again, it reappears here.";

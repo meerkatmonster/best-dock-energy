@@ -231,6 +231,8 @@ enum DockAgentsRow: Equatable {
     case pauseTime
     /// While paused, and after a pause that went wrong: the Resume control.
     case resume
+    /// The Clear control, where the header has no room for it.
+    case clear
 }
 
 /// The inside of a full or narrow AGENTS section.
@@ -244,6 +246,13 @@ struct DockAgentsSectionLayout: Equatable {
     /// The Resume control, and where a click on it may land.
     var resume: CGRect?
     var resumeHitRect: CGRect?
+    /// The Clear control, in the header or the first row, and where a click on it may land. See `addingClear`.
+    var clear: CGRect?
+    var clearHitRect: CGRect?
+    /// The size of its word; nil where no word fits and a cross stands in.
+    var clearFontSize: CGFloat?
+    /// The attention items counted beside it, in the first row, because they have no row of their own.
+    var clearHiddenCount = 0
 
     /// Two rows beside the halves; three on a side Dock, which has height to spare but no width for counts in
     /// the header. A narrow side section takes the third row only while paused, for the time.
@@ -424,15 +433,18 @@ extension DockUsageContentView {
         for (row, content) in zip(inner.rows, inner.rowContents) {
             context.saveGState()
             defer { context.restoreGState() }
-            if summary.isDimmed, content != .resume {
-                // The same dimming as a provider row whose figures are out of date. Resume is a control, not a
-                // reading, so it stays as it is.
+            if summary.isDimmed, content != .resume, content != .clear {
+                // The same dimming as a provider row whose figures are out of date. Resume and Clear are controls, not
+                // readings, so they stay as they are.
                 context.setAlpha(self.dimmedAlpha)
             }
             switch content {
             case .active:
                 // Not a missing figure: a full section has the room to say why there is none.
-                if style == .full, summary.status == .notRunning, self.drawOrcaClosedRow(in: row) { continue }
+                let saysClosed = style == .full && summary.status == .notRunning && self.drawOrcaClosedRow(in: row)
+                if saysClosed || self.drawActiveBelowClear(in: row, of: inner, style: style, summary: summary) {
+                    continue
+                }
                 let dot = style == .narrow ? self.drawnUrgentColor(for: summary) : nil
                 var label = self.activeRowLabel
                 var labelColor = self.secondaryTextColor
@@ -471,6 +483,8 @@ extension DockUsageContentView {
                     in: row, showsTime: showsTime, hasHeader: inner.header != nil, summary: summary, now: now)
             case .pauseTime:
                 self.drawPauseTimeRow(in: row, summary: summary, now: now)
+            case .clear:
+                self.drawClearRow(inner, summary: summary)
             case .resume:
                 if let resume = inner.resume {
                     self.drawResumeControl(
@@ -542,10 +556,15 @@ extension DockUsageContentView {
     {
         let scale = self.metrics.scale
         let origin = CGPoint(x: header.minX, y: header.minY)
-        let trailing = inner.glyph.map { $0.minX - 3 * scale } ?? header.maxX
+        let trailing = ((inner.isClearInHeader ? inner.clear : nil) ?? inner.glyph)
+            .map { $0.minX - 3 * scale } ?? header.maxX
 
         if let glyph = inner.glyph {
             self.drawHeaderGlyph(in: glyph, isHovered: self.hoveredAgentsTarget == .pauseButton)
+        }
+
+        if inner.isClearInHeader {
+            self.drawClearControl(inner)
         }
 
         if case .paused = summary.pause {
@@ -575,7 +594,7 @@ extension DockUsageContentView {
         case .resuming:
             title = DockAgentsText.string("dock_agents_header_resuming")
         case .running, .failed, .paused:
-            title = DockAgentsText.string("dock_agents_header")
+            title = self.sectionWord("dock_agents_header")
             showsCounts = true
         }
         let titleText = self.headerText(title)
@@ -846,7 +865,7 @@ extension DockUsageContentView {
 
     /// The part of a row text is centred in: above where a provider row draws its bar, so the section's numbers
     /// line up with the providers' numbers beside it.
-    private func agentsTextArea(for row: CGRect) -> CGRect {
+    func agentsTextArea(for row: CGRect) -> CGRect {
         let scale = self.metrics.scale
         let bar = max(2, (3 * scale).rounded()) + 1 * scale
         guard row.height > 14 * scale else { return row }

@@ -221,7 +221,7 @@ public final class DockPanelController {
     }
 
     private let panel: DockPanelWindow
-    private let contentView: DockPanelContentView
+    let contentView: DockPanelContentView
     /// Holds the highlight behind the readout; it is what sits inside the glass.
     private let stage = NSView(frame: .zero)
     private let attentionOverlay = DockAttentionOverlayView(frame: .zero)

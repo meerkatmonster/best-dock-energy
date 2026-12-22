@@ -3213,3 +3213,8 @@
 "dock_welcome_later" = "Si vous choisissez « Autoriser », macOS vous demande de confirmer. Vous pouvez aussi le faire plus tard dans Réglages → Dock.";
 "dock_welcome_allow" = "Autoriser";
 "dock_welcome_not_now" = "Plus tard";
+"dock_agents_clear_button" = "Effacer";
+"dock_agents_clear_failed" = "Effacer tous les échecs (%d)";
+"dock_agents_clear_failed_stopped" = "Effacer tous les échecs et arrêts (%d)";
+"dock_agents_clear_stopped" = "Effacer tous les arrêts (%d)";
+"dock_agents_clear_tip" = "Orca les affiche toujours. Un agent qui échoue ou s’arrête à nouveau réapparaît.";

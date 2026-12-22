@@ -80,6 +80,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | What | Where |
 | --- | --- |
 | Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist` |
+| Which failed or stopped Orca agents you cleared: hashes of each agent's ID and pane, its state, when that began and roughly when Orca last listed it, never a name. Forgotten when the agent runs again, or about a week after Orca stops listing it | The same settings file |
 | Memory and swap history, temperature history, agent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
 | Diagnostic logs | `~/Library/Logs/Best Dock Energy/` and the macOS unified log |
 | Web cache and web storage that macOS keeps for the app; with OpenAI web extras on, also its ChatGPT web session | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |

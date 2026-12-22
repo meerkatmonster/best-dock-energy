@@ -417,5 +417,25 @@
       <string>%d агента ждут вас</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>Убран %d агент</string>
+      <key>few</key>
+      <string>Убрано %d агента</string>
+      <key>many</key>
+      <string>Убрано %d агентов</string>
+      <key>other</key>
+      <string>Убрано %d агента</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

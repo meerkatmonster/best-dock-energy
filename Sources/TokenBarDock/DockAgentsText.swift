@@ -283,6 +283,13 @@ public enum DockAgentsText {
         "dock_agents_helper_lost_message": "Your agents are still paused. If Best Dock Energy crashes or is forced to "
             + "quit now, they stay paused until you open it again. It keeps trying to restart the helper.",
         "dock_agents_helper_lost_keep": "Keep Paused",
+
+        // Clearing failed and stopped agents
+        "dock_agents_clear_button": "Clear",
+        "dock_agents_clear_failed": "Clear All Failed (%d)",
+        "dock_agents_clear_failed_stopped": "Clear All Failed and Stopped (%d)",
+        "dock_agents_clear_stopped": "Clear All Stopped (%d)",
+        "dock_agents_clear_tip": "Orca still lists them. If one fails or stops again, it reappears here.",
     ]
 
     /// Count phrases, in English: the singular and the general form. The count is the only argument; the app's
@@ -306,5 +313,6 @@ public enum DockAgentsText {
             "%d agent is mid-reply: its current reply may end with an error after resuming and need another prompt.",
             "%d agents are mid-reply: their current replies may end with an error after resuming and need another "
                 + "prompt."),
+        "dock_agents_cleared_count": ("Cleared %d agent", "Cleared %d agents"),
     ]
 }

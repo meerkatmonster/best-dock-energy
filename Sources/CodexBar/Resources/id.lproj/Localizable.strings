@@ -3215,3 +3215,8 @@
 "dock_welcome_later" = "Jika Anda memilih “Izinkan”, macOS meminta konfirmasi. Anda juga dapat melakukannya nanti di Pengaturan → Dock.";
 "dock_welcome_allow" = "Izinkan";
 "dock_welcome_not_now" = "Nanti Saja";
+"dock_agents_clear_button" = "Sembunyikan";
+"dock_agents_clear_failed" = "Sembunyikan semua yang gagal (%d)";
+"dock_agents_clear_failed_stopped" = "Sembunyikan semua yang gagal dan dihentikan (%d)";
+"dock_agents_clear_stopped" = "Sembunyikan semua yang dihentikan (%d)";
+"dock_agents_clear_tip" = "Orca masih menampilkannya. Agen yang gagal atau berhenti lagi akan muncul lagi.";

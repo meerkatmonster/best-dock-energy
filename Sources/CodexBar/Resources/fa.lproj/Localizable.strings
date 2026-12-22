@@ -3217,3 +3217,8 @@
 "dock_welcome_later" = "اگر «اجازه دادن» را انتخاب کنید، macOS از شما تأیید می‌خواهد. بعداً هم می‌توانید این کار را در تنظیمات ← Dock انجام دهید.";
 "dock_welcome_allow" = "اجازه دادن";
 "dock_welcome_not_now" = "حالا نه";
+"dock_agents_clear_button" = "پاک کردن";
+"dock_agents_clear_failed" = "پاک کردن همهٔ ناموفق‌ها (%d)";
+"dock_agents_clear_failed_stopped" = "پاک کردن همهٔ ناموفق‌ها و متوقف‌ها (%d)";
+"dock_agents_clear_stopped" = "پاک کردن همهٔ متوقف‌ها (%d)";
+"dock_agents_clear_tip" = "Orca همچنان آن‌ها را فهرست می‌کند. عاملی که دوباره ناموفق یا متوقف شود دوباره نمایش داده می‌شود.";

@@ -3211,3 +3211,8 @@
 "dock_welcome_later" = "Wenn du „Erlauben“ wählst, bittet dich macOS um Bestätigung. Du kannst das auch später unter Einstellungen → Dock tun.";
 "dock_welcome_allow" = "Erlauben";
 "dock_welcome_not_now" = "Nicht jetzt";
+"dock_agents_clear_button" = "Ausblenden";
+"dock_agents_clear_failed" = "Alle fehlgeschlagenen ausblenden (%d)";
+"dock_agents_clear_failed_stopped" = "Alle fehlgeschlagenen und gestoppten ausblenden (%d)";
+"dock_agents_clear_stopped" = "Alle gestoppten ausblenden (%d)";
+"dock_agents_clear_tip" = "Orca führt sie weiterhin auf. Schlägt ein Agent erneut fehl oder stoppt er erneut, erscheint er wieder.";

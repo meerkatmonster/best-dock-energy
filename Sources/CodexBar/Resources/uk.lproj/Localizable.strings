@@ -3213,3 +3213,8 @@
 "dock_welcome_later" = "Якщо вибрати «Дозволити», macOS попросить підтвердження. Це можна зробити й пізніше в меню Параметри → Dock.";
 "dock_welcome_allow" = "Дозволити";
 "dock_welcome_not_now" = "Не зараз";
+"dock_agents_clear_button" = "Прибрати";
+"dock_agents_clear_failed" = "Прибрати всіх зі збоєм (%d)";
+"dock_agents_clear_failed_stopped" = "Прибрати всіх зі збоєм і зупинених (%d)";
+"dock_agents_clear_stopped" = "Прибрати всіх зупинених (%d)";
+"dock_agents_clear_tip" = "Orca й далі показує їх. Якщо агент знову дасть збій або зупиниться, він з’явиться знову.";

@@ -3212,3 +3212,8 @@
 "dock_welcome_later" = "Om du väljer ”Tillåt” ber macOS dig bekräfta. Du kan också göra det senare i Inställningar → Dock.";
 "dock_welcome_allow" = "Tillåt";
 "dock_welcome_not_now" = "Inte nu";
+"dock_agents_clear_button" = "Rensa";
+"dock_agents_clear_failed" = "Rensa alla misslyckade (%d)";
+"dock_agents_clear_failed_stopped" = "Rensa alla misslyckade och stoppade (%d)";
+"dock_agents_clear_stopped" = "Rensa alla stoppade (%d)";
+"dock_agents_clear_tip" = "Orca visar dem fortfarande. En agent som misslyckas eller stoppas igen visas på nytt.";

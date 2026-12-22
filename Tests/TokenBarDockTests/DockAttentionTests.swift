@@ -304,6 +304,15 @@ struct DockAttentionTests {
     }
 
     @Test
+    func `the Clear control follows increase contrast`() throws {
+        let controller = Self.makeController()
+        let view = try #require(controller.contentView as? DockUsageContentView)
+        #expect(!view.increasesContrast)
+        controller.attentionDisplayOptionsOverride = DockAttentionDisplayOptions(increaseContrast: true)
+        #expect(view.increasesContrast)
+    }
+
+    @Test
     func `voiceover hears the change once each time it rises`() {
         let controller = Self.makeController()
         var spoken: [String] = []

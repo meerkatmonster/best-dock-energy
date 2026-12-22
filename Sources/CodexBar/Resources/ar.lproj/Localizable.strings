@@ -3217,3 +3217,8 @@
 "dock_welcome_later" = "إذا اخترت «سماح»، فسيطلب منك macOS التأكيد. يمكنك أيضًا فعل ذلك لاحقًا من الإعدادات ← Dock.";
 "dock_welcome_allow" = "سماح";
 "dock_welcome_not_now" = "ليس الآن";
+"dock_agents_clear_button" = "مسح";
+"dock_agents_clear_failed" = "مسح كل الفاشلة (%d)";
+"dock_agents_clear_failed_stopped" = "مسح كل الفاشلة والمتوقفة (%d)";
+"dock_agents_clear_stopped" = "مسح كل المتوقفة (%d)";
+"dock_agents_clear_tip" = "لا يزال Orca يعرضها. ويظهر الوكيل مجددًا إذا فشل أو توقف مرة أخرى.";

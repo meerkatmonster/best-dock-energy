@@ -36,12 +36,28 @@ final class DockUsageContentView: DockPanelContentView {
         didSet { if self.showsClickHint != oldValue { self.refreshDescription() } }
     }
 
+    /// The section's title and Clear's word, which decide where Clear goes. Tests give other languages' words.
+    var sectionWord: (String) -> String = DockAgentsText.string
+
     /// Injectable clock for the pause timer, the reminder and the previews.
     var now: () -> Date = Date.init
 
     /// The section part under the pointer, for hover feedback.
     private(set) var hoveredAgentsTarget: DockAgentsHitTarget?
     private var hoverLocation: CGPoint?
+    /// The failed and stopped agents last drawn with a Clear control; empty while none is drawn.
+    private var drawnClearable: [OrcaAgent] = []
+    /// What a press that began on the Clear control clears: what was on screen then, whatever arrives before release.
+    /// Nil while no press is on it.
+    private var pressedClearable: [OrcaAgent]?
+    /// Where that press may be released to clear; sliding off cancels it.
+    private var pressedClearRect: CGRect?
+    private var isPointerOffPressedClear = false {
+        didSet { if self.isPointerOffPressedClear != oldValue { self.needsDisplay = true } }
+    }
+
+    /// Between a mouse press and the end of its release.
+    private var isMouseClick = false
     /// What each hover-preview rectangle stands for, by the tag AppKit returned.
     fileprivate var toolTipParts: [NSView.ToolTipTag: DockUsageToolTipPart] = [:]
 
@@ -145,7 +161,7 @@ final class DockUsageContentView: DockPanelContentView {
         guard let agents, let style = layout.agentsStyle, style != .badge,
               let section = layout.agentsSection, let region = layout.agentsRegion
         else { return nil }
-        return DockAgentsSectionLayout(
+        let inner = DockAgentsSectionLayout(
             section: section,
             region: region,
             style: style,
@@ -154,6 +170,7 @@ final class DockUsageContentView: DockPanelContentView {
             metrics: self.metrics,
             edge: self.edge,
             notice: self.accessibilityNoticeRect)
+        return self.addingClear(to: inner, style: style, summary: agents, region: region)
     }
 
     // MARK: - Click routing
@@ -171,18 +188,68 @@ final class DockUsageContentView: DockPanelContentView {
         if let inner = self.agentsSectionLayout(in: layout) {
             if inner.glyphHitRect?.contains(point) == true { return .pauseButton }
             if inner.resumeHitRect?.contains(point) == true { return .resumeButton }
+            if inner.clearHitRect?.contains(point) == true { return .clearButton(agents.clearable) }
         }
         return .agents
     }
 
     override func handleClick(at point: CGPoint?) {
         if self.handleAccessibilityNoticeClick(at: point) { return }
+        if let onAgentsClick, let pressed = self.pressedClearable {
+            // Nothing on screen when the press began: the control had not been drawn yet, so nothing was chosen.
+            guard !pressed.isEmpty, !self.isPointerOffPressedClear else { return }
+            DockClickTrace.log("agentsClick target=clearButton")
+            onAgentsClick(.clearButton(pressed))
+            return
+        }
         if let point, let onAgentsClick, let target = self.agentsHitTarget(at: point) {
+            var target = target
+            // The control appeared under a press that began on the section: that is still a click on the section.
+            if self.isMouseClick, case .clearButton = target { target = .agents }
             DockClickTrace.log("agentsClick target=\(target)")
             onAgentsClick(target)
             return
         }
         super.handleClick(at: point)
+    }
+
+    /// Whether the mouse is down on the Clear control.
+    var isPressingClear: Bool {
+        self.isPressed && self.pressedClearable != nil && !self.isPointerOffPressedClear
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = self.convert(event.locationInWindow, from: nil)
+        self.pressedClearable = if case .clearButton = self.agentsHitTarget(at: point) {
+            self.drawnClearable
+        } else {
+            nil
+        }
+        self.pressedClearRect = self.pressedClearable == nil
+            ? nil
+            : self.sectionLayout.flatMap { self.agentsSectionLayout(in: $0)?.clearHitRect }
+        self.isPointerOffPressedClear = false
+        self.isMouseClick = true
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        self.updatePointerOffPressedClear(event)
+        super.mouseDragged(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        self.updatePointerOffPressedClear(event)
+        super.mouseUp(with: event)
+        self.pressedClearable = nil
+        self.pressedClearRect = nil
+        self.isPointerOffPressedClear = false
+        self.isMouseClick = false
+    }
+
+    private func updatePointerOffPressedClear(_ event: NSEvent) {
+        guard let rect = self.pressedClearRect else { return }
+        self.isPointerOffPressedClear = !rect.contains(self.convert(event.locationInWindow, from: nil))
     }
 
     override func hoverLocationChanged(_ point: CGPoint?) {
@@ -197,7 +264,7 @@ final class DockUsageContentView: DockPanelContentView {
             self.isPointerInAgents = inAgents
             if inAgents { self.onAgentsHover?() }
         }
-        // Only the two controls react; the section as a whole shares the panel's own hover wash.
+        // Only the controls react; the section as a whole shares the panel's own hover wash.
         let control = target == .agents && self.sectionLayout?.badge == nil ? nil : target
         guard control != self.hoveredAgentsTarget else { return }
         self.hoveredAgentsTarget = control
@@ -222,12 +289,16 @@ final class DockUsageContentView: DockPanelContentView {
                 if let resume = inner.resumeHitRect {
                     specific.append((resume.intersection(self.bounds), .resumeButton))
                 }
+                if let clear = inner.clearHitRect {
+                    specific.append((clear.intersection(self.bounds), .clearButton))
+                }
                 for (row, content) in zip(inner.rows, inner.rowContents) {
                     let part: DockUsageToolTipPart
                     switch content {
                     case let .attention(index): part = .attention(index)
                     case let .more(count): part = .more(count)
-                    case .active, .peak, .frozen, .pauseTime, .resume: continue
+                    case .clear where inner.clearHiddenCount > 0: part = .more(inner.clearHiddenCount)
+                    case .active, .peak, .frozen, .pauseTime, .resume, .clear: continue
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale
@@ -305,6 +376,8 @@ final class DockUsageContentView: DockPanelContentView {
         case .resumeButton:
             let detail = DockAgentsFormatting.pauseSentence(agents.pause, now: now).map { "\n\($0)" } ?? ""
             return DockAgentsText.string("dock_agents_tip_resume") + detail
+        case .clearButton:
+            return DockAgentsClearText.title(for: agents.clearable) + "\n" + DockAgentsClearText.tip
         }
     }
 
@@ -326,7 +399,7 @@ final class DockUsageContentView: DockPanelContentView {
 
     // MARK: - Accessibility actions
 
-    /// Show agents, pause and resume, beside the panel's own press (usage menu) and show-menu actions.
+    /// Show agents, pause, resume and clear, beside the panel's own press (usage menu) and show-menu actions.
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         // First while Accessibility is missing, as in the context menu.
         let notice = self.accessibilityNoticeActions
@@ -352,6 +425,13 @@ final class DockUsageContentView: DockPanelContentView {
         case .pausing, .resuming:
             break
         }
+        // At every size, also where the panel has no room to draw the control.
+        let clearable = agents.clearable
+        if !clearable.isEmpty {
+            actions.append(self.agentsAction(
+                DockAgentsClearText.title(for: clearable),
+                target: .clearButton(clearable)))
+        }
         return actions
     }
 
@@ -373,6 +453,7 @@ final class DockUsageContentView: DockPanelContentView {
     override func drawContent(in content: CGRect) {
         guard let layout = self.sectionLayout else { return }
         let agents = self.agents
+        self.drawnClearable = self.agentsSectionLayout(in: layout)?.clear == nil ? [] : agents?.clearable ?? []
         let now = self.now()
         if let message = self.centeredMessage(fitting: layout.usage.size) {
             self.drawCenteredMessage(message, in: layout.usage)
@@ -1106,6 +1187,7 @@ enum DockUsageToolTipPart: Equatable {
     case more(Int)
     case pauseButton
     case resumeButton
+    case clearButton
 }
 
 extension DockUsageContentView: NSViewToolTipOwner {

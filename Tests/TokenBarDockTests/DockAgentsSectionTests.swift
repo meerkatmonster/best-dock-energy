@@ -239,14 +239,14 @@ struct DockAgentsSectionTests {
     }
 
     @Test
-    func `side Docks keep the active count above the attention rows`() throws {
+    func `side Docks keep the active count above the attention rows, under Clear when some ended badly`() throws {
         let three = Self.busy + [Self.agent(.claude, .failed, workspace: "Gamma Workspace")]
         #expect(try self.rows(edge: .left, Self.summary()) == [.active, .peak])
         #expect(try self.rows(edge: .left, Self.summary(attention: [Self.busy[0]]))
             == [.active, .peak, .attention(0)])
         #expect(try self.rows(edge: .left, Self.summary(attention: Self.busy))
             == [.active, .attention(0), .attention(1)])
-        #expect(try self.rows(edge: .left, Self.summary(attention: three)) == [.active, .attention(0), .more(2)])
+        #expect(try self.rows(edge: .left, Self.summary(attention: three)) == [.clear, .active, .attention(0)])
     }
 
     @Test

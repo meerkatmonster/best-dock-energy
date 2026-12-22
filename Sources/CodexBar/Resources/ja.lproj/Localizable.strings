@@ -3213,3 +3213,8 @@
 "dock_welcome_later" = "「許可」を選ぶと、macOSが確認を求めます。あとから設定→Dockで許可することもできます。";
 "dock_welcome_allow" = "許可";
 "dock_welcome_not_now" = "今はしない";
+"dock_agents_clear_button" = "消去";
+"dock_agents_clear_failed" = "失敗をすべて消去 (%d)";
+"dock_agents_clear_failed_stopped" = "失敗と停止をすべて消去 (%d)";
+"dock_agents_clear_stopped" = "停止をすべて消去 (%d)";
+"dock_agents_clear_tip" = "Orca の一覧には残ります。エージェントが再び失敗または停止すると、また表示されます。";

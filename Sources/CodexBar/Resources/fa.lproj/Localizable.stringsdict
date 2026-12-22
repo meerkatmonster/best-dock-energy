@@ -333,5 +333,21 @@
       <string>%d عامل منتظر شما هستند</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>%d عامل پاک شد</string>
+      <key>other</key>
+      <string>%d عامل پاک شد</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

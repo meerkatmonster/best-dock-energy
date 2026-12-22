@@ -3203,3 +3203,8 @@
 "dock_welcome_later" = "如果选择“允许”，macOS 会请你确认。你也可以稍后在“设置”→ Dock 中操作。";
 "dock_welcome_allow" = "允许";
 "dock_welcome_not_now" = "以后再说";
+"dock_agents_clear_button" = "清除";
+"dock_agents_clear_failed" = "清除所有失败（%d）";
+"dock_agents_clear_failed_stopped" = "清除所有失败和已停止（%d）";
+"dock_agents_clear_stopped" = "清除所有已停止（%d）";
+"dock_agents_clear_tip" = "Orca 仍会列出它们。代理再次失败或停止时会重新显示。";

@@ -327,6 +327,8 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar/TokenBarDockReaderHelper.swift` | Runs this executable as the Dock reader helper when started with `--tokenbar-dock-reader`, and names it as the helper the panels may start. |
 | `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift`, `DockWelcome.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
 | `Sources/TokenBarDock/DockAttention.swift` | The attention highlight: which summaries trigger it, what it draws for each display setting, its one fade, and its VoiceOver sentence. |
+| `Sources/TokenBarDock/OrcaClearedAgents.swift` | Which failed and stopped agents the user cleared: matching, forgetting and saving them. |
+| `Sources/TokenBarDock/DockAgentsClear.swift` | The AGENTS section's Clear control: where it goes, how it is drawn, and its words. |
 | `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
 | `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
@@ -920,7 +922,7 @@ group container.
 | What | Where |
 | --- | --- |
 | The app | `/Applications/Best Dock Energy.app` |
-| Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist`; run `defaults delete io.github.meerkatmonster.BestDockEnergy` so the preferences daemon forgets them too |
+| Settings, and which failed agents you cleared | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist`; run `defaults delete io.github.meerkatmonster.BestDockEnergy` so the preferences daemon forgets them too |
 | Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`*.unreadable.json` is a history file that could not be read whole; `paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
@@ -1251,6 +1253,43 @@ instead; needs-you wins when both are present. It follows what the section shows
 - **VoiceOver** hears "Orca: 2 need you" (or "Orca: 1 needs attention") once each time the highlight rises, at
   medium priority; a growing list does not repeat it.
 - Switching the setting off removes the highlight and the announcement; the section's rows are unchanged.
+- Clearing the failed and stopped agents (next) ends the rose highlight.
+
+**Clearing failed and stopped agents.** Best Dock Energy has no way to mark an agent as read in Orca, so it remembers
+what you cleared itself (`OrcaClearedAgents`) and Orca goes on listing it. `TokenBarAgentsController.clear(_:)` marks
+those agents as looked at in its copy of each reading, so the highlight, rows, "+N more", badge, hover and VoiceOver
+text and the menu all leave them out together; active counts and the peak are untouched, and an agent waiting for you
+is never cleared. There are three ways, each clearing exactly the agents it was showing, with no confirmation:
+
+- **Clear** in the AGENTS section, while failed or stopped agents show and agents run. In a full section it sits in the
+  header beside the pause glyph where the word fits there, and the header's active count gives way to it. Everywhere
+  else it takes the section's first row: the active count moves to the second row, or stays in the header while an
+  agent that needs you has the second row (then "+40" beside Clear counts the rest), and the peak is left to the hover
+  text and menu. A narrow section keeps its attention dot. The word is not scaled down with the panel: at 33 pt icons
+  "Clear" is 8 pt. Where a language's word does not fit even at 5.5 pt (such as German at 33 pt), a cross
+  stands in, with the words in its tooltip. It is there in every language at every panel width of 3 icons or more,
+  from 21 pt icons on a bottom Dock and 27 pt on a side Dock; smaller Docks and badges (1 or 2 icons) have the menu.
+  A mouse press clears what was drawn when the button went down, so an agent that fails in between is not cleared
+  unseen, and releasing the mouse off the control cancels it. Its fills are Resume's, so the word stays readable over a
+  light wallpaper; Increase Contrast adds an outline.
+- **Clear All Failed (7)** in the Agents menu, under "Failed or Stopped" ("Clear All Failed and Stopped (7)" or "Clear
+  All Stopped (2)" as they apply). Choosing it closes the menu, like any command.
+- The same command as a VoiceOver action on the panel, at every size. Every way announces "Cleared 7 agents".
+
+What is remembered is the agent, its state and when that state began, so the same agent failing again (a later time)
+alerts again. An earlier time is the same run listed from another pane, and stays cleared; so does a terminal agent
+without a session ID whose pane is parked, because its pane key is remembered too. Without a time from Orca an agent
+stays cleared until it is seen in another state. Entries are forgotten only on a complete reading from the current
+poll, never on a partial, held-over or failed one: at once when the agent is there and has moved on, and 7 to 8 days
+after it was last seen when it is missing, because Orca can leave agents out for a moment while it restarts. The
+last-seen time is brought up to date once a day, so polls do not write to defaults. Entries are saved as JSON in the
+app's defaults under `tokenBarDockClearedOrcaAgents`: truncated SHA-256 hashes of Orca's agent ID and pane key, the
+state and the two times, never a name, at most 1000, oldest dropped first. Damaged data counts as nothing
+cleared. To see everything again, quit the app and run
+`defaults delete io.github.meerkatmonster.BestDockEnergy tokenBarDockClearedOrcaAgents`.
+
+`TOKENBAR_CLEAR_STILLS=<folder> Scripts/tokenbar_dock_test.sh --filter DockAgentsClearTests` saves stills of the
+control at several sizes without opening a window (flat fills stand in for the glass and the glow).
 
 `swift run --disable-sandbox TokenBarDockDemo --agents busy` shows it (`--agents ended` for rose, `--no-attention`
 for off, `--a11y increase-contrast,reduce-transparency,reduce-motion` to preview those settings), and
@@ -1296,7 +1335,8 @@ print as `<folder>` in any log or description.
 
 **The Agents menu** (click the AGENTS section) lists, in this order: the counts and peak (the peak alone while
 paused, because Orca still counts paused agents as working, as in the hover text); agents that need you
-(approvals first, then questions, longest-waiting first); failed or stopped agents you have not looked at in Orca;
+(approvals first, then questions, longest-waiting first); failed or stopped agents you have not looked at in Orca or
+cleared, led by Clear All Failed (see above);
 a Working submenu grouped by workspace; a **Finished, Not Opened Yet** submenu of agents that finished and that you
 have not looked at in Orca (newest first, without orchestration workers; it never changes the panel's highlight);
 a **Using This Mac Most** submenu with each agent's CPU and memory, busiest first (measured when the menu opens, a

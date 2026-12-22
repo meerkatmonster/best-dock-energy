@@ -3210,3 +3210,8 @@
 "dock_welcome_later" = "Als je ‘Sta toe’ kiest, vraagt macOS om bevestiging. Je kunt dit ook later doen via Instellingen → Dock.";
 "dock_welcome_allow" = "Sta toe";
 "dock_welcome_not_now" = "Niet nu";
+"dock_agents_clear_button" = "Wis";
+"dock_agents_clear_failed" = "Wis alle mislukte (%d)";
+"dock_agents_clear_failed_stopped" = "Wis alle mislukte en gestopte (%d)";
+"dock_agents_clear_stopped" = "Wis alle gestopte (%d)";
+"dock_agents_clear_tip" = "Orca toont ze nog steeds. Een agent die opnieuw mislukt of stopt, verschijnt opnieuw.";

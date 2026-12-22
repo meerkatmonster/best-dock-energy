@@ -75,6 +75,8 @@ public struct OrcaAgent: Sendable, Equatable, Identifiable, Codable {
     /// True for an orchestration worker supervised by a coordinator agent. Workers count as agents.
     public var isOrchestrationWorker: Bool
     public var workspace: OrcaWorkspaceRef
+    /// For a terminal agent without a session ID, the ID it has while its pane is parked, when known.
+    public var paneID: String?
 
     public init(
         id: String,
@@ -322,11 +324,23 @@ public protocol OrcaAgentFeeding: AnyObject {
 
 /// Which part of the usage panel's AGENTS section a click landed on. The panel reports it through
 /// `DockPanelController.onAgentsClick`; a click anywhere else keeps opening the usage menu.
-public enum DockAgentsHitTarget: Sendable, Equatable {
+public enum DockAgentsHitTarget: Sendable, Equatable, CustomStringConvertible {
     /// The section body, or the compact badge: opens the Agents menu.
     case agents
     /// The pause glyph in the section header: opens the pause menu.
     case pauseButton
     /// The Resume control shown while paused: resumes at once, without a menu.
     case resumeButton
+    /// The Clear control, with the failed and stopped agents it was showing: clears exactly those, without a menu.
+    case clearButton([OrcaAgent])
+
+    /// For the click trace: never the agents themselves.
+    public var description: String {
+        switch self {
+        case .agents: "agents"
+        case .pauseButton: "pauseButton"
+        case .resumeButton: "resumeButton"
+        case .clearButton: "clearButton"
+        }
+    }
 }

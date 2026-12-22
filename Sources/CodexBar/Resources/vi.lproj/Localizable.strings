@@ -3214,3 +3214,8 @@
 "dock_welcome_later" = "Nếu bạn chọn “Cho phép”, macOS sẽ yêu cầu xác nhận. Bạn cũng có thể làm việc này sau trong Cài đặt → Dock.";
 "dock_welcome_allow" = "Cho phép";
 "dock_welcome_not_now" = "Để sau";
+"dock_agents_clear_button" = "Ẩn";
+"dock_agents_clear_failed" = "Ẩn tất cả lỗi (%d)";
+"dock_agents_clear_failed_stopped" = "Ẩn tất cả lỗi và đã dừng (%d)";
+"dock_agents_clear_stopped" = "Ẩn tất cả đã dừng (%d)";
+"dock_agents_clear_tip" = "Orca vẫn liệt kê chúng. Tác tử lỗi hoặc dừng lần nữa sẽ hiện lại.";

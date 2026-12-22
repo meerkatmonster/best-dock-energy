@@ -333,5 +333,21 @@
       <string>%d agents wachten op je</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>%d agent gewist</string>
+      <key>other</key>
+      <string>%d agents gewist</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

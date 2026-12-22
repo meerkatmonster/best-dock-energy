@@ -187,9 +187,12 @@ struct TokenBarAgentsControllerTests {
         var menus: [NSMenu] = []
         /// True leaves each menu "open" until the test closes it, as a user would by choosing or dismissing.
         var keepsMenusOpen = false
+        /// Runs while the menu is up, before `popUp` returns.
+        var whileOpen: ((NSMenu) -> Void)?
 
         func popUp(menu: NSMenu) -> DockMenuPopUpResult {
             self.menus.append(menu)
+            self.whileOpen?(menu)
             return DockMenuPopUpResult(
                 shown: self.keepsMenusOpen, choseItem: false, inputEvents: 0, itemChanges: 0, duration: 0)
         }
@@ -227,6 +230,7 @@ struct TokenBarAgentsControllerTests {
         var resumesAfterLostHelper = false
         var waitAlerts: [(alert: OrcaWaitAlerts.Alert, isCurrent: @MainActor () -> Bool)] = []
         let power = FakePower()
+        var clearedDefaults: UserDefaults?
         let workspaces = OrcaWorkspaceDirectory()
         lazy var controller = TokenBarAgentsController(
             feed: self.feed,
@@ -256,7 +260,8 @@ struct TokenBarAgentsControllerTests {
                 return self.resumesAfterLostHelper
             },
             postWaitAlert: { [unowned self] alert, isCurrent in self.waitAlerts.append((alert, isCurrent)) },
-            awake: self.power.environment)
+            awake: self.power.environment,
+            clearedDefaults: self.clearedDefaults)
 
         init(engine: FakeEngine = FakeEngine()) {
             self.engine = engine

@@ -3217,3 +3217,8 @@
 "dock_welcome_later" = "Se scegli «Consenti», macOS ti chiede di confermare. Puoi farlo anche più tardi in Impostazioni → Dock.";
 "dock_welcome_allow" = "Consenti";
 "dock_welcome_not_now" = "Non ora";
+"dock_agents_clear_button" = "Nascondi";
+"dock_agents_clear_failed" = "Nascondi tutti i falliti (%d)";
+"dock_agents_clear_failed_stopped" = "Nascondi tutti i falliti e fermati (%d)";
+"dock_agents_clear_stopped" = "Nascondi tutti i fermati (%d)";
+"dock_agents_clear_tip" = "Orca li elenca ancora. Un agente che fallisce o si ferma di nuovo ricompare.";
