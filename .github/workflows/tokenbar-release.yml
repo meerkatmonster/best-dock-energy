@@ -48,7 +48,7 @@ jobs:
         env:
           TOKENBAR_SIGNING_P12: ${{ secrets.TOKENBAR_SIGNING_P12 }}
           TOKENBAR_SIGNING_P12_PASSWORD: ${{ secrets.TOKENBAR_SIGNING_P12_PASSWORD }}
-          TOKENBAR_SIGNING_IDENTITY: ${{ vars.TOKENBAR_SIGNING_IDENTITY }}
+          TOKENBAR_SIGNING_IDENTITY: ${{ secrets.TOKENBAR_SIGNING_IDENTITY }}
           TOKENBAR_RELEASE_RUNNER: ${{ vars.TOKENBAR_RELEASE_RUNNER }}
           TOKENBAR_ASC_KEY_ID: ${{ secrets.TOKENBAR_ASC_KEY_ID }}
           TOKENBAR_ASC_ISSUER_ID: ${{ secrets.TOKENBAR_ASC_ISSUER_ID }}
@@ -98,7 +98,7 @@ jobs:
         env:
           TOKENBAR_SIGNING_P12: ${{ secrets.TOKENBAR_SIGNING_P12 }}
           TOKENBAR_SIGNING_P12_PASSWORD: ${{ secrets.TOKENBAR_SIGNING_P12_PASSWORD }}
-          TOKENBAR_SIGNING_IDENTITY: ${{ vars.TOKENBAR_SIGNING_IDENTITY }}
+          TOKENBAR_SIGNING_IDENTITY: ${{ secrets.TOKENBAR_SIGNING_IDENTITY }}
           TOKENBAR_RELEASE_RUNNER: ${{ vars.TOKENBAR_RELEASE_RUNNER }}
           TOKENBAR_ASC_KEY_ID: ${{ secrets.TOKENBAR_ASC_KEY_ID }}
           TOKENBAR_ASC_ISSUER_ID: ${{ secrets.TOKENBAR_ASC_ISSUER_ID }}
@@ -107,7 +107,7 @@ jobs:
       - name: Build universal Best Dock Energy, notarize, and verify
         env:
           ARCHES: arm64 x86_64
-          TOKENBAR_IDENTITY: ${{ vars.TOKENBAR_SIGNING_IDENTITY }}
+          TOKENBAR_IDENTITY: ${{ secrets.TOKENBAR_SIGNING_IDENTITY }}
           TOKENBAR_NOTARIZE: '1'
           TOKENBAR_NOTARY_PROFILE: tokenbar-ci
           TOKENBAR_DMG: '1'
