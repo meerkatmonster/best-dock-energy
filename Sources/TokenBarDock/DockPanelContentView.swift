@@ -37,7 +37,7 @@ class DockPanelContentView: NSView {
         didSet { if self.isHovered != oldValue { self.needsDisplay = true } }
     }
 
-    private var isPressed = false {
+    private(set) var isPressed = false {
         didSet { if self.isPressed != oldValue { self.needsDisplay = true } }
     }
 

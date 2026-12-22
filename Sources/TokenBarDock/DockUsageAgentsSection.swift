@@ -244,6 +244,9 @@ struct DockAgentsSectionLayout: Equatable {
     /// The Resume control, and where a click on it may land.
     var resume: CGRect?
     var resumeHitRect: CGRect?
+    /// The Clear control in the header, and where a click on it may land. See `placeClear`.
+    var clear: CGRect?
+    var clearHitRect: CGRect?
 
     /// Two rows beside the halves; three on a side Dock, which has height to spare but no width for counts in
     /// the header. A narrow side section takes the third row only while paused, for the time.
@@ -542,10 +545,14 @@ extension DockUsageContentView {
     {
         let scale = self.metrics.scale
         let origin = CGPoint(x: header.minX, y: header.minY)
-        let trailing = inner.glyph.map { $0.minX - 3 * scale } ?? header.maxX
+        let trailing = (inner.clear ?? inner.glyph).map { $0.minX - 3 * scale } ?? header.maxX
 
         if let glyph = inner.glyph {
             self.drawHeaderGlyph(in: glyph, isHovered: self.hoveredAgentsTarget == .pauseButton)
+        }
+
+        if let clear = inner.clear {
+            self.drawClearControl(in: clear)
         }
 
         if case .paused = summary.pause {

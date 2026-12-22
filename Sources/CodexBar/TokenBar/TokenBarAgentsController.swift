@@ -89,7 +89,11 @@ final class TokenBarAgentsController {
     /// Runs work after menus close: the run loop in the app, a task in tests.
     private let scheduleAfterMenus: @MainActor (@escaping @MainActor () -> Void) -> Void
 
+    /// The latest reading, with the agents the user cleared marked as looked at.
     private(set) var snapshot: OrcaAgentsSnapshot?
+    /// The failed and stopped agents the user cleared, and where they are remembered; nil keeps them in memory only.
+    private var cleared: OrcaClearedAgents
+    private let clearedDefaults: UserDefaults?
     /// What stands behind `snapshot`, for feeds that say.
     private(set) var reading: OrcaAgentMonitor.Reading = .none
     /// False in a build without the crash helper, where the engine refuses to pause; the pause menu says why.
@@ -153,8 +157,11 @@ final class TokenBarAgentsController {
         askAfterQuitProblem: @escaping @MainActor (QuitProblem) -> Bool = TokenBarAgentsController.runQuitProblemAlert,
         scheduleAfterMenus: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = TokenBarAgentsController
             .performOnRunLoop,
-        showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert)
+        showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert,
+        clearedDefaults: UserDefaults? = nil)
     {
+        self.clearedDefaults = clearedDefaults
+        self.cleared = clearedDefaults.map(OrcaClearedAgents.load(from:)) ?? OrcaClearedAgents()
         self.feed = feed
         self.engine = engine
         self.workspaces = workspaces
@@ -261,9 +268,10 @@ final class TokenBarAgentsController {
     func receive(_ snapshot: OrcaAgentsSnapshot, peak: OrcaAgentsPeak) {
         guard self.isFeedRunning else { return }
         let orcaWasRunning = self.snapshot.map { Self.isOrcaRunning($0.status) } ?? false
-        self.snapshot = snapshot
         self.peak = peak
         self.reading = (self.feed as? OrcaAgentReadingProviding)?.reading ?? .none
+        self.pruneCleared(against: snapshot)
+        self.snapshot = self.cleared.applied(to: snapshot)
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
         self.onChange()
@@ -321,7 +329,34 @@ final class TokenBarAgentsController {
         case .agents: self.presentAgentsMenu()
         case .pauseButton: self.presentPauseMenu()
         case .resumeButton: self.resumeAll()
+        case let .clearButton(agents): self.clear(agents)
         }
+    }
+
+    // MARK: - Clearing failed agents
+
+    /// Stops showing `agents`, the failed and stopped ones a control was showing when it was used. Nothing is sent to
+    /// Orca. One that has ended again since then is a new event and keeps showing.
+    func clear(_ agents: [OrcaAgent]) {
+        let count = self.cleared.clear(agents)
+        guard count > 0 else { return }
+        self.saveCleared()
+        self.snapshot = self.snapshot.map(self.cleared.applied(to:))
+        self.refreshOpenAgentsMenu()
+        self.onChange()
+        self.announce(DockAgentsText.plural("dock_agents_cleared_count", count: count))
+    }
+
+    /// Forgets cleared agents that are gone or have moved on, going only by a complete reading of this poll.
+    private func pruneCleared(against snapshot: OrcaAgentsSnapshot) {
+        guard self.reading.isComplete, !self.reading.isHeldOver, self.reading.failure == nil else { return }
+        let before = self.cleared
+        self.cleared.prune(against: snapshot)
+        if self.cleared != before { self.saveCleared() }
+    }
+
+    private func saveCleared() {
+        self.clearedDefaults.map(self.cleared.save(to:))
     }
 
     // MARK: - Agents menu
@@ -417,6 +452,9 @@ final class TokenBarAgentsController {
             },
             openSettings: { [weak self] in
                 self?.openSettings()
+            },
+            clearEnded: { [weak self] agents in
+                self?.clear(agents)
             })
     }
 

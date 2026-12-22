@@ -3309,3 +3309,8 @@
 "tokenbar_codex_install_detail" = "Chưa cài Codex CLI. Cài từ https://github.com/openai/codex, chạy codex một lần để đăng nhập, rồi làm mới.";
 "dock_temp_show_title" = "Hiện nhiệt độ CPU (dùng giao diện macOS không được công bố)";
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
+"dock_agents_clear_button" = "Xóa";
+"dock_agents_clear_failed" = "Xóa tất cả lỗi (%d)";
+"dock_agents_clear_failed_stopped" = "Xóa tất cả lỗi và đã dừng (%d)";
+"dock_agents_clear_stopped" = "Xóa tất cả đã dừng (%d)";
+"dock_agents_clear_tip" = "Orca vẫn liệt kê chúng. Tác tử lỗi hoặc dừng lần nữa sẽ hiện lại.";

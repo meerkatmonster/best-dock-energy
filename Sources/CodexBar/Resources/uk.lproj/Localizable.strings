@@ -3309,3 +3309,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI не встановлено. Установіть його з https://github.com/openai/codex, запустіть codex один раз для входу, а потім оновіть.";
 "dock_temp_show_title" = "Показувати температуру процесора (використовує недокументований інтерфейс macOS)";
 "dock_temp_show_subtitle" = "Поки вимкнено, датчики температури не зчитуються.";
+"dock_agents_clear_button" = "Прибрати";
+"dock_agents_clear_failed" = "Прибрати всі зі збоєм (%d)";
+"dock_agents_clear_failed_stopped" = "Прибрати всі зі збоєм і зупинені (%d)";
+"dock_agents_clear_stopped" = "Прибрати всі зупинені (%d)";
+"dock_agents_clear_tip" = "Orca й далі показує їх. Якщо агент знову дасть збій або зупиниться, він з’явиться знову.";

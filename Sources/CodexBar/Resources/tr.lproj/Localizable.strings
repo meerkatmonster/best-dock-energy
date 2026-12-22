@@ -3311,3 +3311,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI yüklü değil. https://github.com/openai/codex adresinden yükleyin, oturum açmak için codex komutunu bir kez çalıştırın, sonra yenileyin.";
 "dock_temp_show_title" = "CPU sıcaklığını göster (belgelenmemiş bir macOS arayüzü kullanır)";
 "dock_temp_show_subtitle" = "Bu kapalıyken sıcaklık sensörleri okunmaz.";
+"dock_agents_clear_button" = "Temizle";
+"dock_agents_clear_failed" = "Tüm başarısızları temizle (%d)";
+"dock_agents_clear_failed_stopped" = "Tüm başarısız ve durdurulanları temizle (%d)";
+"dock_agents_clear_stopped" = "Tüm durdurulanları temizle (%d)";
+"dock_agents_clear_tip" = "Orca bunları listelemeye devam eder. Yeniden başarısız olan veya duran bir ajan yine görünür.";

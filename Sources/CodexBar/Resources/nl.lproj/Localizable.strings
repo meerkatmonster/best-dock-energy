@@ -3305,3 +3305,8 @@
 "tokenbar_codex_install_detail" = "De Codex CLI is niet geïnstalleerd. Installeer die via https://github.com/openai/codex, voer codex eenmaal uit om in te loggen en ververs daarna.";
 "dock_temp_show_title" = "CPU-temperatuur tonen (gebruikt een niet-gedocumenteerde macOS-interface)";
 "dock_temp_show_subtitle" = "Zolang dit uit staat, worden de temperatuursensoren niet gelezen.";
+"dock_agents_clear_button" = "Wis";
+"dock_agents_clear_failed" = "Wis alle mislukte (%d)";
+"dock_agents_clear_failed_stopped" = "Wis alle mislukte en gestopte (%d)";
+"dock_agents_clear_stopped" = "Wis alle gestopte (%d)";
+"dock_agents_clear_tip" = "Orca toont ze nog steeds. Een agent die opnieuw mislukt of stopt, verschijnt opnieuw.";

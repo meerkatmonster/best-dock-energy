@@ -3307,3 +3307,8 @@
 "tokenbar_codex_install_detail" = "A CLI de Codex non está instalada. Instálaa desde https://github.com/openai/codex, executa codex unha vez para iniciar sesión e despois actualiza.";
 "dock_temp_show_title" = "Mostrar a temperatura da CPU (usa unha interface de macOS non documentada)";
 "dock_temp_show_subtitle" = "Mentres estea desactivado, non se len os sensores de temperatura.";
+"dock_agents_clear_button" = "Limpar";
+"dock_agents_clear_failed" = "Limpar todos os fallados (%d)";
+"dock_agents_clear_failed_stopped" = "Limpar todos os fallados e detidos (%d)";
+"dock_agents_clear_stopped" = "Limpar todos os detidos (%d)";
+"dock_agents_clear_tip" = "Orca segue a mostralos. Se un axente volve fallar ou deterse, aparecerá de novo.";

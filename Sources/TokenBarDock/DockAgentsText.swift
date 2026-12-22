@@ -281,6 +281,13 @@ public enum DockAgentsText {
         "dock_agents_pause_error_title": "Agents were not paused",
         "dock_agents_pause_no_helper": "This build has no safety helper, so it cannot pause agents. "
             + "Package Best Dock Energy to use Pause All Agents.",
+
+        // Clearing failed and stopped agents
+        "dock_agents_clear_button": "Clear",
+        "dock_agents_clear_failed": "Clear All Failed (%d)",
+        "dock_agents_clear_failed_stopped": "Clear All Failed and Stopped (%d)",
+        "dock_agents_clear_stopped": "Clear All Stopped (%d)",
+        "dock_agents_clear_tip": "Orca still lists them. An agent that fails or stops again shows again.",
     ]
 
     /// Count phrases, in English: the singular and the general form. The count is the only argument; the app's
@@ -303,5 +310,6 @@ public enum DockAgentsText {
             "%d agent is mid-reply: its current reply may end with an error after resuming and need another prompt.",
             "%d agents are mid-reply: their current replies may end with an error after resuming and need another "
                 + "prompt."),
+        "dock_agents_cleared_count": ("Cleared %d agent", "Cleared %d agents"),
     ]
 }

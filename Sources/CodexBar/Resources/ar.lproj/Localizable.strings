@@ -3312,3 +3312,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI غير مثبّت. ثبّته من https://github.com/openai/codex، وشغّل codex مرة واحدة لتسجيل الدخول، ثم حدّث.";
 "dock_temp_show_title" = "إظهار حرارة المعالج (يستخدم واجهة macOS غير موثّقة)";
 "dock_temp_show_subtitle" = "عند إيقاف هذا الخيار لا تُقرأ حساسات الحرارة.";
+"dock_agents_clear_button" = "مسح";
+"dock_agents_clear_failed" = "مسح كل الفاشلة (%d)";
+"dock_agents_clear_failed_stopped" = "مسح كل الفاشلة والمتوقفة (%d)";
+"dock_agents_clear_stopped" = "مسح كل المتوقفة (%d)";
+"dock_agents_clear_tip" = "لا يزال Orca يعرضها. ويظهر الوكيل مجددًا إذا فشل أو توقف مرة أخرى.";

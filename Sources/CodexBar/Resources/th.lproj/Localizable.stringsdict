@@ -283,5 +283,19 @@
       <string>มีผู้ให้บริการอีก %d รายในเมนูการใช้งาน</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>other</key>
+      <string>ล้างเอเจนต์แล้ว %d ตัว</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

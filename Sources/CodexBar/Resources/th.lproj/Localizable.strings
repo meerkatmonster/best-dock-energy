@@ -3310,3 +3310,8 @@
 "tokenbar_codex_install_detail" = "ยังไม่ได้ติดตั้ง Codex CLI ติดตั้งจาก https://github.com/openai/codex เรียกใช้ codex หนึ่งครั้งเพื่อลงชื่อเข้าใช้ แล้วรีเฟรช";
 "dock_temp_show_title" = "แสดงอุณหภูมิ CPU (ใช้อินเทอร์เฟซของ macOS ที่ไม่มีเอกสารเผยแพร่)";
 "dock_temp_show_subtitle" = "เมื่อปิดอยู่ จะไม่มีการอ่านเซ็นเซอร์อุณหภูมิ";
+"dock_agents_clear_button" = "ล้าง";
+"dock_agents_clear_failed" = "ล้างที่ล้มเหลวทั้งหมด (%d)";
+"dock_agents_clear_failed_stopped" = "ล้างที่ล้มเหลวและหยุดทั้งหมด (%d)";
+"dock_agents_clear_stopped" = "ล้างที่หยุดทั้งหมด (%d)";
+"dock_agents_clear_tip" = "Orca ยังคงแสดงรายการเหล่านี้ เอเจนต์ที่ล้มเหลวหรือหยุดอีกครั้งจะแสดงขึ้นใหม่";

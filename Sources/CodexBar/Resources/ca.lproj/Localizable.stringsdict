@@ -317,5 +317,21 @@
       <string>%d proveïdors més al menú d’ús</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>S’ha netejat %d agent</string>
+      <key>other</key>
+      <string>S’han netejat %d agents</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

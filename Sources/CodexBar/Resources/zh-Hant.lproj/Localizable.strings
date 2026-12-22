@@ -3286,3 +3286,8 @@
 "tokenbar_codex_install_detail" = "尚未安裝 Codex CLI。請從 https://github.com/openai/codex 安裝，執行一次 codex 登入，然後重新整理。";
 "dock_temp_show_title" = "顯示 CPU 溫度（使用未公開的 macOS 介面）";
 "dock_temp_show_subtitle" = "關閉時不會讀取溫度感測器。";
+"dock_agents_clear_button" = "清除";
+"dock_agents_clear_failed" = "清除所有失敗（%d）";
+"dock_agents_clear_failed_stopped" = "清除所有失敗和已停止（%d）";
+"dock_agents_clear_stopped" = "清除所有已停止（%d）";
+"dock_agents_clear_tip" = "Orca 仍會列出它們。代理再次失敗或停止時會重新顯示。";

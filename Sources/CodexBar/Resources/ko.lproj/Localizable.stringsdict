@@ -283,5 +283,19 @@
       <string>사용량 메뉴에 제공업체 %d개 더 있음</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>other</key>
+      <string>에이전트 %d개를 지웠습니다</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

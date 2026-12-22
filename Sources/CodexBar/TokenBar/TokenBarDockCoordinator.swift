@@ -558,7 +558,8 @@ final class TokenBarDockCoordinator {
             },
             setShowsAgents: { [dockSettings] in dockSettings.showsOrcaAgents = $0 },
             openSettings: { [weak self] in self?.openSettings() },
-            onChange: { [weak self] in self?.scheduleUsageRefresh() })
+            onChange: { [weak self] in self?.scheduleUsageRefresh() },
+            clearedDefaults: self.defaults)
     }
 
     /// The app's quit path asks here first: nil lets the quit go on.

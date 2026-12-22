@@ -377,6 +377,7 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
         case .agents: "Orca Agents"
         case .pauseButton: "Pause All Agents (demo)"
         case .resumeButton: "Resume All Agents (demo)"
+        case .clearButton: "Clear Failed Agents (demo)"
         }
         menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         menu.addItem(.separator())

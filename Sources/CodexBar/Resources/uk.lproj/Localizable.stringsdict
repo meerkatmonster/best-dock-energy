@@ -397,5 +397,25 @@
       <string>Ще %d провайдера у меню використання</string>
     </dict>
   </dict>
+  <key>dock_agents_cleared_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>Прибрано %d агента</string>
+      <key>few</key>
+      <string>Прибрано %d агентів</string>
+      <key>many</key>
+      <string>Прибрано %d агентів</string>
+      <key>other</key>
+      <string>Прибрано %d агента</string>
+    </dict>
+  </dict>
 </dict>
 </plist>
