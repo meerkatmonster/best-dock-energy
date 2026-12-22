@@ -208,6 +208,48 @@ struct AgentPauseHelperIntegrationTests {
         #expect(store.isHelperRunning() == false)
     }
 
+    /// Its owner is alive the whole time: only the folder goes.
+    @Test
+    func `the helper resumes a frozen tree when the pause folder is deleted`() async throws {
+        let tree = try AgentPauseIntegrationTests.startThrowawayTree()
+        defer { tree.cleanUp() }
+        let (standIn, owner) = try Self.standIn()
+        defer { standIn.terminate() }
+        let directory = pauseTestDirectory("helper-lost")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = PauseJournalStore(directory: directory)
+        let engine = AgentPauseEngine(
+            store: store,
+            inspector: SystemAgentProcessInspector(),
+            finder: tree.finder,
+            signals: KillSignalSender(),
+            clock: SystemAgentPauseClock(),
+            helper: BundledPauseHelperLauncher(executable: Self.helperURL),
+            boot: { KernelProcessTable.bootSession() },
+            measureInterval: 0.1,
+            ownIdentity: owner.identity)
+        #expect(try await engine.pause(engine.plan(), duration: .untilResumed).isPaused)
+        #expect(AgentPauseIntegrationTests.waitForState(tree.members, stopped: true))
+        let helper = try #require(store.readAcknowledgement()?.helper)
+        // The helper reads the journal every quarter second.
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+
+        // Damaged files alone resume nothing while the owner lives.
+        for url in [store.journalURL, store.backupURL] {
+            try Data("{".utf8).write(to: url)
+        }
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        #expect(AgentPauseIntegrationTests.waitForState(tree.members, stopped: true))
+
+        try FileManager.default.removeItem(at: directory)
+        #expect(AgentPauseIntegrationTests.waitForState(tree.members, stopped: false))
+        for _ in 0..<50 where LiveProcessLookup().isAlive(helper, uid: getuid()) {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        #expect(!LiveProcessLookup().isAlive(helper, uid: getuid()))
+        #expect(await engine.currentState() == .running)
+    }
+
     /// A copy of `/bin/sleep`, signed afresh so that each identifier is an identity of its own, as an app to move.
     private static func app(at url: URL, identifier: String) throws {
         try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: url)

@@ -20,6 +20,8 @@ import TokenBarPauseKit
 //   4. Trees are re-enumerated until no new process appears, so forks made during the pause are caught.
 // - Resuming: exactly the processes the journal says this feature stopped, deepest first, by identity. The journal is
 //   cleared after a full resume; after a partial one it keeps what is left, so Resume keeps working.
+// - The engine keeps its own copy of the pause it owns. If the journal is deleted or damaged meanwhile, what that copy
+//   says this app stopped, and is still stopped, is resumed from it, so no agent is left frozen without a record.
 // - Timed pauses end by the boot clock (`BootClock`: seconds since boot, including sleep), so neither sleep nor a
 //   wall-clock change shortens or extends them. Checked at least every 15 seconds and straight after wake. Untimed
 //   pauses never resume on their own.
@@ -152,6 +154,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
 
     private var state: AgentPauseState = .running
     private var restored = false
+    /// The pause this app owns, as last written or taken over; nil for a pause another Token Bar owns.
+    private var remembered: PauseJournal?
     /// True when the current `.failed` state is about a journal that may still exist.
     private var failureHasJournal = false
     private var deadlineTask: Task<Void, Never>?
@@ -268,7 +272,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     }
 
     public func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
-        await self.restoreIfNeeded()
+        // Settles a pause that ended, or lost its journal, behind the engine's back.
+        _ = await self.currentState()
+        guard self.remembered == nil else { throw AgentPauseError.alreadyPaused }
         guard let owner = self.ownIdentity, case let .id(bootID) = self.boot() else {
             throw AgentPauseError.journalUnavailable
         }
@@ -336,6 +342,7 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         }
         journal.agentCount = outcome.frozenAgents
         if !outcome.journalFailed { try? self.store.writeJournal(journal) }
+        self.remembered = journal
         self.logger.info("""
         Paused \(outcome.frozenAgents) agents (\(outcome.stopped) processes, \(outcome.failures) failures, \
         \(outcome.rounds) rounds, complete: \(outcome.isComplete))
@@ -358,16 +365,20 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
             lockTimeout: 5,
             boot: self.boot(),
             lookup: self.inspector.processLookup,
-            signals: self.signals)
+            signals: self.signals,
+            remembered: self.remembered)
         switch result {
         case .noJournal:
+            self.remembered = nil
             self.setState(.running)
         case let .resumed(report):
             self.logger.info(
                 "Resumed \(report.resumed) processes (\(report.gone) gone, \(report.kept.count) kept)")
             if report.isComplete {
+                self.remembered = nil
                 self.setState(.running)
             } else {
+                self.remembered?.processes = report.kept
                 self.setFailed(.partialResume, journal: true)
             }
         case .busy:
@@ -383,12 +394,47 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     public func currentState() async -> AgentPauseState {
         await self.restoreIfNeeded()
         // The crash helper or a manual --resume-now may have resumed everything behind our back.
-        let recovering = self.state.isPaused || (self.failureHasJournal && self.isFailed)
-        if recovering, case .absent = self.store.readJournal() {
-            self.scheduleDeadline(nil)
-            self.setState(.running)
+        guard self.state.isPaused || (self.failureHasJournal && self.isFailed) else { return self.state }
+        switch self.store.readJournal() {
+        case .absent:
+            self.settleMissingJournal()
+        case let .journal(journal):
+            // Another Token Bar has the pause now, or it is a different one: this copy must never act on it.
+            if self.remembered != nil, self.remembered?.generation != journal.generation
+                || self.store.readOwner().map({ $0.identity != self.ownIdentity }) ?? false
+            {
+                self.remembered = nil
+            }
+        case .unreadable:
+            break
         }
         return self.state
+    }
+
+    /// The journal is gone. Normally everything was resumed; if this app's pause still holds agents, the file was
+    /// deleted, and they are resumed from the copy in memory. Until that has worked the state stays as it is.
+    private func settleMissingJournal() {
+        if let remembered = self.remembered {
+            let result = PauseRecovery.resumeMissing(
+                remembered,
+                store: self.store,
+                boot: self.boot(),
+                lookup: self.inspector.processLookup,
+                signals: self.signals)
+            switch result {
+            case .noJournal:
+                break
+            case let .resumed(report):
+                self.logger.error("The pause journal disappeared; resumed \(report.resumed) processes from memory")
+                self.remembered?.processes = report.kept
+                guard report.isComplete else { return }
+            case .busy, .superseded, .unreadable, .unavailable:
+                return
+            }
+            self.remembered = nil
+        }
+        self.scheduleDeadline(nil)
+        self.setState(.running)
     }
 
     // MARK: The crash helper while paused
@@ -808,6 +854,7 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         } catch {
             return false
         }
+        self.remembered = current
         if let helper = self.helper,
            await helper.arm(store: self.store, owner: owner, generation: journal.generation)
         {
@@ -875,15 +922,21 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     }
 
     private func checkDeadline() async {
-        guard case let .journal(journal) = self.store.readJournal(), let deadline = journal.deadlineBootSeconds,
+        guard let journal = self.currentJournal(), let deadline = journal.deadlineBootSeconds,
               self.clock.bootSeconds() >= deadline
         else { return }
         await self.deadlineReached(journal.generation)
     }
 
+    /// The journal on disk, or this app's copy of it when the file is missing or damaged.
+    private func currentJournal() -> PauseJournal? {
+        if case let .journal(journal) = self.store.readJournal() { return journal }
+        return self.remembered
+    }
+
     /// Resumes when the journal still describes the timed pause that scheduled this deadline.
     private func deadlineReached(_ generation: String) async {
-        guard case let .journal(journal) = self.store.readJournal(), journal.generation == generation,
+        guard let journal = self.currentJournal(), journal.generation == generation,
               let deadline = journal.deadlineBootSeconds, self.clock.bootSeconds() >= deadline
         else { return }
         self.logger.info("A timed pause ended")

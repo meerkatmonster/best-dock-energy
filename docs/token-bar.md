@@ -928,7 +928,9 @@ the verification tool.
 
 ### Uninstall and where Best Dock Energy keeps data
 
-Quit Best Dock Energy (as above), then remove what you no longer want. If you built it yourself, note its Team ID
+If agents are paused, choose **Resume All Agents** first: deleting the app or its folder while they are frozen can
+leave them frozen. Then quit Best Dock Energy (as above) and remove what you no
+longer want. If you built it yourself, note its Team ID
 before deleting the app (`codesign -dv "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier`): it names the app
 group container.
 
@@ -1461,6 +1463,10 @@ What pausing does and does not free:
   just because the helper is gone.
 - **If Orca quits** while agents are paused, Best Dock Energy resumes them: quitting Orca ends its agents, but a frozen
   process cannot act on that until it is resumed, so it would otherwise sit frozen in memory for nothing.
+- **If the pause folder is deleted or damaged** while agents are paused, Best Dock Energy and the helper each still have
+  the pause in memory. When the folder is gone, whichever notices first resumes the agents this pause froze (the helper
+  looks four times a second); when the journal only cannot be read, they stay paused and Resume works from memory. Only
+  after Keep Paused and Quit does nothing remember them, so resume before you delete anything.
 - **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds.
 
 **Resuming by hand.** Right-click either panel → Resume All Agents; it is there whenever a pause may still hold
@@ -1522,7 +1528,9 @@ never by name:
 
 **Resuming** walks the journal deepest first, so a shared shell resumes after its children, and sends SIGCONT only
 to processes it stopped (or, after a crash mid-batch, pending ones that are stopped now). A process whose lookup
-fails is kept for a retry rather than forgotten.
+fails is kept for a retry rather than forgotten. From a copy in memory (`PauseRecovery.resumeMissing`) the rule is
+stricter: only processes marked stopped, with the same pid, start time, user and boot, that are stopped now, and only
+when no journal or owner record of another pause is on disk. The engine keeps a copy only of a pause its own app owns.
 
 **Process IDs.** macOS has no signal bound to a process identity, so each signal re-reads the pid's start time, user
 and parent just before and just after `kill`, and undoes a stop that reached a reissued pid. Parents stop before

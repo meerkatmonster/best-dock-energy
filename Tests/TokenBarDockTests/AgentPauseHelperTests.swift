@@ -316,3 +316,50 @@ struct PauseOwnerTrustTests {
             helper: Self.other, journal: journal, owner: record, status: trust.status) != nil)
     }
 }
+
+struct PauseMemoryTests {
+    private static func journal(_ generation: String, deadline: Double? = nil) -> PauseJournal {
+        PauseJournal(
+            generation: generation,
+            bootID: "boot",
+            since: Date(timeIntervalSince1970: 1),
+            resumesAt: nil,
+            startedBootSeconds: 0,
+            durationSeconds: deadline,
+            agentCount: 1,
+            processes: [])
+    }
+
+    private static func owner(_ generation: String, keepPaused: Bool = false) -> PauseOwnerRecord {
+        PauseOwnerRecord(pid: 500, startTime: 1, generation: generation, keepPaused: keepPaused)
+    }
+
+    @Test
+    func `the helper goes by its copy while the files cannot be read`() {
+        var memory = PauseMemory(journal: Self.journal("G1"), owner: Self.owner("G1"))
+        _ = memory.reading(
+            journal: .journal(Self.journal("G1", deadline: 900)),
+            owner: Self.owner("G1", keepPaused: true))
+        #expect(!memory.isStandingIn)
+
+        // Damaged: the deadline and the Keep Paused choice still hold.
+        let damaged = memory.reading(journal: .unreadable, owner: nil)
+        #expect(damaged.journal == .present(generation: "G1", deadline: 900))
+        #expect(damaged.owner == Self.owner("G1", keepPaused: true))
+        #expect(memory.isStandingIn)
+
+        // Missing is missing, and a newer pause replaces the copy whole.
+        #expect(memory.reading(journal: .absent, owner: nil).journal == .absent)
+        #expect(!memory.isStandingIn)
+        _ = memory.reading(journal: .journal(Self.journal("G2")), owner: nil)
+        #expect(memory.journal.generation == "G2")
+        #expect(memory.owner == nil)
+    }
+
+    @Test
+    func `a damaged journal of another pause is not mistaken for this one`() {
+        var memory = PauseMemory(journal: Self.journal("G1"), owner: Self.owner("G1"))
+        #expect(memory.reading(journal: .unreadable, owner: Self.owner("G2")).journal == .unreadable)
+        #expect(!memory.isStandingIn)
+    }
+}
