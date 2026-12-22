@@ -41,27 +41,27 @@ public enum OrcaPsParser {
 
     /// Why a reading is incomplete, for diagnostics: counts only, never names, keys or text.
     struct Coverage: Sendable, Equatable {
-        public var worktrees = 0
-        public var readableWorktrees = 0
-        public var worktreesWithAgents = 0
-        public var rawRows = 0
-        public var decodedRows = 0
+        var worktrees = 0
+        var readableWorktrees = 0
+        var worktreesWithAgents = 0
+        var rawRows = 0
+        var decodedRows = 0
         /// Rows dropped that could have been active agents: these are what make the reading incomplete.
-        public var droppedActiveRows = 0
-        public var truncated = false
-        public var totalCount: Int?
+        var droppedActiveRows = 0
+        var truncated = false
+        var totalCount: Int?
 
-        public init() {}
+        init() {}
 
         /// Orca left workspaces out, or some workspace's agent list could not be read.
-        public var isMissingWorkspaces: Bool {
+        var isMissingWorkspaces: Bool {
             self.truncated || self.readableWorktrees < self.worktrees
                 || self.worktreesWithAgents < self.readableWorktrees
                 || self.totalCount.map { $0 > self.worktrees } ?? false
         }
 
         /// What the list left out, workspaces first (they can hide any number of agents); nil when complete.
-        public var gap: OrcaListGap? {
+        var gap: OrcaListGap? {
             if self.isMissingWorkspaces { return .workspaces }
             return self.droppedActiveRows > 0 ? .agents : nil
         }
@@ -185,7 +185,8 @@ public enum OrcaPsParser {
     static func isWorkspacePath(_ path: Substring) -> Bool {
         guard path.hasPrefix("/"), path.count > 1, path.utf8.count <= self.maximumWorktreePathLength,
               !path.unicodeScalars.contains(where: { $0.properties.generalCategory == .control
-                  || $0.properties.generalCategory == .format || $0 == "\u{2028}" || $0 == "\u{2029}" })
+                      || $0.properties.generalCategory == .format || $0 == "\u{2028}" || $0 == "\u{2029}"
+              })
         else { return false }
         let components = path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
         return components.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
@@ -302,8 +303,11 @@ public enum OrcaPsParser {
         }
 
         var all: [String] {
-            [self.session.map { "session:" + $0 }, self.terminal.map { "terminal:" + $0 },
-             self.pane.map { "pane:" + $0 }].compactMap(\.self)
+            [
+                self.session.map { "session:" + $0 },
+                self.terminal.map { "terminal:" + $0 },
+                self.pane.map { "pane:" + $0 },
+            ].compactMap(\.self)
         }
 
         mutating func absorb(_ other: AgentKeys) {
@@ -326,7 +330,9 @@ public enum OrcaPsParser {
             let matches = Set(keys.all.compactMap { self.groupByKey[$0] }).sorted()
             guard let survivor = matches.first, var group = self.groups[survivor] else {
                 self.groups.append((agent, keys))
-                for key in keys.all { self.groupByKey[key] = self.groups.count - 1 }
+                for key in keys.all {
+                    self.groupByKey[key] = self.groups.count - 1
+                }
                 return
             }
             group.agent = OrcaPsParser.merge(group.agent, agent)
@@ -340,8 +346,12 @@ public enum OrcaPsParser {
             }
             group.agent.id = group.keys.preferredID ?? group.agent.id
             self.groups[survivor] = group
-            for key in group.keys.all { self.groupByKey[key] = survivor }
-            for (key, index) in self.groupByKey where matches.contains(index) { self.groupByKey[key] = survivor }
+            for key in group.keys.all {
+                self.groupByKey[key] = survivor
+            }
+            for (key, index) in self.groupByKey where matches.contains(index) {
+                self.groupByKey[key] = survivor
+            }
         }
     }
 

@@ -1,18 +1,18 @@
 import Darwin
 import Foundation
 import Testing
-@testable import TokenBarDock
 import TokenBarPauseKit
+@testable import TokenBarDock
 
 struct AgentPauseSelectionTests {
     @Test
-    func `only verified chat and terminal agents are selected`() {
+    func `only verified chat and terminal agents are selected`() throws {
         let fixture = OrcaFixture.make()
         let trees = fixture.trees()
         let ids = ["201-\(1_700_000_000_000_000 + 201)", "302-\(1_700_000_000_000_000 + 302)"]
         #expect(trees.map(\.id).sorted() == ids)
 
-        let chat = try! #require(trees.first { $0.leader.leader.pid == 201 })
+        let chat = try #require(trees.first { $0.leader.leader.pid == 201 })
         #expect(chat.leader.kind == .claude)
         #expect(!chat.leader.isTerminal)
         #expect(chat.leader.shell == nil)
@@ -20,7 +20,7 @@ struct AgentPauseSelectionTests {
         #expect(chat.members.map(\.process.pid) == [201, 203, 204, 205])
         #expect(chat.members.map(\.role) == [.leader, .member, .member, .member])
 
-        let terminal = try! #require(trees.first { $0.leader.leader.pid == 302 })
+        let terminal = try #require(trees.first { $0.leader.leader.pid == 302 })
         #expect(terminal.leader.kind == .codex)
         #expect(terminal.leader.isTerminal)
         // The shell comes first, so it is stopped first and resumed last. Login is never included.
@@ -97,14 +97,14 @@ struct AgentPauseSelectionTests {
     }
 
     @Test
-    func `an agent started inside another agent's tree belongs to the outer tree`() {
+    func `an agent started inside another agent's tree belongs to the outer tree`() throws {
         var fixture = OrcaFixture.make()
         // A verified chat leader whose launcher sits inside the first agent's tool shell.
         fixture.table.add(211, parent: 203, path: "/usr/libexec/fixture-launcher")
         let nested = fixture.table.add(212, parent: 211, path: "\(OrcaFixture.runtimes)/claude/9.9.9/claude")
         fixture.trust(211, [OrcaFixture.orcaTeamRequirement])
         fixture.trust(212, [OrcaFixture.claudeRequirement])
-        let owner = try! #require(fixture.table.process(100))
+        let owner = try #require(fixture.table.process(100))
         fixture.records.append(OrcaProviderRecord(
             bootID: OrcaFixture.bootID,
             owner: owner.identity,

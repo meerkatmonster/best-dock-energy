@@ -171,7 +171,7 @@ private struct TokenBarDockWidgetRow: View {
                 // Stays usable while the widget is off, so a zone can be chosen before turning it on.
                 TokenBarWorldClockZonePicker(identifier: self.$model.worldClockTimeZoneIdentifier)
                     // Indented to line up with the widget's title.
-                    .padding(.leading, 58)
+                        .padding(.leading, 58)
             }
         }
     }

@@ -29,7 +29,7 @@ struct DockGeometryTrackerTests {
         -> DockGeometry?
     {
         tracker.geometry(
-            observedTopLeftBar: bar.map(Self.reported),
+            observedTopLeftBar: bar.map(self.reported),
             preferences: DockPreferences(tileSize: tileSize, autohide: true),
             screens: screens,
             now: now)

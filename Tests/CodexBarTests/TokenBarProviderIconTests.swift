@@ -91,7 +91,9 @@ struct TokenBarProviderIconTests {
     @MainActor
     func `official artwork is the kit's black file on light and white file on dark`() throws {
         TokenBarProviderIcon.resetCacheForTesting()
-        let image = try #require(TokenBarProviderIcon.official(.openAIBlossom, bundle: ProviderBrandIcon.resourceBundle))
+        let image = try #require(TokenBarProviderIcon.official(
+            .openAIBlossom,
+            bundle: ProviderBrandIcon.resourceBundle))
         let light = try #require(Self.darkestAndLightest(image, appearance: .aqua))
         let dark = try #require(Self.darkestAndLightest(image, appearance: .darkAqua))
         #expect(light.darkest < 0.1)
@@ -104,7 +106,9 @@ struct TokenBarProviderIconTests {
     @MainActor
     func `a light rendering is not reused when the same logo is later drawn on dark`() throws {
         TokenBarProviderIcon.resetCacheForTesting()
-        let image = try #require(TokenBarProviderIcon.official(.openAIBlossom, bundle: ProviderBrandIcon.resourceBundle))
+        let image = try #require(TokenBarProviderIcon.official(
+            .openAIBlossom,
+            bundle: ProviderBrandIcon.resourceBundle))
         #expect(image.cacheMode == .never)
         // A light menu draws it first, then the always-dark Dock panel, both at the icon's Retina size.
         let light = try #require(Self.darkestAndLightest(image, appearance: .aqua, pixels: 36))
@@ -117,7 +121,9 @@ struct TokenBarProviderIconTests {
     @MainActor
     func `the OpenAI mark fills most of its slot`() throws {
         TokenBarProviderIcon.resetCacheForTesting()
-        let image = try #require(TokenBarProviderIcon.official(.openAIBlossom, bundle: ProviderBrandIcon.resourceBundle))
+        let image = try #require(TokenBarProviderIcon.official(
+            .openAIBlossom,
+            bundle: ProviderBrandIcon.resourceBundle))
         let span = try #require(Self.opaqueSpan(image, appearance: .darkAqua, pixels: 72))
         // The file's own clear space would leave the mark under half the slot.
         #expect(span > 58, "mark spans \(span) of 72 pixels")
@@ -155,7 +161,8 @@ struct TokenBarProviderIconTests {
         #expect(TokenBarProviderIcon.official(.openAIBlossom, bundle: bundle) == nil)
         #expect(TokenBarProviderIcon.official(.claudeSpark, bundle: bundle) == nil)
         #expect(TokenBarProviderIcon.image(for: .codex, bundle: bundle) === TokenBarProviderIcon.monogram(for: .codex))
-        #expect(TokenBarProviderIcon.image(for: .claude, bundle: bundle) === TokenBarProviderIcon.monogram(for: .claude))
+        #expect(TokenBarProviderIcon.image(for: .claude, bundle: bundle) === TokenBarProviderIcon
+            .monogram(for: .claude))
         TokenBarProviderIcon.resetCacheForTesting()
     }
     #endif
@@ -208,7 +215,9 @@ struct TokenBarProviderIconTests {
             NSGraphicsContext.restoreGraphicsState()
         }
         var columns: [Int] = []
-        for x in 0..<pixels where (0..<pixels).contains(where: { (bitmap.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.5 }) {
+        for x in 0..<pixels
+            where (0..<pixels).contains(where: { (bitmap.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.5 })
+        {
             columns.append(x)
         }
         guard let first = columns.first, let last = columns.last else { return nil }

@@ -179,16 +179,31 @@ struct AgentPauseHelperTests {
             agentCount: 1,
             processes: [])
         // Unchanged under the lock: go ahead.
-        #expect(watch.confirms(.ownerGone, generation: Self.generation, now: 61, journal: journal, owner: record,
-                               status: Self.nobody))
+        #expect(watch.confirms(
+            .ownerGone,
+            generation: Self.generation,
+            now: 61,
+            journal: journal,
+            owner: record,
+            status: Self.nobody))
         // A new Token Bar took over between the decision and the lock.
-        #expect(!watch.confirms(.ownerGone, generation: Self.generation, now: 61, journal: journal,
-                                owner: Self.owner(Self.relaunched), status: Self.only(Self.relaunched)))
+        #expect(!watch.confirms(
+            .ownerGone,
+            generation: Self.generation,
+            now: 61,
+            journal: journal,
+            owner: Self.owner(Self.relaunched),
+            status: Self.only(Self.relaunched)))
         // A new pause replaced the journal.
         var newer = journal
         newer.generation = "G2"
-        #expect(!watch.confirms(.ownerGone, generation: Self.generation, now: 61, journal: newer, owner: record,
-                                status: Self.nobody))
+        #expect(!watch.confirms(
+            .ownerGone,
+            generation: Self.generation,
+            now: 61,
+            journal: newer,
+            owner: record,
+            status: Self.nobody))
     }
 
     @Test

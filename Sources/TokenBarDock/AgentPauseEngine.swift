@@ -306,9 +306,9 @@ public actor AgentPauseEngine: AgentPausing {
         journal.agentCount = outcome.frozenAgents
         if !outcome.journalFailed { try? self.store.writeJournal(journal) }
         self.logger.info("""
-            Paused \(outcome.frozenAgents) agents (\(outcome.stopped) processes, \(outcome.failures) failures, \
-            \(outcome.rounds) rounds, complete: \(outcome.isComplete))
-            """)
+        Paused \(outcome.frozenAgents) agents (\(outcome.stopped) processes, \(outcome.failures) failures, \
+        \(outcome.rounds) rounds, complete: \(outcome.isComplete))
+        """)
         if outcome.isComplete {
             self.setState(.paused(since: since, resumesAt: journal.resumesAt, agentCount: outcome.frozenAgents))
         } else {

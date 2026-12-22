@@ -14,8 +14,8 @@ struct DockUsagePanelLayoutTests {
             name: "Example \(id)",
             tint: .systemTeal,
             session: DockUsageWindow(percentLeft: 82, resetsAt: sessionReset.map { Self.now.addingTimeInterval($0) }),
-            weekly: weekly ? DockUsageWindow(percentLeft: 41, resetsAt: Self.now.addingTimeInterval(273_600)) : nil,
-            updatedAt: Self.now)
+            weekly: weekly ? DockUsageWindow(percentLeft: 41, resetsAt: self.now.addingTimeInterval(273_600)) : nil,
+            updatedAt: self.now)
     }
 
     static func view(
@@ -82,7 +82,7 @@ struct DockUsagePanelLayoutTests {
         let layout = try #require(view.sectionLayout)
         #expect(view.headerStyle(in: layout) == .small)
         let roomy = Self.view(tiles: 4)
-        #expect(roomy.headerStyle(in: try #require(roomy.sectionLayout)) == .regular)
+        #expect(try roomy.headerStyle(in: #require(roomy.sectionLayout)) == .regular)
     }
 
     // MARK: - The Accessibility notice

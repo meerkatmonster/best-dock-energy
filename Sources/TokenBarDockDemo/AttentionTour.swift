@@ -1,7 +1,8 @@
 import AppKit
 import TokenBarDock
 
-/// Steps the usage panel through each attention severity, width and display setting over a light and a dark backdrop, and
+/// Steps the usage panel through each attention severity, width and display setting over a light and a dark backdrop,
+/// and
 /// saves a screenshot of each to a folder. Only the panel and its backdrop are captured, never the rest of the
 /// screen.
 @MainActor

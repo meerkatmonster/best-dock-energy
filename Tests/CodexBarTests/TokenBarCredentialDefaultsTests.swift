@@ -254,9 +254,9 @@ struct TokenBarCredentialDefaultsTests {
             dataSource: .oauth)
         let delegated: @Sendable (Date, TimeInterval, [String: String]) async
             -> ClaudeOAuthDelegatedRefreshCoordinator.Outcome = { _, _, _ in
-            attempts.record()
-            return .attemptedSucceeded
-        }
+                attempts.record()
+                return .attemptedSucceeded
+            }
         let expired: @Sendable ([String: String], Bool, Bool) async throws -> ClaudeOAuthCredentials = { _, _, _ in
             throw ClaudeOAuthCredentialsError.refreshDelegatedToClaudeCLI
         }

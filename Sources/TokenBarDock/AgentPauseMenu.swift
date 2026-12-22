@@ -30,7 +30,9 @@ public enum AgentPauseMenu {
         return [.untilResumed] + minutes.sorted().map { .minutes($0) }
     }
 
-    public static var explanation: String { DockAgentsText.string("dock_agents_pause_explanation") }
+    public static var explanation: String {
+        DockAgentsText.string("dock_agents_pause_explanation")
+    }
 
     /// - Parameters:
     ///   - plan: What a pause would freeze now. Ignored unless `state` is `.running`. Nil while it is still being
@@ -41,7 +43,7 @@ public enum AgentPauseMenu {
         plan: AgentPausePlan?,
         now: Date = Date(),
         unavailableReason: String? = nil,
-                actions: AgentPauseMenuActions)
+        actions: AgentPauseMenuActions)
         -> NSMenu
     {
         let menu = NSMenu(title: DockAgentsText.string("dock_agents_pause_title"))
@@ -57,7 +59,7 @@ public enum AgentPauseMenu {
         plan: AgentPausePlan?,
         now: Date = Date(),
         unavailableReason: String? = nil,
-                actions: AgentPauseMenuActions)
+        actions: AgentPauseMenuActions)
     {
         menu.removeAllItems()
         self.fill(menu, state: state, plan: plan, now: now, unavailableReason: unavailableReason, actions: actions)
@@ -164,13 +166,15 @@ public enum AgentPauseMenu {
         let limit = self.maximumTargetRows
         let shown = sorted.count > limit ? Array(sorted.prefix(limit - 1)) : sorted
         var rows = shown.map { target in
-            (label: self.label(for: target),
-             value: AgentMenuFormatting.cpu(target.cpuPercent) + " · "
-                 + AgentMenuFormatting.memory(target.residentBytes))
+            (
+                label: self.label(for: target),
+                value: AgentMenuFormatting.cpu(target.cpuPercent) + " · "
+                    + AgentMenuFormatting.memory(target.residentBytes))
         }
         if sorted.count > shown.count {
-            rows.append((label: DockAgentsText.format("dock_agents_pause_more_targets", sorted.count - shown.count),
-                         value: ""))
+            rows.append((
+                label: DockAgentsText.format("dock_agents_pause_more_targets", sorted.count - shown.count),
+                value: ""))
         }
         return rows
     }
@@ -199,18 +203,18 @@ public enum AgentPauseMenu {
     public static func statusLine(_ state: AgentPauseState, now: Date) -> String? {
         switch state {
         case .running:
-            return nil
+            nil
         case .pausing:
-            return DockAgentsText.string("dock_agents_pausing_sentence")
+            DockAgentsText.string("dock_agents_pausing_sentence")
         case .resuming:
-            return DockAgentsText.string("dock_agents_resuming_sentence")
+            DockAgentsText.string("dock_agents_resuming_sentence")
         case let .paused(since, _, count):
-            return DockAgentsText.format(
+            DockAgentsText.format(
                 "dock_agents_paused_for",
                 DockAgentsText.plural("dock_agents_paused_count", count: count),
                 AgentMenuFormatting.duration(now.timeIntervalSince(since)))
         case let .failed(message):
-            return message.isEmpty ? DockAgentsText.string("dock_agents_pause_did_not_finish") : message
+            message.isEmpty ? DockAgentsText.string("dock_agents_pause_did_not_finish") : message
         }
     }
 }

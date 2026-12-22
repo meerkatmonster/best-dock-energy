@@ -138,8 +138,13 @@ public struct OrcaWorkspaceFolder: Sendable, Hashable, Codable, CustomStringConv
         self.path = path
     }
 
-    public var description: String { "<folder>" }
-    public var debugDescription: String { "<folder>" }
+    public var description: String {
+        "<folder>"
+    }
+
+    public var debugDescription: String {
+        "<folder>"
+    }
 }
 
 /// Whether Token Bar can currently see Orca.

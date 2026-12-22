@@ -15,7 +15,9 @@ public enum TokenBarBuild {
     }
 
     /// The same answer as ``isCurrentProcess``, under the name the link and About code uses.
-    public static var isTokenBar: Bool { self.isCurrentProcess }
+    public static var isTokenBar: Bool {
+        self.isCurrentProcess
+    }
 
     /// The bundle's own marker or the environment override only, for callers without an executable to inspect.
     public static func resolve(infoDictionary: [String: Any]?, environment: [String: String]) -> Bool {

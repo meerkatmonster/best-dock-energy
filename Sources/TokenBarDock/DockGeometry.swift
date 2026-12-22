@@ -41,7 +41,7 @@ public struct DockPreferences: Equatable, Sendable {
     }
 
     static func sanitizedTileSize(_ value: CGFloat?) -> CGFloat {
-        guard let value, value.isFinite else { return Self.defaultTileSize }
+        guard let value, value.isFinite else { return self.defaultTileSize }
         return min(160, max(16, value))
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Best Dock Energy (Token Bar during development): the web addresses the app shows. Such a build sends people to the fork, so that nobody asks
+/// Best Dock Energy (Token Bar during development): the web addresses the app shows. Such a build sends people to the
+/// fork, so that nobody asks
 /// CodexBar's author about a build they did not make; every other build keeps upstream's addresses.
 public enum ProjectLinks {
     public static let upstreamRepository = "https://github.com/steipete/CodexBar"

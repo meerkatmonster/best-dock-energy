@@ -14,7 +14,9 @@ private final class DictionaryDefaults: RenameDefaultsStore {
         self.ownDomain = ownDomain
     }
 
-    var own: [String: Any] { self.domains[self.ownDomain] ?? [:] }
+    var own: [String: Any] {
+        self.domains[self.ownDomain] ?? [:]
+    }
 
     func persistentDomain(forName domainName: String) -> [String: Any]? { self.domains[domainName] }
     func object(forKey defaultName: String) -> Any? { self.own[defaultName] }
@@ -29,16 +31,18 @@ struct SettingsRenameMigrationTests {
     private static let old = TokenBarProduct.previousBundleIdentifier
     private static let new = TokenBarProduct.bundleIdentifier
 
-    private static var oldSettings: [String: Any] { [
-        "tokenBarDockEnabled": true,
-        "refreshFrequency": "fiveMinutes",
-        "KeyboardShortcuts_toggleMenu": "{\"carbonKeyCode\":0}",
-        "NSWindow Frame Settings": "10 10 600 400",
-        "NSStatusItem Preferred Position Item-0": 300,
-        "AppleLanguages": ["en"],
-        "com.apple.SwiftUI.Settings.selectedTabIndex": 2,
-        "SUHasLaunchedBefore": true,
-    ] }
+    private static var oldSettings: [String: Any] {
+        [
+            "tokenBarDockEnabled": true,
+            "refreshFrequency": "fiveMinutes",
+            "KeyboardShortcuts_toggleMenu": "{\"carbonKeyCode\":0}",
+            "NSWindow Frame Settings": "10 10 600 400",
+            "NSStatusItem Preferred Position Item-0": 300,
+            "AppleLanguages": ["en"],
+            "com.apple.SwiftUI.Settings.selectedTabIndex": 2,
+            "SUHasLaunchedBefore": true,
+        ]
+    }
 
     @Test
     func `the first launch copies the app's own keys and nothing else`() {
@@ -255,8 +259,13 @@ private struct TemporaryHome {
         try FileManager.default.createDirectory(at: self.url, withIntermediateDirectories: true)
     }
 
-    var oldFolder: URL { self.url.appendingPathComponent("Library/Application Support/Token Bar", isDirectory: true) }
-    var newFolder: URL { TokenBarProduct.applicationSupportDirectory(home: self.url) }
+    var oldFolder: URL {
+        self.url.appendingPathComponent("Library/Application Support/Token Bar", isDirectory: true)
+    }
+
+    var newFolder: URL {
+        TokenBarProduct.applicationSupportDirectory(home: self.url)
+    }
 
     func makeOldFolder(files: [String: Int], folderMode: Int = 0o700) throws {
         try FileManager.default.createDirectory(at: self.oldFolder, withIntermediateDirectories: true)

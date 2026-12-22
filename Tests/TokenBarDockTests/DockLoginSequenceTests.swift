@@ -199,7 +199,7 @@ struct DockLoginSequenceTests {
     }
 
     @Test
-    func `panels reach the Dock when the Dock refuses this process, as after the reboot`() async throws {
+    func `panels reach the Dock when the Dock refuses this process, as after the reboot`() async {
         let fake = DockBarReaderTests.FakeSystem()
         let reader = DockBarReader(system: fake.system)
         let tracker = DockGeometryTracker()

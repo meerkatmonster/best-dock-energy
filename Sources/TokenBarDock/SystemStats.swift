@@ -250,9 +250,9 @@ public enum SystemTemperatureUnit: String, Equatable, Sendable {
         -> SystemTemperatureUnit
     {
         switch defaults.string(forKey: "AppleTemperatureUnit") {
-        case "Celsius": return .celsius
-        case "Fahrenheit": return .fahrenheit
-        default: return locale.measurementSystem == .us ? .fahrenheit : .celsius
+        case "Celsius": .celsius
+        case "Fahrenheit": .fahrenheit
+        default: locale.measurementSystem == .us ? .fahrenheit : .celsius
         }
     }
 

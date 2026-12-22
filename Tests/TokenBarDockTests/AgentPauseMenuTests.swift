@@ -14,6 +14,7 @@ struct AgentPauseMenuTests {
         if #available(macOS 14.4, *) { return item.subtitle }
         return nil
     }
+
     static let gigabyte: UInt64 = 1_073_741_824
 
     static func target(_ name: String?, cpu: Double, gigabytes: Double, terminal: Bool = false) -> AgentPauseTarget {
@@ -24,7 +25,7 @@ struct AgentPauseMenuTests {
             isTerminalAgent: terminal,
             processCount: 4,
             cpuPercent: cpu,
-            residentBytes: UInt64(gigabytes * Double(Self.gigabyte)))
+            residentBytes: UInt64(gigabytes * Double(self.gigabyte)))
     }
 
     final class Recorder {
@@ -36,7 +37,7 @@ struct AgentPauseMenuTests {
         AgentPauseMenu.make(
             state: state,
             plan: plan,
-            now: Self.now,
+            now: self.now,
             actions: AgentPauseMenuActions(
                 pause: { recorder.paused.append($0) },
                 resume: { recorder.resumed += 1 }))
@@ -48,7 +49,7 @@ struct AgentPauseMenuTests {
     }
 
     static func plan(_ targets: [AgentPauseTarget]) -> AgentPausePlan {
-        AgentPausePlan(targets: targets, takenAt: Self.now)
+        AgentPausePlan(targets: targets, takenAt: self.now)
     }
 
     @Test
@@ -98,7 +99,8 @@ struct AgentPauseMenuTests {
             "Pause for 90 Minutes",
         ])
         #expect(choices.allSatisfy { (Self.subtitle($0) ?? "").isEmpty })
-        #expect(choices.allSatisfy { $0.isEnabled })
+        let allChoicesEnabled = choices.allSatisfy(\.isEnabled)
+        #expect(allChoicesEnabled)
 
         let first = try #require(choices.first)
         Self.choose(first)

@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 import Testing
-@testable import TokenBarDock
 import TokenBarPauseKit
+@testable import TokenBarDock
 
 struct AgentPauseEngineTests {
     private static func withStore(_ name: String, _ body: (PauseJournalStore) async throws -> Void) async rethrows {
@@ -105,7 +105,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             let helper = RecordingHelperLauncher()
             let engine = fixture.engine(store: store, signals: signals, helper: helper)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
 
             let armed = try #require(helper.armed.first)
             #expect(helper.launches == 1)
@@ -163,7 +163,7 @@ struct AgentPauseEngineTests {
     }
 
     @Test
-    func `a real launcher without a helper binary refuses to arm`() async throws {
+    func `a real launcher without a helper binary refuses to arm`() async {
         let directory = pauseTestDirectory("launcher")
         defer { try? FileManager.default.removeItem(at: directory) }
         let launcher = BundledPauseHelperLauncher(executable: directory.appendingPathComponent("none"), timeout: 0.2)
@@ -210,7 +210,7 @@ struct AgentPauseEngineTests {
         try await Self.withStore("second") { store in
             let fixture = OrcaFixture.make()
             let first = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table))
-            _ = try await first.pause(await first.plan(), duration: .untilResumed)
+            _ = try await first.pause(first.plan(), duration: .untilResumed)
             let generation = Self.journal(store)?.generation
             // Token Bar 99999 is alive, so a second instance only mirrors the pause.
             fixture.table.add(
@@ -242,7 +242,7 @@ struct AgentPauseEngineTests {
                 states.append("\(pid):\(entry?.state.rawValue ?? "missing")")
             }
             let engine = fixture.engine(store: store, signals: signals)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(states.values == ["201", "203", "204", "205", "301", "302", "303"].map { "\($0):pending" })
             #expect(Self.journal(store)?.processes.allSatisfy { $0.state == .stopped } == true)
         }
@@ -258,7 +258,7 @@ struct AgentPauseEngineTests {
             fixture.table.setStopped(204, true)
             let signals = RecordingSignals(table: fixture.table)
             let engine = fixture.engine(store: store, signals: signals)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(!signals.stops.contains(204))
             #expect(signals.stops.contains(205))
             #expect(Self.journal(store)?.processes.contains { $0.pid == 204 } == false)
@@ -275,7 +275,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             signals.failures[303] = EPERM
             let engine = fixture.engine(store: store, signals: signals)
-            let state = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            let state = try await engine.pause(engine.plan(), duration: .untilResumed)
             guard case let .failed(message) = state else {
                 Issue.record("Expected a failure, got \(state)")
                 return
@@ -301,7 +301,7 @@ struct AgentPauseEngineTests {
                 fixture.table.add(Int32(next.increment()), parent: 205, path: "/usr/bin/swift-plugin-server")
             }
             let engine = fixture.engine(store: store, signals: signals)
-            let state = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            let state = try await engine.pause(engine.plan(), duration: .untilResumed)
             guard case .failed = state else {
                 Issue.record("A tree that keeps forking must be reported incomplete")
                 return
@@ -325,7 +325,7 @@ struct AgentPauseEngineTests {
             let fixture = OrcaFixture.make()
             let signals = RecordingSignals(table: fixture.table)
             let engine = fixture.engine(store: store, signals: signals)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             fixture.table.setUnavailable(204)
             guard case .failed = await engine.resume() else {
                 Issue.record("Expected a failure")
@@ -344,7 +344,7 @@ struct AgentPauseEngineTests {
             let fixture = OrcaFixture.make()
             let signals = RecordingSignals(table: fixture.table)
             let first = fixture.engine(store: store, signals: signals)
-            _ = try await first.pause(await first.plan(), duration: .untilResumed)
+            _ = try await first.pause(first.plan(), duration: .untilResumed)
             let stops = signals.stops.count
 
             let relaunched = fixture.engine(store: store, signals: signals, boot: .unavailable, selfPID: 88888)
@@ -444,7 +444,7 @@ struct AgentPauseEngineTests {
             // Just after the build stops, its child is orphaned to launchd.
             signals.afterStop = { pid in if pid == 204 { fixture.table.reparent(205, to: 1) } }
             let engine = fixture.engine(store: store, signals: signals)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(!signals.stops.contains(205))
             #expect(Self.journal(store)?.processes.contains { $0.pid == 205 } == false)
         }
@@ -457,7 +457,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             signals.afterStop = { pid in if pid == 203 { fixture.table.setPath(204, OrcaFixture.providerExec) } }
             let engine = fixture.engine(store: store, signals: signals)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(signals.stops == [201, 203, 301, 302, 303])
         }
     }
@@ -483,7 +483,7 @@ struct AgentPauseEngineTests {
                 measureInterval: 0,
                 ownIdentity: ProcessIdentity(pid: 99999, startTime: 42),
                 selfPID: 99999)
-            let state = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            let state = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(state == .paused(since: Date(timeIntervalSince1970: 1_800_000_000), resumesAt: nil, agentCount: 1))
             #expect(signals.stops == [301, 302, 303])
         }
@@ -496,7 +496,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             signals.afterStop = { pid in if pid == 301 { fixture.table.remove(302) } }
             let engine = fixture.engine(store: store, signals: signals)
-            let state = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            let state = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(state.isPaused)
             // The shell was stopped first, then its agent was gone: the shell is resumed at once.
             #expect(signals.stops == [201, 203, 204, 205, 301])
@@ -513,7 +513,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             signals.ignoredStops = [205]
             let engine = fixture.engine(store: store, signals: signals)
-            guard case .failed = try await engine.pause(await engine.plan(), duration: .untilResumed) else {
+            guard case .failed = try await engine.pause(engine.plan(), duration: .untilResumed) else {
                 Issue.record("Expected an incomplete pause")
                 return
             }
@@ -529,7 +529,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             signals.afterStop = { pid in if pid == 303 { fixture.table.setListingFails(true) } }
             let engine = fixture.engine(store: store, signals: signals)
-            guard case .failed = try await engine.pause(await engine.plan(), duration: .untilResumed) else {
+            guard case .failed = try await engine.pause(engine.plan(), duration: .untilResumed) else {
                 Issue.record("Expected an incomplete pause")
                 return
             }
@@ -576,7 +576,7 @@ struct AgentPauseEngineTests {
             fixture.trust(304, [OrcaFixture.claudeRequirement])
             let signals = RecordingSignals(table: fixture.table)
             let engine = fixture.engine(store: store, signals: signals)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             #expect(signals.stops.count { $0 == 301 } == 1)
             #expect(signals.stops.contains(304))
             _ = await engine.resume()
@@ -630,7 +630,7 @@ struct AgentPauseEngineTests {
                 measureInterval: 0,
                 ownIdentity: ProcessIdentity(pid: 99999, startTime: 42),
                 selfPID: 99999)
-            _ = try await engine.pause(await engine.plan(), duration: .minutes(45))
+            _ = try await engine.pause(engine.plan(), duration: .minutes(45))
 
             // Three hours forward on the wall clock: still paused.
             clock.base.jumpWallClock(3 * 3600)
@@ -655,9 +655,11 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             let clock = FakeClock()
             let engine = fixture.engine(store: store, signals: signals, clock: clock)
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             clock.sleepSystem(7 * 24 * 3600)
-            for _ in 0..<50 { await Task.yield() }
+            for _ in 0..<50 {
+                await Task.yield()
+            }
             #expect(await engine.currentState().isPaused)
             #expect(signals.resumes.isEmpty)
         }
@@ -669,7 +671,7 @@ struct AgentPauseEngineTests {
             let fixture = OrcaFixture.make()
             let signals = RecordingSignals(table: fixture.table)
             let first = fixture.engine(store: store, signals: signals)
-            _ = try await first.pause(await first.plan(), duration: .untilResumed)
+            _ = try await first.pause(first.plan(), duration: .untilResumed)
             // Rewrite the journal as a timed pause whose deadline passed while Token Bar was not running.
             var journal = try #require(Self.journal(store))
             journal.startedBootSeconds = 100
@@ -691,7 +693,7 @@ struct AgentPauseEngineTests {
             let fixture = OrcaFixture.make()
             let signals = RecordingSignals(table: fixture.table)
             let first = fixture.engine(store: store, signals: signals)
-            _ = try await first.pause(await first.plan(), duration: .untilResumed)
+            _ = try await first.pause(first.plan(), duration: .untilResumed)
             #expect(await first.keepPausedForQuit())
             let generation = try #require(Self.journal(store)?.generation)
             #expect(store.readOwner() == PauseOwnerRecord(
@@ -723,8 +725,8 @@ struct AgentPauseEngineTests {
         try await Self.withStore("keep") { store in
             let fixture = OrcaFixture.make()
             let owner = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table))
-            #expect(!(await owner.keepPausedForQuit()))
-            _ = try await owner.pause(await owner.plan(), duration: .untilResumed)
+            #expect(await !(owner.keepPausedForQuit()))
+            _ = try await owner.pause(owner.plan(), duration: .untilResumed)
             let other = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table), selfPID: 77777)
             #expect(!other.prepareForQuit(keepPaused: true))
             #expect(store.readOwner()?.keepPaused == false)
@@ -741,7 +743,7 @@ struct AgentPauseEngineTests {
             let signals = RecordingSignals(table: fixture.table)
             signals.failures[205] = EPERM
             let engine = fixture.engine(store: store, signals: signals)
-            guard case .failed = try await engine.pause(await engine.plan(), duration: .untilResumed) else {
+            guard case .failed = try await engine.pause(engine.plan(), duration: .untilResumed) else {
                 Issue.record("Expected an incomplete pause")
                 return
             }
@@ -791,7 +793,7 @@ struct AgentPauseEngineTests {
             let engine = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table))
             let seen = LockedStates()
             await engine.setStateObserver { seen.append($0) }
-            _ = try await engine.pause(await engine.plan(), duration: .untilResumed)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
             _ = await engine.resume()
             let states = seen.values
             #expect(states.first == .pausing)
@@ -811,7 +813,9 @@ final class LockedCounter: @unchecked Sendable {
         self.count = start
     }
 
-    var value: Int { self.lock.withLock { self.count } }
+    var value: Int {
+        self.lock.withLock { self.count }
+    }
 
     @discardableResult
     func increment() -> Int {
@@ -826,7 +830,9 @@ final class LockedStrings: @unchecked Sendable {
     private let lock = NSLock()
     private var strings: [String] = []
 
-    var values: [String] { self.lock.withLock { self.strings } }
+    var values: [String] {
+        self.lock.withLock { self.strings }
+    }
 
     func append(_ value: String) { self.lock.withLock { self.strings.append(value) } }
 }
@@ -835,7 +841,9 @@ final class LockedStates: @unchecked Sendable {
     private let lock = NSLock()
     private var states: [AgentPauseState] = []
 
-    var values: [AgentPauseState] { self.lock.withLock { self.states } }
+    var values: [AgentPauseState] {
+        self.lock.withLock { self.states }
+    }
 
     func append(_ state: AgentPauseState) { self.lock.withLock { self.states.append(state) } }
 }

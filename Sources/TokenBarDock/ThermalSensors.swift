@@ -22,7 +22,7 @@ final class ThermalSensors {
     private let events: PrivateHIDEvents?
     private var dieSensors: [IOHIDServiceClient] = []
     private var batterySensors: [IOHIDServiceClient] = []
-    // Keeps the sensor services alive.
+    /// Keeps the sensor services alive.
     private var client: IOHIDEventSystemClient?
 
     init() {

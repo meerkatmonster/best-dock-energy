@@ -246,7 +246,7 @@ struct TokenBarAgentsControllerTests {
             id: id,
             kind: .codex,
             state: state,
-            since: Self.now.addingTimeInterval(-120),
+            since: self.now.addingTimeInterval(-120),
             unread: unread,
             surface: .chat,
             isOrchestrationWorker: false,
@@ -258,7 +258,7 @@ struct TokenBarAgentsControllerTests {
     }
 
     static func snapshot(_ agents: [OrcaAgent], status: OrcaFeedStatus = .ready) -> OrcaAgentsSnapshot {
-        OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now)
+        OrcaAgentsSnapshot(status: status, agents: agents, takenAt: self.now)
     }
 
     /// Lets the controller's engine tasks finish.
@@ -271,7 +271,7 @@ struct TokenBarAgentsControllerTests {
     // MARK: - Summary
 
     @Test
-    func `the summary merges counts, peak and attention into the usage snapshot`() async {
+    func `the summary merges counts, peak and attention into the usage snapshot`() {
         let harness = Harness()
         harness.controller.start()
         #expect(harness.feed.starts == 1)

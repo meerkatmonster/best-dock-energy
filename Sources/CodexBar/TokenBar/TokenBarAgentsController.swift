@@ -370,8 +370,9 @@ final class TokenBarAgentsController {
 
     private var currentMenuContent: AgentsMenuContent {
         AgentsMenuContent(
-            snapshot: self.snapshot ?? .unavailable(self.orca.isOrcaInstalled ? .notRunning : .notInstalled,
-                                                    at: self.now()),
+            snapshot: self.snapshot ?? .unavailable(
+                self.orca.isOrcaInstalled ? .notRunning : .notInstalled,
+                at: self.now()),
             peak: self.peak,
             pause: self.pauseState,
             freshness: OrcaAgentsMenuFreshness(
@@ -672,9 +673,9 @@ final class TokenBarAgentsController {
         if installed {
             let showsAgents = self.settings().showsAgents
             items.append(DockMenuItem(title: DockAgentsText.string("dock_agents_menu_show_agents"), isOn: showsAgents)
-            { [weak self] in
-                self?.setShowsAgents(!showsAgents)
-            })
+                { [weak self] in
+                    self?.setShowsAgents(!showsAgents)
+                })
         }
         switch self.pauseState {
         case .running:
@@ -834,7 +835,7 @@ final class TokenBarAgentsController {
                 }
                 if first { continuation.resume(returning: value) }
             }
-            Task { finish(await work()) }
+            Task { await finish(work()) }
             Task {
                 try? await Task.sleep(for: .seconds(timeout))
                 finish(nil)

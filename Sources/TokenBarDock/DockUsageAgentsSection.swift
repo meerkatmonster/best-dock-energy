@@ -125,8 +125,12 @@ struct DockUsageSectionLayout: Equatable {
             }
             self.agentsSection = section
             self.agentsRegion = region
-            self.separators.append(Self.separator(between: usage, and: section, gap: gap, horizontal: horizontal,
-                                                  hairline: hairline))
+            self.separators.append(Self.separator(
+                between: usage,
+                and: section,
+                gap: gap,
+                horizontal: horizontal,
+                hairline: hairline))
         }
         self.usage = usage
 
@@ -161,8 +165,11 @@ struct DockUsageSectionLayout: Equatable {
                 // The one-icon grid's header row is empty above the provider icons: the badge sits there.
                 badge = CGRect(x: content.minX, y: top - headerHeight, width: width, height: headerHeight)
                 let hitWidth = max(badge.maxX + 4 * scale - bounds.minX, bounds.width * 0.4)
-                hit = CGRect(x: bounds.minX, y: badge.minY - 2 * scale, width: hitWidth,
-                             height: bounds.maxY - badge.minY + 2 * scale)
+                hit = CGRect(
+                    x: bounds.minX,
+                    y: badge.minY - 2 * scale,
+                    width: hitWidth,
+                    height: bounds.maxY - badge.minY + 2 * scale)
                 self.badgeHalf = nil
             } else {
                 // Two icons: the top-right corner, in the header row of the weekly half (session on a side Dock),
@@ -171,8 +178,11 @@ struct DockUsageSectionLayout: Equatable {
                 let maxX = notice.map { $0.intersects(corner) ? $0.minX - 2 * scale : corner.maxX } ?? corner.maxX
                 badge = corner.offsetBy(dx: maxX - corner.maxX, dy: 0)
                 let hitMinX = min(badge.minX - 4 * scale, bounds.maxX - bounds.width * 0.3)
-                hit = CGRect(x: hitMinX, y: badge.minY - 2 * scale, width: bounds.maxX - hitMinX,
-                             height: bounds.maxY - badge.minY + 2 * scale)
+                hit = CGRect(
+                    x: hitMinX,
+                    y: badge.minY - 2 * scale,
+                    width: bounds.maxX - hitMinX,
+                    height: bounds.maxY - badge.minY + 2 * scale)
                 self.badgeHalf = horizontal ? .weekly : .session
             }
             self.badge = badge
@@ -463,8 +473,11 @@ extension DockUsageContentView {
                 self.drawPauseTimeRow(in: row, summary: summary, now: now)
             case .resume:
                 if let resume = inner.resume {
-                    self.drawResumeControl(in: resume, summary: summary, now: now,
-                                           isHovered: self.hoveredAgentsTarget == .resumeButton)
+                    self.drawResumeControl(
+                        in: resume,
+                        summary: summary,
+                        now: now,
+                        isHovered: self.hoveredAgentsTarget == .resumeButton)
                 }
             }
         }
@@ -735,8 +748,10 @@ extension DockUsageContentView {
         let radius = min(bar / 2, 0.8 * self.metrics.scale)
         color.setFill()
         for x in [rect.minX, rect.maxX - bar] {
-            NSBezierPath(roundedRect: CGRect(x: x, y: rect.minY, width: bar, height: rect.height),
-                         xRadius: radius, yRadius: radius).fill()
+            NSBezierPath(
+                roundedRect: CGRect(x: x, y: rect.minY, width: bar, height: rect.height),
+                xRadius: radius,
+                yRadius: radius).fill()
         }
     }
 
@@ -924,8 +939,12 @@ extension DockUsageContentView {
             let words = reminder ? [DockAgentsText.string("dock_agents_row_still_paused"), paused] : [paused]
             labels = (words + [time?.short ?? ""]).filter { !$0.isEmpty }
         } else if showsTime, let time {
-            self.drawPausedTime(in: row, time: time.full, isElapsed: resumesAt == nil, count: count,
-                                color: reminder ? .systemOrange : .secondaryLabelColor)
+            self.drawPausedTime(
+                in: row,
+                time: time.full,
+                isElapsed: resumesAt == nil,
+                count: count,
+                color: reminder ? .systemOrange : .secondaryLabelColor)
             return
         } else {
             labels = [DockAgentsText.string("dock_agents_row_agents_frozen")]
@@ -1009,7 +1028,7 @@ extension DockUsageContentView {
         let radius = rect.height / 2
         var failed = false
         if case .failed = summary.pause { failed = true }
-        let fill: NSColor = if failed {
+        let fill = if failed {
             NSColor.systemRed.withAlphaComponent(isHovered ? 0.38 : 0.25)
         } else if reminder {
             NSColor.systemOrange.withAlphaComponent(isHovered ? 0.42 : 0.3)
@@ -1064,8 +1083,11 @@ extension DockUsageContentView {
     ///
     /// The dot sits on the pill's corner, like a notification badge, so it is not counted in the width: beside the
     /// count it would leave a two-icon panel's title no room.
-    func agentsBadgeContent(for summary: DockAgentsSummary) -> (text: NSAttributedString?, dot: NSColor?,
-                                                                 symbol: DockAgentsBadgeSymbol?, width: CGFloat)
+    func agentsBadgeContent(for summary: DockAgentsSummary) -> (
+        text: NSAttributedString?,
+        dot: NSColor?,
+        symbol: DockAgentsBadgeSymbol?,
+        width: CGFloat)
     {
         let scale = self.metrics.scale
         let height = DockUsageSectionLayout.headerHeight(metrics: self.metrics)
@@ -1120,8 +1142,9 @@ extension DockUsageContentView {
                 .font: font,
                 .foregroundColor: NSColor.systemRed,
             ])
-            mark.draw(at: CGPoint(x: pill.midX - mark.size().width / 2,
-                                  y: pill.midY - font.capHeight / 2 + font.descender))
+            mark.draw(at: CGPoint(
+                x: pill.midX - mark.size().width / 2,
+                y: pill.midY - font.capHeight / 2 + font.descender))
             return
         case nil:
             break

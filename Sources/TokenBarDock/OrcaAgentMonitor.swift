@@ -528,7 +528,9 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             self.reading = Reading(source: nil, lastSuccessAt: nil, isHeldOver: false)
         case .failed, .formatChanged:
             let lastSuccessAt = self.lastGood?.at
-            let failure: OrcaFeedFailure? = if case let .failed(failure) = result { failure } else { nil }
+            let failure: OrcaFeedFailure? = if case let .failed(failure) = result {
+                failure
+            } else { nil }
             if self.formatChangeConfirmed {
                 // Confirmed by the CLI: neither a transport failure nor an older fallback list hides it.
                 self.missedPolls += 1
@@ -643,7 +645,7 @@ public final class OrcaLiveTransport: OrcaFeedTransport, @unchecked Sendable {
                 }
                 self.lock.withLock { self.verifiedRuntimeID = endpoint.runtimeID }
             }
-            switch OrcaPsParser.agents(from: try self.client.worktreePS()) {
+            switch try OrcaPsParser.agents(from: self.client.worktreePS()) {
             case let .agents(agents, gap): return .agents(agents, gap: gap)
             case .formatChanged: return .formatChanged
             }

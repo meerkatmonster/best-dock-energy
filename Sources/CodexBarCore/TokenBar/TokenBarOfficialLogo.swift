@@ -46,7 +46,7 @@ public enum TokenBarOfficialLogo: String, CaseIterable, Sendable {
         }
     }
 
-    // Each file once: packaging reads this list (name, extension, SHA-256) as its allowlist.
+    /// Each file once: packaging reads this list (name, extension, SHA-256) as its allowlist.
     static let blossomBlack = File(
         name: "OAI_OpenAI-Blossom_Black",
         fileExtension: "svg",

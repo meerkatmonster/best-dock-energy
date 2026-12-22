@@ -149,7 +149,7 @@ public final class SystemActivityMonitor {
     private var systemAsleep = false
     private var screenLocked = false
     private var sessionInactive = false
-    // Written only in init; removing observers is thread-safe.
+    /// Written only in init; removing observers is thread-safe.
     private nonisolated(unsafe) var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
     /// Posted to the distributed center when the screen locks and unlocks; there are no public constants.

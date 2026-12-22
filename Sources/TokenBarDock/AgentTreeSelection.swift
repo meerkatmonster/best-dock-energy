@@ -88,7 +88,9 @@ struct AgentLeader: Sendable, Equatable {
     /// Path prefixes (app bundles) whose processes, and everything below them, are never paused.
     var excludedPathPrefixes: [String]
 
-    var id: String { "\(self.leader.pid)-\(self.leader.startTime)" }
+    var id: String {
+        "\(self.leader.pid)-\(self.leader.startTime)"
+    }
 }
 
 /// Finds verified leaders. The real one checks Orca's records and code signatures; tests inject their own.
@@ -116,8 +118,8 @@ struct OrcaProviderRecord: Sendable, Equatable {
               let bootID = root["bootId"] as? String,
               let owner = root["owner"] as? [String: Any],
               let leader = root["leader"] as? [String: Any],
-              let ownerIdentity = Self.identity(owner),
-              let leaderIdentity = Self.identity(leader),
+              let ownerIdentity = identity(owner),
+              let leaderIdentity = identity(leader),
               let leaderParent = (leader["ppid"] as? NSNumber)?.int32Value
         else { return nil }
         return Self(bootID: bootID, owner: ownerIdentity, leader: leaderIdentity, leaderParent: leaderParent)
@@ -270,7 +272,9 @@ struct AgentTree: Sendable, Equatable {
         var depth: Int
     }
 
-    var id: String { self.leader.id }
+    var id: String {
+        self.leader.id
+    }
 }
 
 /// Hard limits applied to every tree, whatever found the leader.

@@ -84,7 +84,8 @@ struct TemperatureSampleFilter {
 /// It takes no readings of its own: the host hands it the ones the widget monitor already takes, and calls
 /// ``markGap()`` whenever those stop (the temperature widget is off screen, the display sleeps, the screen locks).
 ///
-/// Stored in `~/Library/Application Support/Best Dock Energy/temperature-history.json` (folder 0700, file 0600) with the
+/// Stored in `~/Library/Application Support/Best Dock Energy/temperature-history.json` (folder 0700, file 0600) with
+/// the
 /// same hardened read and atomic write as the capacity history. Changes are written at most once every
 /// ``saveInterval`` while readings arrive, when they pause, on `stop()`, and on SIGTERM once
 /// `CapacityRecorder.saveOnTerminationSignal()` has been called. It holds temperatures and times only.

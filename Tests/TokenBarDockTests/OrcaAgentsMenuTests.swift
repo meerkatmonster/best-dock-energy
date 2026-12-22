@@ -38,7 +38,7 @@ struct OrcaAgentsMenuTests {
             id: id,
             kind: kind,
             state: state,
-            since: Self.now.addingTimeInterval(-minutesAgo * 60),
+            since: self.now.addingTimeInterval(-minutesAgo * 60),
             unread: unread,
             surface: surface,
             isOrchestrationWorker: worker,
@@ -69,12 +69,12 @@ struct OrcaAgentsMenuTests {
         -> NSMenu
     {
         OrcaAgentsMenu.make(
-            snapshot: OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now),
+            snapshot: OrcaAgentsSnapshot(status: status, agents: agents, takenAt: self.now),
             peak: peak,
             pause: pause,
             includesEnded: includesEnded,
-            now: Self.now,
-            actions: Self.actions(recorder))
+            now: self.now,
+            actions: self.actions(recorder))
     }
 
     /// Every visible line, with notes' text, so ordering can be checked in one place.
@@ -104,8 +104,12 @@ struct OrcaAgentsMenuTests {
         let agents = [
             Self.agent("a-working", .working, minutesAgo: 20, workspace: Self.workspace("tidal-docs")),
             Self.agent("a-question", .needsAnswer, minutesAgo: 3),
-            Self.agent("a-approval", .needsApproval, minutesAgo: 1, kind: .codex,
-                       workspace: Self.workspace("track-a", project: "Pantry")),
+            Self.agent(
+                "a-approval",
+                .needsApproval,
+                minutesAgo: 1,
+                kind: .codex,
+                workspace: Self.workspace("track-a", project: "Pantry")),
             Self.agent("a-stopped", .stopped, minutesAgo: 12, workspace: Self.workspace("main", project: "Beacon")),
         ]
         let lines = Self.lines(Self.menu(agents))
@@ -136,8 +140,13 @@ struct OrcaAgentsMenuTests {
     func `rows say the kind, state and how long ago, and a chat's tooltip says it opens the workspace`() throws {
         let menu = Self.menu([
             Self.agent("q", .needsAnswer, minutesAgo: 3),
-            Self.agent("t", .needsApproval, minutesAgo: 75, kind: .codex, surface: .terminal(handle: "term_abc"),
-                       workspace: Self.workspace("track-a", project: "Pantry")),
+            Self.agent(
+                "t",
+                .needsApproval,
+                minutesAgo: 75,
+                kind: .codex,
+                surface: .terminal(handle: "term_abc"),
+                workspace: Self.workspace("track-a", project: "Pantry")),
         ])
         let question = try #require(Self.item(menu, titled: "Lighthouse / harbor-fix"))
         let approval = try #require(Self.item(menu, titled: "Pantry / track-a"))
@@ -183,8 +192,13 @@ struct OrcaAgentsMenuTests {
     func `working agents are grouped by workspace in the submenu`() throws {
         let menu = Self.menu([
             Self.agent("w1", .working, minutesAgo: 5, workspace: Self.workspace("zeta", project: "Orchard")),
-            Self.agent("w2", .monitoring, minutesAgo: 30, kind: .codex, worker: true,
-                       workspace: Self.workspace("alpha", project: "Orchard")),
+            Self.agent(
+                "w2",
+                .monitoring,
+                minutesAgo: 30,
+                kind: .codex,
+                worker: true,
+                workspace: Self.workspace("alpha", project: "Orchard")),
             Self.agent("w3", .working, minutesAgo: 50, workspace: Self.workspace("zeta", project: "Orchard")),
             Self.agent("done", .finished, unread: true),
         ])

@@ -60,8 +60,13 @@ public enum OrcaAgentsMenu {
     /// Rows shown per section before the rest move into a "more" submenu, so the menu fits above the Dock.
     static let rowsPerSection = 6
 
-    public static var footer: String { DockAgentsText.string("dock_agents_menu_footer") }
-    static var opensWorkspace: String { DockAgentsText.string("dock_agents_menu_opens_workspace") }
+    public static var footer: String {
+        DockAgentsText.string("dock_agents_menu_footer")
+    }
+
+    static var opensWorkspace: String {
+        DockAgentsText.string("dock_agents_menu_opens_workspace")
+    }
 
     public static func make(
         snapshot: OrcaAgentsSnapshot,
@@ -237,7 +242,7 @@ public enum OrcaAgentsMenu {
         }
         if let gap = freshness.gap, status == .ready || status == .unreachable {
             lines.append(DockAgentsText.string(gap == .agents ? "dock_agents_menu_partial_agents"
-                : "dock_agents_menu_partial"))
+                    : "dock_agents_menu_partial"))
         }
         return lines
     }

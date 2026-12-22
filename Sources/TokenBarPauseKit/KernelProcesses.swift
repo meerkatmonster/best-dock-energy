@@ -66,7 +66,9 @@ public struct ProcessIdentity: Sendable, Equatable, Hashable, Codable, CustomStr
         self.startTime = startTime
     }
 
-    public var description: String { "\(self.pid)@\(self.startTime)" }
+    public var description: String {
+        "\(self.pid)@\(self.startTime)"
+    }
 }
 
 /// The answer to "is there a process with this pid?". A kernel error is never mistaken for absence.
@@ -97,12 +99,12 @@ public protocol ProcessLookup: Sendable {
     func lookup(_ pid: Int32) -> ProcessLookupResult
 }
 
-public extension ProcessLookup {
-    func process(_ pid: Int32) -> KernelProcess? {
+extension ProcessLookup {
+    public func process(_ pid: Int32) -> KernelProcess? {
         self.lookup(pid).process
     }
 
-    func liveness(_ identity: ProcessIdentity, uid: UInt32) -> ProcessLiveness {
+    public func liveness(_ identity: ProcessIdentity, uid: UInt32) -> ProcessLiveness {
         switch self.lookup(identity.pid) {
         case .absent:
             return .gone
@@ -117,7 +119,7 @@ public extension ProcessLookup {
     }
 
     /// True only when `identity` positively still names a live process owned by `uid`.
-    func isAlive(_ identity: ProcessIdentity, uid: UInt32) -> Bool {
+    public func isAlive(_ identity: ProcessIdentity, uid: UInt32) -> Bool {
         if case .alive = self.liveness(identity, uid: uid) { return true }
         return false
     }

@@ -6,7 +6,8 @@ import TokenBarPauseKit
 /// The log for Dock geometry decisions. Every message marks a transition (a read starting or
 /// stopping to work, a helper starting, a frame rejected), never a routine read.
 ///
-/// `log show --last 1d --predicate 'subsystem == "io.github.meerkatmonster.BestDockEnergy" AND category == "dock-geometry"'`
+/// `log show --last 1d --predicate 'subsystem == "io.github.meerkatmonster.BestDockEnergy" AND category ==
+/// "dock-geometry"'`
 enum DockGeometryLog {
     static let logger = Logger(subsystem: TokenBarProduct.logSubsystem, category: "dock-geometry")
 
@@ -255,15 +256,14 @@ public enum DockBarHelper {
     {
         while let line = readLine() {
             guard let requested = DockBarHelperProtocol.dockPID(fromRequest: line) else { continue }
-            let read: DockBarRead
-            if !isTrusted() {
+            let read: DockBarRead = if !isTrusted() {
                 // Untrusted, the helper never touches the Dock: that would register an attempt with the system.
-                read = .failed(.notTrusted)
+                .failed(.notTrusted)
             } else if requested != dockPID() {
                 // Only the Dock is ever read, whatever pid is asked for.
-                read = .failed(.noDock)
+                .failed(.noDock)
             } else {
-                read = readDock(requested)
+                readDock(requested)
             }
             write(DockBarHelperProtocol.encode(read))
         }

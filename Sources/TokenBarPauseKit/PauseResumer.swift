@@ -22,7 +22,9 @@ public struct PauseResumeReport: Sendable, Equatable {
         self.bootUnavailable = bootUnavailable
     }
 
-    public var isComplete: Bool { self.kept.isEmpty && !self.bootUnavailable }
+    public var isComplete: Bool {
+        self.kept.isEmpty && !self.bootUnavailable
+    }
 }
 
 public enum PauseResumer {

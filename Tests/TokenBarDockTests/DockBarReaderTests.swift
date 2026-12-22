@@ -333,8 +333,11 @@ struct DockBarReaderTests {
 
         /// Reads every two seconds, as the monitor's poll does, from `start` through `end`; returns the
         /// first time a frame came back.
-        func poll(_ reader: DockBarReader, from start: TimeInterval, through end: TimeInterval,
-                  change: (TimeInterval, FakeSystem) -> Void = { _, _ in }) -> TimeInterval?
+        func poll(
+            _ reader: DockBarReader,
+            from start: TimeInterval,
+            through end: TimeInterval,
+            change: (TimeInterval, FakeSystem) -> Void = { _, _ in }) -> TimeInterval?
         {
             var first: TimeInterval?
             for tick in stride(from: start, through: end, by: 2) {

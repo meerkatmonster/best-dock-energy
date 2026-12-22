@@ -19,7 +19,7 @@ struct DockAgentsSectionTests {
             id: "\(workspace)-\(state.rawValue)",
             kind: kind,
             state: state,
-            since: Self.now.addingTimeInterval(-minutes * 60),
+            since: self.now.addingTimeInterval(-minutes * 60),
             unread: unread,
             surface: .chat,
             isOrchestrationWorker: false,
@@ -44,7 +44,7 @@ struct DockAgentsSectionTests {
             peakAt: nil,
             attention: attention,
             pause: pause,
-            takenAt: Self.now)
+            takenAt: self.now)
     }
 
     static let busy = [
@@ -149,16 +149,28 @@ struct DockAgentsSectionTests {
             #expect(layout.usage == content)
             if edge.isHorizontal {
                 let width = (content.width - gap) / 2
-                #expect(layout.session == CGRect(x: content.minX, y: content.minY, width: width,
-                                                 height: content.height))
-                #expect(layout.weekly == CGRect(x: content.maxX - width, y: content.minY, width: width,
-                                                height: content.height))
+                #expect(layout.session == CGRect(
+                    x: content.minX,
+                    y: content.minY,
+                    width: width,
+                    height: content.height))
+                #expect(layout.weekly == CGRect(
+                    x: content.maxX - width,
+                    y: content.minY,
+                    width: width,
+                    height: content.height))
             } else {
                 let height = (content.height - gap) / 2
-                #expect(layout.session == CGRect(x: content.minX, y: content.maxY - height, width: content.width,
-                                                 height: height))
-                #expect(layout.weekly == CGRect(x: content.minX, y: content.minY, width: content.width,
-                                                height: height))
+                #expect(layout.session == CGRect(
+                    x: content.minX,
+                    y: content.maxY - height,
+                    width: content.width,
+                    height: height))
+                #expect(layout.weekly == CGRect(
+                    x: content.minX,
+                    y: content.minY,
+                    width: content.width,
+                    height: height))
             }
             #expect(layout.separators.count == 1)
         }
@@ -248,8 +260,10 @@ struct DockAgentsSectionTests {
 
     @Test
     func `a paused section shows what is frozen and a Resume control`() throws {
-        let paused = Self.summary(pause: .paused(since: Self.now.addingTimeInterval(-600), resumesAt: nil,
-                                                 agentCount: 9))
+        let paused = Self.summary(pause: .paused(
+            since: Self.now.addingTimeInterval(-600),
+            resumesAt: nil,
+            agentCount: 9))
         #expect(try self.rows(paused) == [.frozen, .resume])
         #expect(try self.rows(tiles: 3, paused) == [.frozen, .resume])
         #expect(try self.rows(edge: .left, paused) == [.frozen, .pauseTime, .resume])
@@ -373,7 +387,7 @@ struct DockAgentsSectionTests {
         #expect(value.hasPrefix("Example: session 80% left"))
         #expect(value.contains("Orca: 7 agents active, peak 12 today."))
         #expect(value.contains("2 need you: Claude asks a question in Alpha Workspace (Sample Project), waiting 3 min; "
-            + "Codex wants approval in Beta Workspace (Sample Project), waiting 1 min."))
+                + "Codex wants approval in Beta Workspace (Sample Project), waiting 1 min."))
         #expect(view.accessibilityLabel() == "Best Dock Energy usage and Orca agents")
     }
 
@@ -498,19 +512,26 @@ struct DockAgentsSectionTests {
 
     @Test
     func `the paused header shows elapsed time, or time left for a timed pause`() {
-        let untimed = AgentPauseState.paused(since: Self.now.addingTimeInterval(-12 * 60), resumesAt: nil,
-                                             agentCount: 1)
+        let untimed = AgentPauseState.paused(
+            since: Self.now.addingTimeInterval(-12 * 60),
+            resumesAt: nil,
+            agentCount: 1)
         #expect(DockAgentsFormatting.pauseTime(untimed, now: Self.now)?.full == "12m")
-        let timed = AgentPauseState.paused(since: Self.now.addingTimeInterval(-60),
-                                           resumesAt: Self.now.addingTimeInterval(31 * 60), agentCount: 1)
+        let timed = AgentPauseState.paused(
+            since: Self.now.addingTimeInterval(-60),
+            resumesAt: Self.now.addingTimeInterval(31 * 60),
+            agentCount: 1)
         #expect(DockAgentsFormatting.pauseTime(timed, now: Self.now)?.full == "31m left")
         #expect(DockAgentsFormatting.pauseTime(timed, now: Self.now)?.short == "31m")
-        let overdue = AgentPauseState.paused(since: Self.now.addingTimeInterval(-3600),
-                                             resumesAt: Self.now.addingTimeInterval(-5), agentCount: 1)
+        let overdue = AgentPauseState.paused(
+            since: Self.now.addingTimeInterval(-3600),
+            resumesAt: Self.now.addingTimeInterval(-5),
+            agentCount: 1)
         #expect(DockAgentsFormatting.pauseTime(overdue, now: Self.now)?.full == "resuming")
         #expect(DockAgentsFormatting.pauseTime(.running, now: Self.now) == nil)
-        #expect(DockAgentsFormatting.pauseSentence(.paused(since: Self.now, resumesAt: nil, agentCount: 1),
-                                                   now: Self.now)?.contains("· 1 agent ·") == true)
+        #expect(DockAgentsFormatting.pauseSentence(
+            .paused(since: Self.now, resumesAt: nil, agentCount: 1),
+            now: Self.now)?.contains("· 1 agent ·") == true)
     }
 
     @Test
@@ -526,8 +547,8 @@ struct DockAgentsSectionTests {
     }
 
     private static func paused(minutes: Double, resumesIn: Double? = nil) -> DockAgentsSummary {
-        Self.summary(pause: .paused(
-            since: Self.now.addingTimeInterval(-minutes * 60),
+        self.summary(pause: .paused(
+            since: self.now.addingTimeInterval(-minutes * 60),
             resumesAt: resumesIn.map { Self.now.addingTimeInterval($0 * 60) },
             agentCount: 9))
     }
@@ -607,7 +628,7 @@ struct DockAgentsSectionTests {
     }
 
     @Test
-    func `each attention row previews its workspace, project and wait`() throws {
+    func `each attention row previews its workspace, project and wait`() {
         let three = Self.busy + [Self.agent(.claude, .failed, workspace: "Gamma Workspace", minutes: 12)]
         let view = Self.view(tiles: 6, agents: Self.summary(attention: three))
         let parts = view.toolTipRegions.map(\.part)

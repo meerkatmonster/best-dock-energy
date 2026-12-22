@@ -24,7 +24,9 @@ protocol AgentProcessInspecting: Sendable {
 }
 
 extension AgentProcessInspecting {
-    var processLookup: InspectorLookup { InspectorLookup(inspector: self) }
+    var processLookup: InspectorLookup {
+        InspectorLookup(inspector: self)
+    }
 
     func process(_ pid: Int32) -> KernelProcess? {
         self.lookup(pid).process
@@ -52,7 +54,7 @@ struct SystemAgentProcessInspector: AgentProcessInspecting {
 
     func executablePath(_ pid: Int32) -> String? {
         guard pid > 0 else { return nil }
-        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))  // PROC_PIDPATHINFO_MAXSIZE
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN)) // PROC_PIDPATHINFO_MAXSIZE
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         guard length > 0 else { return nil }
         return String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)

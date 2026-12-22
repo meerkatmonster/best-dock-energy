@@ -69,7 +69,10 @@ struct DockWidgetLayoutTests {
     @Test
     func `the battery widget needs a battery`() {
         let desktop = SystemStatsSnapshot()
-        let laptop = SystemStatsSnapshot(battery: SystemBatteryStatus(percent: 80, isCharging: false, isPluggedIn: false))
+        let laptop = SystemStatsSnapshot(battery: SystemBatteryStatus(
+            percent: 80,
+            isCharging: false,
+            isPluggedIn: false))
         #expect(!DockWidgetKind.battery.isAvailable(in: desktop))
         #expect(DockWidgetKind.battery.isAvailable(in: laptop))
         #expect(DockWidgetKind.cpu.isAvailable(in: desktop))
@@ -175,19 +178,19 @@ struct SystemStatsSourceTests {
     func `VPN traffic is not counted twice`() {
         // Upload appears on both the tunnel and, encrypted, on Wi-Fi; download only on the tunnel here.
         let previous = [
-            Interface(name: "en0", received: 0, sent: 10_000),
-            Interface(name: "utun1", received: 20_000, sent: 1_000),
+            Interface(name: "en0", received: 0, sent: 10000),
+            Interface(name: "utun1", received: 20000, sent: 1000),
             Interface(name: "lo0", received: 0, sent: 0),
             Interface(name: "awdl0", received: 0, sent: 0),
         ]
         let current = [
-            Interface(name: "en0", received: 0, sent: 13_900),
-            Interface(name: "utun1", received: 23_100, sent: 1_280),
+            Interface(name: "en0", received: 0, sent: 13900),
+            Interface(name: "utun1", received: 23100, sent: 1280),
             Interface(name: "lo0", received: 9_999_999, sent: 9_999_999),
             Interface(name: "awdl0", received: 500_000, sent: 500_000),
         ]
         #expect(NetworkCounterSource.transferred(from: previous, to: current)
-            == NetworkCounterSource.Counters(received: 3_100, sent: 3_900))
+            == NetworkCounterSource.Counters(received: 3100, sent: 3900))
     }
 
     @Test
@@ -203,14 +206,14 @@ struct SystemStatsSourceTests {
         // Wi-Fi has years of history but moved nothing; the tunnel carried this interval's download.
         let previous = [
             Interface(name: "en0", received: 900_000_000, sent: 900_000_000),
-            Interface(name: "utun3", received: 10_000, sent: 10_000),
+            Interface(name: "utun3", received: 10000, sent: 10000),
         ]
         let current = [
             Interface(name: "en0", received: 900_000_000, sent: 900_000_000),
-            Interface(name: "utun3", received: 60_000, sent: 12_000),
+            Interface(name: "utun3", received: 60000, sent: 12000),
         ]
         #expect(NetworkCounterSource.transferred(from: previous, to: current)
-            == NetworkCounterSource.Counters(received: 50_000, sent: 2_000))
+            == NetworkCounterSource.Counters(received: 50000, sent: 2000))
     }
 
     @Test
@@ -224,18 +227,18 @@ struct SystemStatsSourceTests {
             Interface(name: "en0", received: 4_030_000, sent: 1_010_000),
         ]
         #expect(NetworkCounterSource.transferred(from: previous, to: current)
-            == NetworkCounterSource.Counters(received: 30_000, sent: 10_000))
+            == NetworkCounterSource.Counters(received: 30000, sent: 10000))
     }
 
     @Test
     func `a counter that goes backwards or a new interface reads as zero`() {
-        let previous = [Interface(name: "en0", received: 5_000, sent: 5_000)]
+        let previous = [Interface(name: "en0", received: 5000, sent: 5000)]
         let current = [
-            Interface(name: "en0", received: 1_000, sent: 6_000),
+            Interface(name: "en0", received: 1000, sent: 6000),
             Interface(name: "utun7", received: 70_000_000, sent: 70_000_000),
         ]
         #expect(NetworkCounterSource.transferred(from: previous, to: current)
-            == NetworkCounterSource.Counters(received: 0, sent: 1_000))
+            == NetworkCounterSource.Counters(received: 0, sent: 1000))
     }
 
     @Test
@@ -258,8 +261,12 @@ struct SystemStatsSourceTests {
 
     @Test
     func `battery status says what is happening`() {
-        func status(_ percent: Double, charging: Bool, plugged: Bool, minutes: Int? = nil,
-                    style: SystemStatsFormatting.DurationStyle = .words) -> String
+        func status(
+            _ percent: Double,
+            charging: Bool,
+            plugged: Bool,
+            minutes: Int? = nil,
+            style: SystemStatsFormatting.DurationStyle = .words) -> String
         {
             SystemStatsFormatting.batteryStatus(SystemBatteryStatus(
                 percent: percent, isCharging: charging, isPluggedIn: plugged, minutesRemaining: minutes), style: style)
@@ -408,7 +415,9 @@ struct DockCalendarTests {
         let review = Self.event("Review", startingIn: 60, lasting: 45)
         let range = DockCalendarFormatting.timeRange(for: review, locale: locale, timeZone: zone)
         // Current systems use thin and narrow no-break spaces around the dash and before AM/PM.
-        let plain = range.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{2009}", with: " ")
+        let plain = range.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(
+            of: "\u{2009}",
+            with: " ")
         #expect(plain == "11:00 – 11:45 AM")
         let holiday = Self.event("Holiday", startingIn: 0, allDay: true)
         #expect(DockCalendarFormatting.timeRange(for: holiday, locale: locale, timeZone: zone) == "All day")

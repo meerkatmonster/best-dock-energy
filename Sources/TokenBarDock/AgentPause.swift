@@ -36,7 +36,9 @@ public struct AgentPauseTarget: Sendable, Equatable, Identifiable {
     /// A best-effort hint, from the process tree alone, that the agent is in the middle of a turn. Freezing a turn
     /// that is streaming a reply can end it with an API error after resuming (Orca then marks the agent failed), so
     /// the pause menu can warn about these targets. The Orca feed's `working` state is the authoritative signal.
-    public var isMidTurn: Bool { self.leaderCPUPercent >= Self.midTurnCPUThreshold }
+    public var isMidTurn: Bool {
+        self.leaderCPUPercent >= Self.midTurnCPUThreshold
+    }
 
     public init(
         id: String,
@@ -69,10 +71,18 @@ public struct AgentPausePlan: Sendable, Equatable {
         self.takenAt = takenAt
     }
 
-    public var totalCPUPercent: Double { self.targets.reduce(0) { $0 + $1.cpuPercent } }
-    public var totalResidentBytes: UInt64 { self.targets.reduce(0) { $0 + $1.residentBytes } }
+    public var totalCPUPercent: Double {
+        self.targets.reduce(0) { $0 + $1.cpuPercent }
+    }
+
+    public var totalResidentBytes: UInt64 {
+        self.targets.reduce(0) { $0 + $1.residentBytes }
+    }
+
     /// Targets that look mid-turn (see `AgentPauseTarget.isMidTurn`).
-    public var midTurnCount: Int { self.targets.count(where: \.isMidTurn) }
+    public var midTurnCount: Int {
+        self.targets.count(where: \.isMidTurn)
+    }
 }
 
 /// How long to pause. `untilResumed` is the default.

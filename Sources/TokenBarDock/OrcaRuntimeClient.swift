@@ -223,7 +223,7 @@ public final class OrcaRuntimeClient: Sendable {
     /// root control (see ``verifyFolderChain(of:)``). That rules out a listener planted by another user, including in
     /// a shared folder such as `/tmp`. The connected peer is checked as well (``verifyPeer(of:expectedPID:)``).
     static func verifySocket(at path: String) throws(OrcaRuntimeError) {
-        guard path.hasPrefix("/"), path.utf8.count < Self.maximumSocketPathLength else { throw .untrustedSocket }
+        guard path.hasPrefix("/"), path.utf8.count < self.maximumSocketPathLength else { throw .untrustedSocket }
         let uid = getuid()
         var socket = stat()
         guard lstat(path, &socket) == 0 else {
@@ -533,7 +533,7 @@ public enum OrcaRuntimeError: Error, Equatable, Sendable, CustomStringConvertibl
     static func sanitizedCode(_ code: String?) -> String {
         guard let code, !code.isEmpty, code.utf8.count <= 64,
               code.utf8.allSatisfy({ (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x5F
-                  || $0 == 0x2D || $0 == 0x2E })
+                      || $0 == 0x2D || $0 == 0x2E })
         else { return "other" }
         return code
     }

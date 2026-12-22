@@ -62,14 +62,13 @@ public enum DockAgentsText {
     /// A count phrase whose English forms are in `english`, for the other catalogs.
     static func plural(_ key: String, count: Int, english: [String: (one: String, other: String)]) -> String {
         let (lookup, locale) = self.configuration.withLock { ($0.lookup, $0.locale) }
-        let format: String
-        if let localized = lookup?(key), !localized.isEmpty, localized != key {
+        let format: String = if let localized = lookup?(key), !localized.isEmpty, localized != key {
             // The app's plural table picks the form for `count`.
-            format = localized
+            localized
         } else if let forms = english[key] {
-            format = count == 1 ? forms.one : forms.other
+            count == 1 ? forms.one : forms.other
         } else {
-            format = key
+            key
         }
         return String(format: format, locale: locale(), arguments: [count])
     }

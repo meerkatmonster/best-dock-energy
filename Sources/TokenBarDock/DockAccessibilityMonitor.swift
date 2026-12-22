@@ -81,7 +81,8 @@ struct DockAccessibilityRecord: Equatable, Sendable {
 
 /// A change in whether this app may use Accessibility. Each is logged once.
 ///
-/// `log show --last 1d --predicate 'subsystem == "io.github.meerkatmonster.BestDockEnergy" AND category == "accessibility"'`
+/// `log show --last 1d --predicate 'subsystem == "io.github.meerkatmonster.BestDockEnergy" AND category ==
+/// "accessibility"'`
 enum DockAccessibilityEvent: Equatable, Sendable, CustomStringConvertible {
     case notGranted
     case lost

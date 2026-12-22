@@ -33,8 +33,14 @@ class DockPanelContentView: NSView {
     /// Falls back to popping it up at the panel when unset.
     var onShowMenu: ((NSMenu) -> Void)?
 
-    private var isHovered = false { didSet { if self.isHovered != oldValue { self.needsDisplay = true } } }
-    private var isPressed = false { didSet { if self.isPressed != oldValue { self.needsDisplay = true } } }
+    private var isHovered = false {
+        didSet { if self.isHovered != oldValue { self.needsDisplay = true } }
+    }
+
+    private var isPressed = false {
+        didSet { if self.isPressed != oldValue { self.needsDisplay = true } }
+    }
+
     private var dragStartLocation: CGPoint?
     /// Where the current press began, in view coordinates, so a click can be routed by where it landed.
     private var pressLocation: CGPoint?
@@ -145,8 +151,11 @@ class DockPanelContentView: NSView {
         // Fit the symbol's own aspect inside the square, centred.
         let fit = min(rect.width / image.size.width, rect.height / image.size.height)
         let size = CGSize(width: image.size.width * fit, height: image.size.height * fit)
-        image.draw(in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
-                              width: size.width, height: size.height))
+        image.draw(in: CGRect(
+            x: rect.midX - size.width / 2,
+            y: rect.midY - size.height / 2,
+            width: size.width,
+            height: size.height))
     }
 
     /// The pointer moved over the panel (`point`), or left it (nil). For hover feedback on parts of the panel.
@@ -362,8 +371,10 @@ class DockPanelContentView: NSView {
         -> CGFloat
     {
         values.reduce(preferredSize) { size, value in
-            min(size, self.valueText(value, unit: unit, color: .labelColor, preferredSize: size, fitting: width)
-                .font.pointSize)
+            min(
+                size,
+                self.valueText(value, unit: unit, color: .labelColor, preferredSize: size, fitting: width)
+                    .font.pointSize)
         }
     }
 

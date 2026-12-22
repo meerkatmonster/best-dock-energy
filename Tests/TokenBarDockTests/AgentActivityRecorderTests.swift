@@ -139,9 +139,11 @@ struct AgentActivityRecorderTests {
         recorder.record(activeCount: 2, at: Self.morning)
         let earlier = Self.morning.addingTimeInterval(-1800)
         let peak = recorder.record(
-            [Self.agent("a", .working, since: earlier.addingTimeInterval(-60)),
-             Self.agent("b", .working, since: earlier.addingTimeInterval(-60)),
-             Self.agent("c", .working, since: earlier.addingTimeInterval(-60))],
+            [
+                Self.agent("a", .working, since: earlier.addingTimeInterval(-60)),
+                Self.agent("b", .working, since: earlier.addingTimeInterval(-60)),
+                Self.agent("c", .working, since: earlier.addingTimeInterval(-60)),
+            ],
             at: earlier)
         #expect(peak.count == 3)
         #expect(peak.at.map { $0 <= earlier } == true)
@@ -167,7 +169,7 @@ struct AgentActivityRecorderTests {
     }
 
     @Test
-    func `the history round-trips owner-only, and older days expire`() async throws {
+    func `the history round-trips owner-only, and older days expire`() throws {
         let url = try Self.folder()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let recorder = Self.recorder(url)

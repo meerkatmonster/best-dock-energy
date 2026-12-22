@@ -132,7 +132,7 @@ struct OrcaAgentMonitorTests {
     static let start = AgentActivityRecorderTests.morning
 
     static func agent(_ id: String, _ state: OrcaAgentState) -> OrcaAgent {
-        AgentActivityRecorderTests.agent(id, state, since: start.addingTimeInterval(-60))
+        AgentActivityRecorderTests.agent(id, state, since: self.start.addingTimeInterval(-60))
     }
 
     struct Harness {
@@ -680,8 +680,10 @@ struct OrcaAgentMonitorTests {
         let bin = app.appendingPathComponent("Contents/Resources/bin", isDirectory: true)
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         let cli = bin.appendingPathComponent("orca")
-        FileManager.default.createFile(atPath: cli.path, contents: Data("#!/bin/sh\n".utf8),
-                                       attributes: [.posixPermissions: 0o755])
+        FileManager.default.createFile(
+            atPath: cli.path,
+            contents: Data("#!/bin/sh\n".utf8),
+            attributes: [.posixPermissions: 0o755])
         #expect(OrcaLiveTransport.cliURL(inApp: app)?.lastPathComponent == "orca")
 
         #expect(chmod(cli.path, 0o777) == 0)
@@ -689,8 +691,10 @@ struct OrcaAgentMonitorTests {
 
         // A link out of the bundle is refused.
         let outside = root.appendingPathComponent("elsewhere")
-        FileManager.default.createFile(atPath: outside.path, contents: Data("#!/bin/sh\n".utf8),
-                                       attributes: [.posixPermissions: 0o755])
+        FileManager.default.createFile(
+            atPath: outside.path,
+            contents: Data("#!/bin/sh\n".utf8),
+            attributes: [.posixPermissions: 0o755])
         try FileManager.default.removeItem(at: cli)
         try FileManager.default.createSymbolicLink(at: cli, withDestinationURL: outside)
         #expect(OrcaLiveTransport.cliURL(inApp: app) == nil)

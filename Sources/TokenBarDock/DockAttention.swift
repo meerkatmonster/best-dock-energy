@@ -307,7 +307,9 @@ final class DockAttentionOverlayView: NSView {
         "fillColor": NSNull(), "strokeColor": NSNull(),
     ]
 
-    override var isFlipped: Bool { false }
+    override var isFlipped: Bool {
+        false
+    }
 
     /// Clicks and hover belong to the readout above.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

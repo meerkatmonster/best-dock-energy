@@ -213,7 +213,7 @@ struct DockPanelPlacementTests {
     }
 
     @Test
-    func `a free panel steps aside for the other panel`() {
+    func `a free panel steps aside for the other panel`() throws {
         // Short Dock 555...1155; the other panel hugs its trailing end at 1163...1291.
         let geometry = Self.geometry(bar: CGRect(x: 555, y: 5, width: 600, height: 72))
         let other = DockPanelPlacementResolver.frame(tiles: 2, placement: .dockTrailing, geometry: geometry)
@@ -226,7 +226,7 @@ struct DockPanelPlacementTests {
             geometry: geometry)
         #expect(abs(frame.minX - (1291 + 8)) < 0.001)
         #expect(!frame.intersects(other))
-        #expect(!frame.intersects(geometry.dockBarFrame!))
+        #expect(try !frame.intersects(#require(geometry.dockBarFrame)))
     }
 
     @Test

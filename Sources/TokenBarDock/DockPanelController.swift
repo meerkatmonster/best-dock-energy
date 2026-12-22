@@ -166,11 +166,13 @@ public final class DockPanelController {
     public var onAgentsClick: ((DockAgentsHitTarget) -> Void)? {
         didSet { self.wireAgentsClick() }
     }
+
     /// The pointer moved onto the usage panel's AGENTS section, so the host can prepare what a click opens (the
     /// pause menu's plan takes a moment to measure).
     public var onAgentsHover: (() -> Void)? {
         didSet { self.wireAgentsClick() }
     }
+
     /// Called after the user drags the panel to a new spot, so the host can persist it.
     public var onPlacementChanged: ((DockPanelPlacement) -> Void)?
     /// Context menu for right click.
@@ -215,6 +217,7 @@ public final class DockPanelController {
     private var isCollapsed = false {
         didSet { if self.isCollapsed { self.publishTarget(nil) } }
     }
+
     /// The frame the last layout settled on, while the panel is on screen. Other panels steer clear of it.
     private var target: CGRect?
     /// Creation order, which settles which of two freely placed panels steps aside.
@@ -317,14 +320,13 @@ public final class DockPanelController {
         let size = menu.size
         let screen = self.panel.screen?.frame ?? self.geometry?.screenFrame ?? frame
         let gap: CGFloat = 6
-        var topLeft: CGPoint
-        switch self.geometry?.preferences.edge ?? .bottom {
+        var topLeft = switch self.geometry?.preferences.edge ?? .bottom {
         case .bottom:
-            topLeft = CGPoint(x: frame.midX - size.width / 2, y: frame.maxY + gap + size.height)
+            CGPoint(x: frame.midX - size.width / 2, y: frame.maxY + gap + size.height)
         case .left:
-            topLeft = CGPoint(x: frame.maxX + gap, y: frame.midY + size.height / 2)
+            CGPoint(x: frame.maxX + gap, y: frame.midY + size.height / 2)
         case .right:
-            topLeft = CGPoint(x: frame.minX - gap - size.width, y: frame.midY + size.height / 2)
+            CGPoint(x: frame.minX - gap - size.width, y: frame.midY + size.height / 2)
         }
         topLeft.x = min(screen.maxX - size.width - 4, max(screen.minX + 4, topLeft.x))
         topLeft.y = min(screen.maxY - 4, topLeft.y)

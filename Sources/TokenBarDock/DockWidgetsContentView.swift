@@ -76,8 +76,8 @@ final class DockWidgetsContentView: DockPanelContentView {
         return actions.isEmpty ? super.accessibilityCustomActions() : actions
     }
 
-    // Series colours for the network trend, validated together for dark surfaces. Identity is also
-    // carried by the arrows, never by colour alone.
+    /// Series colours for the network trend, validated together for dark surfaces. Identity is also
+    /// carried by the arrows, never by colour alone.
     static let downloadColor = NSColor(srgbRed: 0x33 / 255, green: 0x8C / 255, blue: 0xED / 255, alpha: 1)
     /// Violet, not orange: orange is a warning colour on this strip. It stays apart from the blue in lightness too.
     static let uploadColor = NSColor(srgbRed: 0xB5 / 255, green: 0x87 / 255, blue: 0xF5 / 255, alpha: 1)

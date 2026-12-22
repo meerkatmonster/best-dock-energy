@@ -21,7 +21,7 @@ struct TemperatureDisplayTests {
     {
         TemperatureOverview(
             history: TemperatureHistory(days: [
-                TemperatureDay(day: "2026-11-27", peak: 91, at: peakTime.addingTimeInterval(-2 * 86400)),
+                TemperatureDay(day: "2026-11-27", peak: 91, at: self.peakTime.addingTimeInterval(-2 * 86400)),
                 TemperatureDay(day: "2026-11-29", peak: peak, at: at, secondsAt90: warm, secondsAt95: hot),
             ]),
             isRecording: recording)
@@ -111,7 +111,7 @@ struct TemperatureDisplayTests {
     }
 
     @Test
-    func `the history submenu lists seven days with hot time and the throttling note`() throws {
+    func `the history submenu lists seven days with hot time and the throttling note`() {
         let rows = Self.historyRows(Self.menu(Self.overview()))
         #expect(rows[0].hasPrefix("Today\t98°C at "))
         #expect(rows[1] == "Time at 95°C or hotter\t12 min")
@@ -182,7 +182,7 @@ struct TemperatureDisplayTests {
     }
 
     @Test
-    func `the hover text and accessibility value include today's peak`() throws {
+    func `the hover text and accessibility value include today's peak`() {
         // The view reads its own calendar, so date the record where that calendar puts `now`.
         let calendar = Calendar.current
         let formatting = TemperatureFormatting(unit: .celsius, calendar: calendar)

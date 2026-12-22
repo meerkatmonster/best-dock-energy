@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
-@testable import TokenBarDock
 import TokenBarPauseKit
+@testable import TokenBarDock
 
 // MARK: - Fakes for the pause engine tests
 
@@ -74,7 +74,11 @@ final class FakeProcessTable: AgentProcessInspecting, @unchecked Sendable {
     /// Makes lookups of `pid` fail as if the kernel could not answer.
     func setUnavailable(_ pid: Int32, _ unavailable: Bool = true) {
         self.lock.withLock {
-            if unavailable { self.unavailable.insert(pid) } else { self.unavailable.remove(pid) }
+            if unavailable {
+                self.unavailable.insert(pid)
+            } else {
+                self.unavailable.remove(pid)
+            }
         }
     }
 
@@ -140,9 +144,17 @@ final class RecordingSignals: PauseSignalSending, @unchecked Sendable {
         self.table = table
     }
 
-    var sent: [(PauseSignal, Int32)] { self.lock.withLock { self.log } }
-    var stops: [Int32] { self.sent.filter { $0.0 == .stop }.map(\.1) }
-    var resumes: [Int32] { self.sent.filter { $0.0 == .resume }.map(\.1) }
+    var sent: [(PauseSignal, Int32)] {
+        self.lock.withLock { self.log }
+    }
+
+    var stops: [Int32] {
+        self.sent.filter { $0.0 == .stop }.map(\.1)
+    }
+
+    var resumes: [Int32] {
+        self.sent.filter { $0.0 == .resume }.map(\.1)
+    }
 
     func send(_ signal: PauseSignal, to pid: Int32) -> Int32 {
         self.lock.withLock { self.log.append((signal, pid)) }
@@ -222,7 +234,10 @@ final class RecordingHelperLauncher: AgentPauseHelperLaunching, @unchecked Senda
         self.acknowledges = acknowledges
     }
 
-    var launches: Int { self.lock.withLock { self.count } }
+    var launches: Int {
+        self.lock.withLock { self.count }
+    }
+
     /// For each arm: the journal and owner record on disk, and the generation asked for.
     var armed: [(journal: PauseJournalReadResult, owner: PauseOwnerRecord?, generation: String)] {
         self.lock.withLock { self.seen }
@@ -282,32 +297,32 @@ struct OrcaFixture {
         var fixture = OrcaFixture()
         let table = fixture.table
         table.add(1, parent: 0, path: "/sbin/launchd", uid: 0)
-        let orca = table.add(100, parent: 1, path: orcaApp)
-        table.add(101, parent: 100, path: orcaHelper)
+        let orca = table.add(100, parent: 1, path: self.orcaApp)
+        table.add(101, parent: 100, path: self.orcaHelper)
         table.add(102, parent: 100, path: "/usr/bin/caffeinate")
-        fixture.trust(100, [orcaTeamRequirement, orcaAppRequirement])
-        fixture.trust(101, [orcaTeamRequirement])
+        fixture.trust(100, [self.orcaTeamRequirement, self.orcaAppRequirement])
+        fixture.trust(101, [self.orcaTeamRequirement])
 
         // Chat agent: launcher → claude → watcher (Orca's) + tool shell → build → compiler.
-        table.add(200, parent: 100, path: providerExec)
+        table.add(200, parent: 100, path: self.providerExec)
         let claude = table.add(
             201,
             parent: 200,
-            path: "\(runtimes)/claude/9.9.9/claude",
+            path: "\(self.runtimes)/claude/9.9.9/claude",
             cwd: "/Users/fixture-user/projects/alpha",
             cpu: 0,
             resident: 100)
-        table.add(202, parent: 201, path: providerExec)
+        table.add(202, parent: 201, path: self.providerExec)
         table.add(203, parent: 201, path: "/bin/zsh", resident: 10)
         table.add(204, parent: 203, path: "/usr/bin/swift-build", resident: 1000)
         table.add(205, parent: 204, path: "/usr/bin/swift-frontend", resident: 2000)
         table.add(206, parent: 203, path: "/usr/bin/sudo", uid: 0)
         table.add(207, parent: 206, path: "/bin/ls", uid: 0)
-        fixture.trust(200, [orcaTeamRequirement])
-        fixture.trust(202, [orcaTeamRequirement])
-        fixture.trust(201, [claudeRequirement])
+        fixture.trust(200, [self.orcaTeamRequirement])
+        fixture.trust(202, [self.orcaTeamRequirement])
+        fixture.trust(201, [self.claudeRequirement])
         fixture.records.append(OrcaProviderRecord(
-            bootID: bootID,
+            bootID: self.bootID,
             owner: orca.identity,
             leader: claude.identity,
             leaderParent: 200))
@@ -319,18 +334,18 @@ struct OrcaFixture {
         table.add(
             302,
             parent: 301,
-            path: "\(runtimes)/codex/1.0.0/bin/codex",
+            path: "\(self.runtimes)/codex/1.0.0/bin/codex",
             cwd: "/Users/fixture-user/projects/beta",
             foregroundGroup: 302)
         table.add(
             303,
             parent: 302,
-            path: "\(runtimes)/codex/1.0.0/bin/codex-exec-server",
+            path: "\(self.runtimes)/codex/1.0.0/bin/codex-exec-server",
             pgid: 302,
             foregroundGroup: 302)
         fixture.trust(300, [.apple])
         fixture.trust(301, [.apple])
-        fixture.trust(302, [codexRequirement])
+        fixture.trust(302, [self.codexRequirement])
 
         // An idle terminal: login → zsh → an editor. Nothing to pause.
         table.add(400, parent: 100, path: "/usr/bin/login", uid: 0)
@@ -340,23 +355,23 @@ struct OrcaFixture {
         fixture.trust(401, [.apple])
 
         // A look-alike claude whose signature does not verify, under a launcher.
-        table.add(500, parent: 200, path: "\(runtimes)/claude/9.9.9/claude")
+        table.add(500, parent: 200, path: "\(self.runtimes)/claude/9.9.9/claude")
         table.add(501, parent: 500, path: "/bin/zsh")
 
         // A signed claude under a launcher whose Orca record names a different start time (a reused pid).
-        let stale = table.add(600, parent: 200, path: "\(runtimes)/claude/9.9.9/claude")
+        let stale = table.add(600, parent: 200, path: "\(self.runtimes)/claude/9.9.9/claude")
         table.add(601, parent: 600, path: "/bin/zsh")
-        fixture.trust(600, [claudeRequirement])
+        fixture.trust(600, [self.claudeRequirement])
         fixture.records.append(OrcaProviderRecord(
-            bootID: bootID,
+            bootID: self.bootID,
             owner: orca.identity,
             leader: ProcessIdentity(pid: 600, startTime: stale.startTime - 1),
             leaderParent: 200))
 
         // A process that is not Orca's, running claude from the runtime folder (no record, no login above it).
         table.add(700, parent: 1, path: "/usr/bin/some-launcher")
-        table.add(701, parent: 700, path: "\(runtimes)/claude/9.9.9/claude")
-        fixture.trust(701, [claudeRequirement])
+        table.add(701, parent: 700, path: "\(self.runtimes)/claude/9.9.9/claude")
+        fixture.trust(701, [self.claudeRequirement])
         return fixture
     }
 

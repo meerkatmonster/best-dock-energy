@@ -50,7 +50,7 @@ struct CapacityAdvisorTests {
     }
 
     private static func advise(_ history: CapacityHistory) -> CapacityAdvice {
-        CapacityAdvisor.advise(history: history, now: Self.now, calendar: Self.calendar)
+        CapacityAdvisor.advise(history: history, now: self.now, calendar: self.calendar)
     }
 
     @Test
@@ -333,13 +333,13 @@ struct CapacityAdvisorTests {
             hoursPerDay: 6,
             diskUsedStart: 300_000_000_000,
             diskGrowthPerDay: 2_000_000_000).buckets.map { bucket in
-                var copy = bucket
-                if bucket.hour < Self.now.addingTimeInterval(-10 * 86400 + 3600) {
-                    copy.diskUsed = 0
-                    copy.diskTotal = 0
-                }
-                return copy
+            var copy = bucket
+            if bucket.hour < Self.now.addingTimeInterval(-10 * 86400 + 3600) {
+                copy.diskUsed = 0
+                copy.diskTotal = 0
             }
+            return copy
+        }
         let advice = Self.advise(CapacityHistory(buckets: buckets))
         #expect(advice.disk.details.contains("Based on 10 days of use."))
         #expect(advice.disk.details.contains { $0.hasPrefix("Growing by about") })
@@ -479,7 +479,7 @@ struct CapacityAdvisorTests {
     }
 
     @Test
-    func `history survives a save and load`() throws {
+    func `history survives a save and load`() {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("capacity-\(UUID().uuidString)", isDirectory: true)
             .appendingPathComponent("history.json")
@@ -508,9 +508,9 @@ struct CapacityAdvisorTests {
         let advice = Self.advise(history)
         #expect(advice.memory.verdict == .upgrade)
         #expect(advice.memory.details.contains("Memory pressure was elevated 100% of the time."))
-        history.record(
+        try history.record(
             CapacitySample(memoryUsed: Self.gigabyte, memoryTotal: 24 * Self.gigabyte, pressure: .critical),
-            at: try #require(history.buckets.last).hour.addingTimeInterval(60))
+            at: #require(history.buckets.last).hour.addingTimeInterval(60))
         #expect(history.buckets.last?.sampleCount == .max)
     }
 
@@ -642,15 +642,15 @@ struct CapacityRecorderTests {
         }
         let buckets = [
             bucket(),
-            bucket(hour: hour + 86400),  // in the future
-            bucket(hour: hour - 3600, used: 30 * Self.gigabyte),  // used more than the total
-            bucket(hour: hour - 7200, count: "9223372036854775807"),  // absurd count
-            bucket(hour: hour - 10800, count: "-5"),  // negative count
-            bucket(hour: hour - 14400, elevated: 61),  // more elevated readings than readings
-            bucket(hour: hour - 18000, elevated: 1, critical: 2),  // more critical than elevated
-            bucket(hour: hour - 21600, memoryTotal: "-1"),  // negative bytes: undecodable bucket
-            bucket(hour: hour - 25200, diskUsed: "300"),  // disk used more than the disk
-            bucket(hour: hour - 28800, elevated: 10, critical: 5),  // valid
+            bucket(hour: hour + 86400), // in the future
+            bucket(hour: hour - 3600, used: 30 * Self.gigabyte), // used more than the total
+            bucket(hour: hour - 7200, count: "9223372036854775807"), // absurd count
+            bucket(hour: hour - 10800, count: "-5"), // negative count
+            bucket(hour: hour - 14400, elevated: 61), // more elevated readings than readings
+            bucket(hour: hour - 18000, elevated: 1, critical: 2), // more critical than elevated
+            bucket(hour: hour - 21600, memoryTotal: "-1"), // negative bytes: undecodable bucket
+            bucket(hour: hour - 25200, diskUsed: "300"), // disk used more than the disk
+            bucket(hour: hour - 28800, elevated: 10, critical: 5), // valid
         ]
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("{\"buckets\":[\(buckets.joined(separator: ","))]}".utf8).write(to: url)
@@ -830,7 +830,7 @@ extension CapacityRecorderTests {
 
     @MainActor
     @Test
-    func `a save queued before clearing cannot bring the history back`() throws {
+    func `a save queued before clearing cannot bring the history back`() {
         let url = Self.temporaryFile()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let recorder = CapacityRecorder(fileURL: url)

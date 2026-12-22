@@ -166,7 +166,8 @@ struct SystemStatsMenuTests {
 
     @Test
     func `read-only rows draw at full contrast with the label clear of the value`() throws {
-        let menu = Self.fullMenu(eventTitle: "Quarterly Planning Review with the Platform and Release Engineering Teams")
+        let menu = Self
+            .fullMenu(eventTitle: "Quarterly Planning Review with the Platform and Release Engineering Teams")
         let event = try #require(menu.items.first { $0.title.hasPrefix("Quarterly Planning Review") })
         let view = try #require(event.view as? SystemStatsReadOnlyView)
         let label = view.textField.stringValue
@@ -176,7 +177,8 @@ struct SystemStatsMenuTests {
         #expect(value.frame.minX - view.textField.frame.maxX >= SystemStatsRowLayout.gap - Self.framePadding)
         // The whole title stays available on hover and to VoiceOver.
         #expect(view.toolTip == "Quarterly Planning Review with the Platform and Release Engineering Teams")
-        #expect(view.textField.accessibilityValue() == "Quarterly Planning Review with the Platform and Release Engineering Teams")
+        #expect(view.textField
+            .accessibilityValue() == "Quarterly Planning Review with the Platform and Release Engineering Teams")
 
         for field in [view.textField, value] {
             let color = field.attributedStringValue.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor

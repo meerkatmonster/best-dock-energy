@@ -432,8 +432,8 @@ public enum SystemStatsMenu {
             let upcoming = calendar.events.filter { $0.end > now }
             if upcoming.isEmpty {
                 items.append(self.row(
-                    text("dock_widget_strip_no_events"),
-                    text("dock_widget_strip_today_or_tomorrow")))
+                    self.text("dock_widget_strip_no_events"),
+                    self.text("dock_widget_strip_today_or_tomorrow")))
             }
             for event in upcoming.prefix(4) {
                 let isToday = Calendar.current.isDate(event.start, inSameDayAs: now) || event.start < now
@@ -450,21 +450,21 @@ public enum SystemStatsMenu {
                     isDetail: true))
             }
         case .notDetermined:
-            items.append(DockMenuItem(title: text("dock_widget_menu_allow_calendar")) {
+            items.append(DockMenuItem(title: self.text("dock_widget_menu_allow_calendar")) {
                 requestAccess?()
             })
         case .denied:
-            items.append(self.row(text("dock_widget_menu_calendar_off"), ""))
-            items.append(DockMenuItem(title: text("dock_widget_menu_open_privacy")) {
+            items.append(self.row(self.text("dock_widget_menu_calendar_off"), ""))
+            items.append(DockMenuItem(title: self.text("dock_widget_menu_open_privacy")) {
                 let settings = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
                 if let url = URL(string: settings) {
                     NSWorkspace.shared.open(url)
                 }
             })
         case .unavailable:
-            items.append(self.row(text("dock_widget_menu_calendar_unavailable"), ""))
+            items.append(self.row(self.text("dock_widget_menu_calendar_unavailable"), ""))
         }
-        items.append(DockMenuItem(title: text("dock_widget_menu_open_calendar")) {
+        items.append(DockMenuItem(title: self.text("dock_widget_menu_open_calendar")) {
             let url = URL(fileURLWithPath: "/System/Applications/Calendar.app")
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         })
@@ -614,6 +614,7 @@ struct SystemStatsRowLayout: Equatable {
     static var maximumRowWidth: CGFloat {
         self.maximumLabelWidth + self.gap + self.maximumValueWidth
     }
+
     /// The least space between the end of a label and the start of the widest value.
     static let gap: CGFloat = 16
     /// How far AppKit insets a menu item at indentation level 1; detail rows start this much further right.
@@ -631,7 +632,8 @@ struct SystemStatsRowLayout: Equatable {
     init(rows: [SystemStatsMenuRow]) {
         let withValues = rows.filter { !$0.value.isEmpty }
         let labels = withValues.map { Self.width(of: $0.label, Self.labelAttributes(isDetail: $0.isDetail))
-            + Self.indent($0) }
+            + Self.indent($0)
+        }
         let values = withValues.map { Self.width(of: $0.value, Self.valueAttributes(isDetail: $0.isDetail)) }
         self.labelColumn = min(labels.max() ?? 0, Self.maximumLabelWidth)
         self.valueWidth = min(values.max() ?? 0, Self.maximumValueWidth)
@@ -743,7 +745,9 @@ final class SystemStatsReadOnlyView: NSView {
     convenience init(row: SystemStatsMenuRow, layout: SystemStatsRowLayout) {
         let shown = layout.label(for: row)
         let indent = row.isDetail ? SystemStatsRowLayout.detailIndent : 0
-        let label = NSAttributedString(string: shown, attributes: SystemStatsRowLayout.labelAttributes(isDetail: row.isDetail))
+        let label = NSAttributedString(
+            string: shown,
+            attributes: SystemStatsRowLayout.labelAttributes(isDetail: row.isDetail))
         let value = row.value.isEmpty
             ? nil
             : NSAttributedString(

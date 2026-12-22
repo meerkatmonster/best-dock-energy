@@ -167,7 +167,7 @@ struct DockGeometryMonitorTests {
 
     @Test
     func `a new watching session never hears a read from the previous one`() async {
-        /// Answers each read with the next bar in line.
+        // Answers each read with the next bar in line.
         final class Bars: @unchecked Sendable {
             private let lock = NSLock()
             private var queue = [

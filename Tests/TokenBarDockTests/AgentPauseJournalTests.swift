@@ -265,8 +265,9 @@ struct AgentPauseJournalTests {
     func `unknown lookups and an unknown boot keep entries for a retry`() {
         let journal = Self.sample()
         let signals = RecordingSignals()
-        let lookup = StaticLookup(processes: [Self.process(301, start: 11), Self.process(303, start: 13)],
-                                  unavailable: [302])
+        let lookup = StaticLookup(
+            processes: [Self.process(301, start: 11), Self.process(303, start: 13)],
+            unavailable: [302])
         let report = PauseResumer.resume(journal, boot: .id("boot-1"), lookup: lookup, signals: signals)
         #expect(report.kept.map(\.pid) == [302])
         #expect(signals.resumes == [303, 301])

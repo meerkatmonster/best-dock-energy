@@ -141,7 +141,8 @@ struct AgentsIntegrationTests {
         AgentPauseMenu.update(menu, state: .running, plan: plan, now: Self.now, actions: Self.actions)
         #expect(Self.lines(menu).first == "Pause 1 agent · 40% CPU · 1.0 GB")
         let enabled = menu.items.filter { $0.title.hasPrefix("Pause ") && !($0 is SystemStatsReadOnlyItem) }
-        #expect(enabled.allSatisfy { $0.isEnabled })
+        let allEnabled = enabled.allSatisfy(\.isEnabled)
+        #expect(allEnabled)
         #expect(!Self.lines(menu).contains { $0.contains("mid-reply") })
     }
 
@@ -184,11 +185,14 @@ struct AgentsIntegrationTests {
             peakAt: nil,
             attention: attention,
             pause: pause,
-            takenAt: Self.now)
+            takenAt: self.now)
     }
 
-    static func view(tiles: Int, edge: DockEdge = .bottom, tileSize: CGFloat = 48,
-                     agents: DockAgentsSummary?) -> DockUsageContentView
+    static func view(
+        tiles: Int,
+        edge: DockEdge = .bottom,
+        tileSize: CGFloat = 48,
+        agents: DockAgentsSummary?) -> DockUsageContentView
     {
         let metrics = DockPanelMetrics(tileSize: tileSize)
         let view = DockUsageContentView(frame: CGRect(origin: .zero, size: metrics.size(tiles: tiles, edge: edge)))
@@ -307,7 +311,13 @@ struct AgentsIntegrationTests {
         }
         let unknown = AgentPauseState.failed(message: "A newer engine's words.")
         #expect(DockAgentsText.localized(unknown) == unknown)
-        let errors: [AgentPauseError] = [.alreadyPaused, .nothingToPause, .journalUnavailable, .recoveryUnavailable, .busy]
+        let errors: [AgentPauseError] = [
+            .alreadyPaused,
+            .nothingToPause,
+            .journalUnavailable,
+            .recoveryUnavailable,
+            .busy,
+        ]
         for error in errors {
             #expect(DockAgentsText.message(for: error) == error.errorDescription)
         }

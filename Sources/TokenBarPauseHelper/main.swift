@@ -286,4 +286,5 @@ let store = PauseJournalStore(directory: options.directory)
 if options.resumeNow {
     exit(resumeNow(store))
 }
+
 exit(watch(options, store: store))

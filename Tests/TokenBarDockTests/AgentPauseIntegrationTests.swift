@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 import Testing
-@testable import TokenBarDock
 import TokenBarPauseKit
+@testable import TokenBarDock
 
 /// Freezes and resumes a throwaway process tree these tests start themselves, through the engine's real process table
 /// and real `kill(2)` path. The allowlist is pointed at that tree only, so nothing else can be signalled.
@@ -12,7 +12,9 @@ struct AgentPauseIntegrationTests {
         let shell: Process
         let members: [KernelProcess]
 
-        var rootPID: Int32 { self.shell.processIdentifier }
+        var rootPID: Int32 {
+            self.shell.processIdentifier
+        }
 
         /// A finder that picks only this tree's shell as a leader.
         var finder: FixedLeaderFinder {
@@ -171,7 +173,7 @@ struct AgentPauseHelperIntegrationTests {
             measureInterval: 0.1,
             ownIdentity: owner.identity)
 
-        let state = try await engine.pause(await engine.plan(), duration: .untilResumed)
+        let state = try await engine.pause(engine.plan(), duration: .untilResumed)
         #expect(state.isPaused)
         let generation = try #require(AgentPauseEngineTests.journal(store)?.generation)
         let ack = try #require(store.readAcknowledgement())
@@ -180,8 +182,9 @@ struct AgentPauseHelperIntegrationTests {
         #expect(store.isHelperRunning() == true)
         #expect(AgentPauseIntegrationTests.waitForState(tree.members, stopped: true))
         try await Task.sleep(nanoseconds: 2_000_000_000)
-        #expect(AgentPauseIntegrationTests.waitForState(tree.members, stopped: true),
-                "The helper must not resume while its owner lives")
+        #expect(
+            AgentPauseIntegrationTests.waitForState(tree.members, stopped: true),
+            "The helper must not resume while its owner lives")
 
         standIn.terminate()
         standIn.waitUntilExit()
@@ -209,7 +212,7 @@ struct AgentPauseHelperIntegrationTests {
         try store.writeOwner(PauseOwnerRecord(
             pid: owner.pid, startTime: owner.startTime, generation: "G0", keepPaused: false))
         let launcher = BundledPauseHelperLauncher(executable: Self.helperURL, timeout: 2)
-        #expect(!(await launcher.arm(store: store, owner: owner.identity, generation: "G1")))
+        #expect(await !(launcher.arm(store: store, owner: owner.identity, generation: "G1")))
         #expect(store.readAcknowledgement() == nil)
     }
 
@@ -268,7 +271,7 @@ struct AgentPauseHelperIntegrationTests {
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["TOKENBAR_LIVE_PAUSE_PLAN"] == "1"))
 struct AgentPauseLivePlanTests {
     @Test
-    func `the real allowlist selects only verified agent trees`() async throws {
+    func `the real allowlist selects only verified agent trees`() async {
         let inspector = SystemAgentProcessInspector()
         let finder = OrcaAgentLeaderFinder(
             allowlist: .orca(),
@@ -281,8 +284,8 @@ struct AgentPauseLivePlanTests {
             snapshot: snapshot,
             inspector: inspector,
             guard: AgentPauseGuard.current(snapshot: snapshot))
-        let selected = trees.flatMap { $0.members }
-        let mine = Set([getpid()] + snapshot.ancestors(of: getpid()).map { $0.pid })
+        let selected = trees.flatMap(\.members)
+        let mine = Set([getpid()] + snapshot.ancestors(of: getpid()).map(\.pid))
         let terminal = trees.count { $0.leader.isTerminal }
         let ownTreeSkipped = leaders.contains { mine.contains($0.leader.pid) }
         print("Live plan: \(leaders.count) verified leaders, \(trees.count) trees (\(terminal) terminal), "

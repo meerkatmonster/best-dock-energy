@@ -149,7 +149,7 @@ struct OrcaActionsTests {
     }
 
     @Test
-    func `the action launcher uses the feed's launcher check`() throws {
+    func `the action launcher uses the feed's launcher check`() {
         // A path that does not exist fails the same check the feed's fallback uses.
         let missing = URL(fileURLWithPath: "/nonexistent/Example.app")
         #expect(OrcaLiveTransport.cliURL(inApp: missing) == nil)

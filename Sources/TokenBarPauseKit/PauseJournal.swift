@@ -6,7 +6,8 @@ import Foundation
 // The pause journal is written before the first SIGSTOP and cleared after a full resume. While it exists, agents may be
 // frozen: Token Bar shows PAUSED from it at launch, and the crash helper resumes from it if Token Bar dies.
 //
-// Files, all in `~/Library/Application Support/Best Dock Energy` (folder 0700, files 0600, owned by the user, never followed
+// Files, all in `~/Library/Application Support/Best Dock Energy` (folder 0700, files 0600, owned by the user, never
+// followed
 // through symlinks):
 // - `paused.json`, `paused.backup.json`: the journal and a copy used only when the journal itself cannot be read.
 // - `paused-owner.json`: which Token Bar process owns the pause generation, and whether it quit choosing Keep Paused.
@@ -180,8 +181,13 @@ public struct PauseHelperAcknowledgement: Codable, Sendable, Equatable {
         self.generation = generation
     }
 
-    public var helper: ProcessIdentity { ProcessIdentity(pid: self.helperPID, startTime: self.helperStartTime) }
-    public var owner: ProcessIdentity { ProcessIdentity(pid: self.ownerPID, startTime: self.ownerStartTime) }
+    public var helper: ProcessIdentity {
+        ProcessIdentity(pid: self.helperPID, startTime: self.helperStartTime)
+    }
+
+    public var owner: ProcessIdentity {
+        ProcessIdentity(pid: self.ownerPID, startTime: self.ownerStartTime)
+    }
 }
 
 public enum PauseJournalReadResult: Sendable, Equatable {
@@ -253,12 +259,29 @@ public struct PauseJournalStore: Sendable {
     static let transactionLockName = "pause.lock"
     static let helperLockName = "pause-helper.lock"
 
-    public var journalURL: URL { self.directory.appendingPathComponent(Self.journalName) }
-    public var backupURL: URL { self.directory.appendingPathComponent(Self.backupName) }
-    public var ownerURL: URL { self.directory.appendingPathComponent(Self.ownerName) }
-    public var acknowledgementURL: URL { self.directory.appendingPathComponent(Self.acknowledgementName) }
-    public var transactionLockURL: URL { self.directory.appendingPathComponent(Self.transactionLockName) }
-    public var helperLockURL: URL { self.directory.appendingPathComponent(Self.helperLockName) }
+    public var journalURL: URL {
+        self.directory.appendingPathComponent(Self.journalName)
+    }
+
+    public var backupURL: URL {
+        self.directory.appendingPathComponent(Self.backupName)
+    }
+
+    public var ownerURL: URL {
+        self.directory.appendingPathComponent(Self.ownerName)
+    }
+
+    public var acknowledgementURL: URL {
+        self.directory.appendingPathComponent(Self.acknowledgementName)
+    }
+
+    public var transactionLockURL: URL {
+        self.directory.appendingPathComponent(Self.transactionLockName)
+    }
+
+    public var helperLockURL: URL {
+        self.directory.appendingPathComponent(Self.helperLockName)
+    }
 
     static let maximumFileSize = 8 * 1024 * 1024
 
@@ -476,7 +499,7 @@ public struct PauseJournalStore: Sendable {
     }
 
     static func decodeJournal(_ data: Data) -> PauseJournal? {
-        guard let journal = try? Self.decoder.decode(PauseJournal.self, from: data), journal.isValid else {
+        guard let journal = try? decoder.decode(PauseJournal.self, from: data), journal.isValid else {
             return nil
         }
         return journal

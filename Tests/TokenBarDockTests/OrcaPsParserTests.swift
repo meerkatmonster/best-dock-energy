@@ -43,20 +43,20 @@ enum OrcaFixtures {
             "parentPaneKey": parentPaneKey ?? NSNull(),
             "state": state,
             "agentType": agentType,
-            "prompt": "\(marker) prompt text",
-            "taskTitle": "\(marker) task",
-            "displayName": "\(marker) agent display name",
-            "conversationName": "\(marker) conversation",
-            "lastAssistantMessage": "\(marker) reply",
+            "prompt": "\(self.marker) prompt text",
+            "taskTitle": "\(self.marker) task",
+            "displayName": "\(self.marker) agent display name",
+            "conversationName": "\(self.marker) conversation",
+            "lastAssistantMessage": "\(self.marker) reply",
             "toolName": "Bash",
-            "toolInput": ["command": "\(marker) tool input"],
+            "toolInput": ["command": "\(self.marker) tool input"],
             "interrupted": false,
             "mainAgent": mainAgent,
             "stateStartedAt": startedAt,
             "updatedAt": startedAt,
             "children": [[
-                "id": "child-1", "kind": "subagent", "state": "working", "description": "\(marker) child",
-                "agentType": "claude", "name": "\(marker) child name",
+                "id": "child-1", "kind": "subagent", "state": "working", "description": "\(self.marker) child",
+                "agentType": "claude", "name": "\(self.marker) child name",
             ]],
             "subagentObservation": "observed",
             "activity": activity,
@@ -75,8 +75,8 @@ enum OrcaFixtures {
     {
         [
             "workspaceKind": kind,
-            "worktreeId": "\(repoUUID)::/Users/example/\(repo)",
-            "repoId": repoUUID,
+            "worktreeId": "\(self.repoUUID)::/Users/example/\(repo)",
+            "repoId": self.repoUUID,
             "hostId": "local",
             "identity": identity.map { ["key": $0, "executionHostId": "local", "instanceId": "i-1"] as Any }
                 ?? NSNull(),
@@ -85,9 +85,9 @@ enum OrcaFixtures {
             "branch": "feature/example",
             "isMainWorktree": false,
             "displayName": name,
-            "comment": "\(marker) comment",
-            "preview": "\(marker) preview",
-            "linkedPR": ["title": "\(marker) PR title"],
+            "comment": "\(self.marker) comment",
+            "preview": "\(self.marker) preview",
+            "linkedPR": ["title": "\(self.marker) PR title"],
             "status": "working",
             "unread": false,
             "agents": agents,
@@ -352,9 +352,10 @@ struct OrcaPsParserTests {
 
     @Test
     func `a renamed or retyped agents field everywhere is a format change, not zero agents`() {
-        for replace in [{ (row: inout [String: Any]) in row["sessions"] = row.removeValue(forKey: "agents") },
-                        { (row: inout [String: Any]) in row["agents"] = ["count": 2] }]
-        {
+        for replace in [
+            { (row: inout [String: Any]) in row["sessions"] = row.removeValue(forKey: "agents") },
+            { (row: inout [String: Any]) in row["agents"] = ["count": 2] },
+        ] {
             var first = OrcaFixtures.worktree(agents: [OrcaFixtures.agent(session: OrcaFixtures.sessionA)])
             var second = OrcaFixtures.worktree(name: "Second", agents: [])
             replace(&first)
@@ -364,7 +365,7 @@ struct OrcaPsParserTests {
     }
 
     @Test
-    func `workspaces or rows left out make the reading incomplete`() {
+    func `workspaces or rows left out make the reading incomplete`() throws {
         var retyped = OrcaFixtures.worktree(name: "Odd", agents: [])
         retyped["agents"] = "unknown"
         let withOddWorkspace = OrcaFixtures.result([
@@ -382,7 +383,7 @@ struct OrcaPsParserTests {
             OrcaFixtures.worktree(agents: [OrcaFixtures.agent(session: OrcaFixtures.sessionA)]),
         ])
         var withString = unreadableWorkspace
-        withString["worktrees"] = (unreadableWorkspace["worktrees"] as! [Any]) + ["not a workspace"]
+        withString["worktrees"] = try (#require(unreadableWorkspace["worktrees"] as? [Any])) + ["not a workspace"]
         #expect(Self.completeness(withString) == false)
     }
 
@@ -633,17 +634,37 @@ struct OrcaPsParserTests {
     {
         let base = 1_764_400_000_000.0
         let result = OrcaFixtures.result([OrcaFixtures.worktree(agents: [
-            OrcaFixtures.agent(session: "s1", state: "done", status: "done", outcome: "failure", startedAt: base,
-                               unread: true),
+            OrcaFixtures.agent(
+                session: "s1",
+                state: "done",
+                status: "done",
+                outcome: "failure",
+                startedAt: base,
+                unread: true),
             OrcaFixtures.agent(session: "s2", state: "waiting", status: "waiting", startedAt: base + 5000),
             OrcaFixtures.agent(session: "s3", state: "blocked", status: "permission", startedAt: base + 9000),
             OrcaFixtures.agent(session: "s4", state: "blocked", status: "permission", startedAt: base + 1000),
-            OrcaFixtures.agent(session: "s5", state: "done", status: "interrupted", outcome: "cancellation",
-                               startedAt: base, unread: true),
-            OrcaFixtures.agent(session: "s6", state: "done", status: "done", outcome: "failure", startedAt: base,
-                               unread: false),
-            OrcaFixtures.agent(session: "s7", state: "done", status: "done", outcome: "success", startedAt: base,
-                               unread: true),
+            OrcaFixtures.agent(
+                session: "s5",
+                state: "done",
+                status: "interrupted",
+                outcome: "cancellation",
+                startedAt: base,
+                unread: true),
+            OrcaFixtures.agent(
+                session: "s6",
+                state: "done",
+                status: "done",
+                outcome: "failure",
+                startedAt: base,
+                unread: false),
+            OrcaFixtures.agent(
+                session: "s7",
+                state: "done",
+                status: "done",
+                outcome: "success",
+                startedAt: base,
+                unread: true),
         ])])
         let snapshot = try OrcaAgentsSnapshot(status: .ready, agents: Self.agents(result), takenAt: Date())
         #expect(snapshot.attention.map(\.id) == ["s4", "s3", "s2", "s1", "s5"])

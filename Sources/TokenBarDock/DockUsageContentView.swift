@@ -215,8 +215,12 @@ final class DockUsageContentView: DockPanelContentView {
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale
-                    let rect = CGRect(x: region.minX, y: row.minY - gap, width: region.width, height: row.height
-                        + gap * 2)
+                    let rect = CGRect(
+                        x: region.minX,
+                        y: row.minY - gap,
+                        width: region.width,
+                        height: row.height
+                            + gap * 2)
                     specific.append((rect, part))
                 }
             }
@@ -613,15 +617,15 @@ final class DockUsageContentView: DockPanelContentView {
     {
         switch style {
         case .regular:
-            return self.headerText(title, color: color)
+            self.headerText(title, color: color)
         case .small:
-            return NSAttributedString(string: title.uppercased(), attributes: [
+            NSAttributedString(string: title.uppercased(), attributes: [
                 .font: NSFont.systemFont(ofSize: 6.5 * self.metrics.scale, weight: .semibold),
                 .foregroundColor: color,
                 .kern: 0.2 * self.metrics.scale,
             ])
         case .initial:
-            return self.headerText(String(title.prefix(1)), color: color)
+            self.headerText(String(title.prefix(1)), color: color)
         }
     }
 
@@ -631,7 +635,7 @@ final class DockUsageContentView: DockPanelContentView {
         guard let session = layout.session, let weekly = layout.weekly else { return .initial }
         let scale = self.metrics.scale
         let more = self.hiddenCountText(self.hiddenProviderCount).map { $0.size().width + 3 * scale } ?? 0
-        // What each title has: its half, less the agents badge or the Accessibility notice over its header.
+        /// What each title has: its half, less the agents badge or the Accessibility notice over its header.
         func room(_ kind: DockUsageWindowKind, _ half: CGRect) -> CGFloat {
             if layout.badgeHalf == kind, let badge = layout.badge {
                 return badge.minX - 3 * scale - half.minX

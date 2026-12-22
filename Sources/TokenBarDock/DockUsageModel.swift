@@ -649,7 +649,7 @@ public enum DockAgentsFormatting {
         }
         if let gap = agents.gap, agents.isCountKnown, !agents.pause.isPaused {
             lines.append(self.text(gap == .agents ? "dock_agents_partial_agents_sentence"
-                : "dock_agents_partial_sentence"))
+                    : "dock_agents_partial_sentence"))
         }
 
         let attention = agents.attention
