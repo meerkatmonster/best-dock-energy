@@ -50,7 +50,7 @@ struct TokenBarWidgetTextTests {
     }
 
     @Test
-    func `the heat and battery rows are shown whole in every language`() {
+    func `the heat, battery and charger rows are shown whole in every language`() {
         for language in TokenBarAgentsTextTests.locales {
             func row(_ label: String, _ value: String) -> SystemStatsMenuRow {
                 SystemStatsMenuRow(label: L(label, language: language), value: value)
@@ -61,6 +61,9 @@ struct TokenBarWidgetTextTests {
                 row("dock_widget_menu_heat", L("dock_widget_menu_heat_critical", language: language)),
                 row("dock_widget_menu_battery_health", capacity),
                 row("dock_widget_menu_battery_cycles", "1000"),
+                row(
+                    "dock_widget_menu_charger",
+                    String(format: L("dock_widget_menu_charger_watts", language: language), 140)),
             ]
             for row in rows {
                 let layout = SystemStatsRowLayout(rows: [row])

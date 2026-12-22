@@ -3065,6 +3065,8 @@
 "dock_widget_menu_battery_health" = "배터리 성능 상태";
 "dock_widget_menu_battery_capacity" = "원래 용량의 %@";
 "dock_widget_menu_battery_cycles" = "배터리 사이클";
+"dock_widget_menu_charger" = "충전기";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "프로그램별 메모리";
 "dock_widget_menu_program_memory" = "약 %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "괄호 안: 해당 이름으로 실행 중인 프로세스 수입니다. 함께 쓰는 메모리는 중복으로 계산됩니다.";

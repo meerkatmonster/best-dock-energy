@@ -3101,6 +3101,8 @@
 "dock_widget_menu_battery_health" = "صحة البطارية";
 "dock_widget_menu_battery_capacity" = "%@ من السعة الأصلية";
 "dock_widget_menu_battery_cycles" = "دورات البطارية";
+"dock_widget_menu_charger" = "الشاحن";
+"dock_widget_menu_charger_watts" = "%d واط";
 "dock_widget_menu_programs" = "الذاكرة حسب البرنامج";
 "dock_widget_menu_program_memory" = "حوالي %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "بين قوسين: عدد العمليات التي تعمل بهذا الاسم. الذاكرة المشتركة بينها تُحسب أكثر من مرة.";

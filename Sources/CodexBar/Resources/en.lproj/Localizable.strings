@@ -3102,6 +3102,8 @@
 "dock_widget_menu_battery_health" = "Battery health";
 "dock_widget_menu_battery_capacity" = "%@ of original capacity";
 "dock_widget_menu_battery_cycles" = "Battery cycles";
+"dock_widget_menu_charger" = "Charger";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "Memory by Program";
 "dock_widget_menu_program_memory" = "about %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "In parentheses: how many processes run under that name. Memory they share is counted more than once.";

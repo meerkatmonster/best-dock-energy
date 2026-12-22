@@ -3073,6 +3073,8 @@
 "dock_widget_menu_battery_health" = "電池健康度";
 "dock_widget_menu_battery_capacity" = "原始容量的 %@";
 "dock_widget_menu_battery_cycles" = "電池循環次數";
+"dock_widget_menu_charger" = "充電器";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "依程式統計記憶體";
 "dock_widget_menu_program_memory" = "約 %1$@（%2$d）";
 "dock_widget_menu_programs_note" = "括號中為以該名稱執行的程序數。它們共用的記憶體會重複計算。";

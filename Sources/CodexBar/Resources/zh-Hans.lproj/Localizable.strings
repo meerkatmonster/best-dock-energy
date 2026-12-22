@@ -3087,6 +3087,8 @@
 "dock_widget_menu_battery_health" = "电池健康";
 "dock_widget_menu_battery_capacity" = "原始容量的 %@";
 "dock_widget_menu_battery_cycles" = "电池循环次数";
+"dock_widget_menu_charger" = "充电器";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "按程序统计内存";
 "dock_widget_menu_program_memory" = "约 %1$@（%2$d）";
 "dock_widget_menu_programs_note" = "括号中为以该名称运行的进程数。它们共享的内存会被重复计算。";

@@ -3101,6 +3101,8 @@
 "dock_widget_menu_battery_health" = "Kondycja baterii";
 "dock_widget_menu_battery_capacity" = "%@ pierwotnej pojemności";
 "dock_widget_menu_battery_cycles" = "Cykle baterii";
+"dock_widget_menu_charger" = "Ładowarka";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "Pamięć według programu";
 "dock_widget_menu_program_memory" = "około %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "W nawiasach: ile procesów działa pod tą nazwą. Wspólna pamięć jest liczona więcej niż raz.";

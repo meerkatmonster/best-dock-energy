@@ -154,6 +154,9 @@ The widget menu also shows:
 - **Battery health** and **Battery cycles** under More Readings, on Macs with a battery. They come from
   `system_profiler -json SPPowerDataType`, run in the background when the menu opens, stopped after three seconds, at
   most once a day. Only those two figures are decoded; the rest of the report, serial number included, is dropped.
+- **Charger** under More Readings: what the connected charger can deliver, in watts, as macOS reports it
+  (`IOPSCopyExternalPowerAdapterDetails`), not what it delivers now. The row is there while a Mac with a battery is
+  plugged in and the charger says. Read only for the menu.
 - **Memory by Program**: processes with the same kernel name added together, with how many there are. It uses the `ps`
   list the menu already reads. Shared memory is counted once per process, so a sum says "about".
 

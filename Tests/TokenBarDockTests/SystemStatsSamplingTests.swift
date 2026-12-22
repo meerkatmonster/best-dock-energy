@@ -10,6 +10,7 @@ private final class FakeSensors: @unchecked Sendable {
     var ticks = SystemStatsReader.CPUTicks(user: 0, system: 0, idle: 0, nice: 0)
     var network: [NetworkCounterSource.InterfaceCounters] = [.init(name: "en0", received: 0, sent: 0)]
     var battery: SystemBatteryStatus? = SystemBatteryStatus(percent: 80, isCharging: false, isPluggedIn: false)
+    var charger: Int? = 67
     var reads: [String: Int] = [:]
 
     func count(_ name: String) {
@@ -31,6 +32,7 @@ private final class FakeSensors: @unchecked Sendable {
             gpu: { self.count("gpu"); return 10 },
             network: { self.count("network"); return self.network },
             battery: { self.count("battery"); return self.battery },
+            charger: { self.count("charger"); return self.charger },
             disk: { self.count("disk"); return (total: 1_000_000_000_000, available: 400_000_000_000) },
             volume: { self.count("volume"); return (volume: 0.5, isMuted: false) },
             uptime: { self.uptime })
@@ -82,6 +84,39 @@ struct BatterySensorSamplingTests {
         let menu = reader.sample(sources: .all)
         #expect(menu.batteryTemperature == 30)
         #expect(sensors.reads["battery sensors"] == 1)
+    }
+}
+
+struct ChargerSamplingTests {
+    @Test
+    func `the charger is read for the menu only, and only while the Mac is plugged in`() {
+        let sensors = FakeSensors()
+        let reader = SystemStatsReader(sensors: sensors.sensors)
+        #expect(reader.sample(sources: .all).chargerWatts == nil)
+        #expect(sensors.reads["charger"] == nil)
+
+        sensors.battery = SystemBatteryStatus(percent: 80, isCharging: true, isPluggedIn: true)
+        let strip = reader.sample(sources: .needed(enabled: DockWidgetKind.allCases, visible: DockWidgetKind.allCases))
+        #expect(strip.battery?.isPluggedIn == true)
+        #expect(strip.chargerWatts == nil)
+        #expect(sensors.reads["charger"] == nil)
+        #expect(reader.sample(sources: .all).chargerWatts == 67)
+        #expect(sensors.reads["charger"] == 1)
+
+        sensors.charger = nil
+        #expect(reader.sample(sources: .all).chargerWatts == nil)
+        // A Mac without a battery.
+        sensors.battery = nil
+        #expect(reader.sample(sources: .all).chargerWatts == nil)
+        #expect(sensors.reads["charger"] == 2)
+    }
+
+    @Test
+    func `only a charger that says what it can deliver counts`() {
+        #expect(BatterySource.chargerWatts(from: ["Watts": 67, "Current": 3350]) == 67)
+        #expect(BatterySource.chargerWatts(from: ["Watts": 0]) == nil)
+        #expect(BatterySource.chargerWatts(from: ["Current": 3350]) == nil)
+        #expect(BatterySource.chargerWatts(from: nil) == nil)
     }
 }
 

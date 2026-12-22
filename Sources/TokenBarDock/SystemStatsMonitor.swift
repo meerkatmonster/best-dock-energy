@@ -299,6 +299,7 @@ final class SystemStatsReader: @unchecked Sendable {
         var gpu: () -> Double?
         var network: () -> [NetworkCounterSource.InterfaceCounters]?
         var battery: () -> SystemBatteryStatus?
+        var charger: () -> Int? = { nil }
         var disk: () -> (total: UInt64, available: UInt64)?
         var volume: () -> (volume: Double, isMuted: Bool)?
         var uptime: () -> TimeInterval
@@ -316,6 +317,7 @@ final class SystemStatsReader: @unchecked Sendable {
                 gpu: GPUUsageSource.read,
                 network: NetworkCounterSource.read,
                 battery: BatterySource.read,
+                charger: BatterySource.readChargerWatts,
                 disk: DiskSource.read,
                 volume: OutputVolumeSource.read,
                 uptime: { ProcessInfo.processInfo.systemUptime })
@@ -400,6 +402,9 @@ final class SystemStatsReader: @unchecked Sendable {
         }
         if sources.contains(.battery) {
             snapshot.battery = self.sensors.battery()
+            if sources.contains(.charger), snapshot.battery?.isPluggedIn == true {
+                snapshot.chargerWatts = self.sensors.charger()
+            }
         }
         if sources.contains(.disk) {
             if let disk = self.disk, now - disk.time < Self.diskRefreshInterval, now >= disk.time {

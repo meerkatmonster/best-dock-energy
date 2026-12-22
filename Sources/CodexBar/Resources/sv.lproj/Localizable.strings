@@ -3096,6 +3096,8 @@
 "dock_widget_menu_battery_health" = "Batterihälsa";
 "dock_widget_menu_battery_capacity" = "%@ av ursprunglig kapacitet";
 "dock_widget_menu_battery_cycles" = "Battericykler";
+"dock_widget_menu_charger" = "Laddare";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "Minne per program";
 "dock_widget_menu_program_memory" = "ungefär %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "Inom parentes: hur många processer som körs under det namnet. Minne som de delar räknas mer än en gång.";

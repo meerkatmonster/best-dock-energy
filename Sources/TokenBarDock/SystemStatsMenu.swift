@@ -368,6 +368,11 @@ public enum SystemStatsMenu {
             if let cycles = readings.batteryHealth?.cycleCount {
                 submenu.addItem(self.row(self.text("dock_widget_menu_battery_cycles"), "\(cycles)"))
             }
+            if let watts = snapshot.chargerWatts {
+                submenu.addItem(self.row(
+                    self.text("dock_widget_menu_charger"),
+                    DockWidgetText.format("dock_widget_menu_charger_watts", watts)))
+            }
             submenu.addItem(self.row(
                 self.text("dock_widget_menu_thermal_state"),
                 self.thermalText(snapshot.thermalState)))

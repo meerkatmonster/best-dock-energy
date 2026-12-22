@@ -120,6 +120,8 @@ public enum DockWidgetText {
         "dock_widget_menu_battery_health": "Battery health",
         "dock_widget_menu_battery_capacity": "%@ of original capacity",
         "dock_widget_menu_battery_cycles": "Battery cycles",
+        "dock_widget_menu_charger": "Charger",
+        "dock_widget_menu_charger_watts": "%d W",
         "dock_widget_menu_thermal_state": "Thermal state",
         "dock_widget_menu_thermal_nominal": "Nominal",
         "dock_widget_menu_thermal_fair": "Fair",

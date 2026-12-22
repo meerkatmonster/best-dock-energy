@@ -3097,6 +3097,8 @@
 "dock_widget_menu_battery_health" = "バッテリーの状態";
 "dock_widget_menu_battery_capacity" = "当初の容量の%@";
 "dock_widget_menu_battery_cycles" = "バッテリーの充放電回数";
+"dock_widget_menu_charger" = "充電器";
+"dock_widget_menu_charger_watts" = "%d W";
 "dock_widget_menu_programs" = "プログラム別のメモリ";
 "dock_widget_menu_program_memory" = "約%1$@（%2$d）";
 "dock_widget_menu_programs_note" = "かっこ内は、その名前で動作しているプロセスの数です。共有しているメモリは重複して数えられます。";

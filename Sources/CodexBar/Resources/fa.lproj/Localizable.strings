@@ -3101,6 +3101,8 @@
 "dock_widget_menu_battery_health" = "سلامت باتری";
 "dock_widget_menu_battery_capacity" = "%@ از ظرفیت اولیه";
 "dock_widget_menu_battery_cycles" = "چرخه‌های باتری";
+"dock_widget_menu_charger" = "شارژر";
+"dock_widget_menu_charger_watts" = "%d وات";
 "dock_widget_menu_programs" = "حافظه بر اساس برنامه";
 "dock_widget_menu_program_memory" = "حدود %1$@ (%2$d)";
 "dock_widget_menu_programs_note" = "داخل پرانتز: تعداد فرایندهایی که با این نام اجرا می‌شوند. حافظهٔ مشترک آن‌ها بیش از یک بار شمرده می‌شود.";
