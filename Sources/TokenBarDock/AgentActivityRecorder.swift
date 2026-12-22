@@ -17,7 +17,8 @@ import TokenBarPauseKit
 ///
 /// Stored in `~/Library/Application Support/Best Dock Energy/agent-activity.json` (folder 0700, file 0600) with the
 /// same
-/// hardened read and atomic write as the capacity history. It is written when the peak changes, on `stop()`, and on
+/// hardened read and atomic write as the capacity history. It is written when the peak changes (again on the next
+/// reading if that failed), on `stop()`, and on
 /// SIGTERM once ``saveOnTerminationSignal()`` (or `CapacityRecorder.saveOnTerminationSignal()`) has been called.
 /// It holds counts and times only.
 @MainActor
@@ -25,6 +26,7 @@ public final class AgentActivityRecorder {
     public private(set) var history: AgentActivityHistory
 
     private let fileURL: URL?
+    private let keeper: HistoryFileKeeper?
     private let calendar: Calendar
     private let trace: (@MainActor (AgentActivityRecorderEvent) -> Void)?
     /// Serial: every write runs here in the order it was asked for.
@@ -37,6 +39,8 @@ public final class AgentActivityRecorder {
     private var queuedCount = 0
     private var savedCount = 0
     private var reportedFailure: CapacitySaveFailure?
+    /// Queued writes whose result has not reached the main actor yet.
+    private(set) var savesInFlight = 0
     /// Bumped by `stop()`, so a queued save finishing afterwards does not overwrite what `stop()` settled.
     private var generation = 0
 
@@ -55,17 +59,26 @@ public final class AgentActivityRecorder {
         self.calendar = calendar
         self.trace = trace
         self.history = AgentActivityHistory()
-        guard let fileURL else { return }
-        for protection in PrivateFileStore.protect(at: fileURL) {
+        guard let fileURL else {
+            self.keeper = nil
+            return
+        }
+        let protections = PrivateFileStore.protect(at: fileURL)
+        let loss = HistoryLoss()
+        let loaded = Self.load(from: fileURL, now: now, calendar: calendar, loss: loss)
+        let isUnreadable = loaded == nil && PrivateFileStore.itemExists(at: fileURL)
+        self.keeper = HistoryFileKeeper(url: fileURL, needsCopy: isUnreadable || loss.isPartial)
+        self.history = loaded ?? AgentActivityHistory()
+        for protection in protections {
             switch protection {
             case let .narrowed(item, previousMode): trace?(.protected(.init(item), previousMode: previousMode))
             case let .failed(item, code): trace?(.protectFailed(.init(item), errno: code))
             }
         }
-        if let loaded = Self.load(from: fileURL, now: now, calendar: calendar) {
-            self.history = loaded
-        } else if PrivateFileStore.itemExists(at: fileURL) {
+        if isUnreadable {
             trace?(.storedHistoryUnreadable)
+        } else if loss.isPartial {
+            trace?(.storedHistoryIncomplete)
         }
     }
 
@@ -125,13 +138,14 @@ public final class AgentActivityRecorder {
         if changed {
             self.history.prune(now: now, calendar: self.calendar)
             self.changeCount += 1
-            if let fileURL {
+            if let fileURL, let keeper {
                 TerminationSaves.shared.set(
-                    Self.pendingWrite(of: self.history, to: fileURL, queue: self.queue),
+                    Self.pendingWrite(of: self.history, to: fileURL, keeper: keeper, queue: self.queue),
                     for: ObjectIdentifier(self))
             }
-            self.save()
         }
+        // Also reached by readings that change nothing, so a failed save is retried on the next one.
+        self.save()
         return self.peak(now: now)
     }
 
@@ -147,9 +161,11 @@ public final class AgentActivityRecorder {
     public func stop() {
         self.generation += 1
         self.lastReading = nil
-        guard self.changeCount > self.savedCount, let fileURL else { return }
+        guard self.changeCount > self.savedCount, let fileURL, let keeper else { return }
         let history = self.history
-        let failure: CapacitySaveFailure? = self.queue.sync { Self.persist(history, to: fileURL) }
+        let failure: CapacitySaveFailure? = self.queue.sync {
+            keeper.save { Self.persist(history, to: fileURL) }
+        }
         if let failure {
             self.queuedCount = self.savedCount
             self.report(failure)
@@ -163,13 +179,14 @@ public final class AgentActivityRecorder {
 
     /// Queues a write of changes not yet saved.
     public func save() {
-        guard self.changeCount > self.queuedCount, let fileURL else { return }
+        guard self.changeCount > self.queuedCount, let fileURL, let keeper else { return }
         let count = self.changeCount
         self.queuedCount = count
         let history = self.history
         let generation = self.generation
+        self.savesInFlight += 1
         self.queue.async { [weak self] in
-            let failure = Self.persist(history, to: fileURL)
+            let failure = keeper.save { Self.persist(history, to: fileURL) }
             Task { @MainActor in
                 self?.finishSave(covering: count, failure: failure, generation: generation)
             }
@@ -177,9 +194,10 @@ public final class AgentActivityRecorder {
     }
 
     private func finishSave(covering count: Int, failure: CapacitySaveFailure?, generation: Int) {
+        self.savesInFlight -= 1
         guard generation == self.generation else { return }
         if let failure {
-            // Still unsaved: the next change or `stop()` writes it again.
+            // Still unsaved: the next reading or `stop()` writes it again.
             self.queuedCount = min(self.queuedCount, self.savedCount)
             self.report(failure)
         } else {
@@ -203,9 +221,10 @@ public final class AgentActivityRecorder {
     private nonisolated static func pendingWrite(
         of history: AgentActivityHistory,
         to url: URL,
+        keeper: HistoryFileKeeper,
         queue: DispatchQueue) -> TerminationSaves.Pending
     {
-        TerminationSaves.Pending(url: url, queue: queue, write: { self.persist(history, to: url) })
+        TerminationSaves.Pending(url: url, queue: queue, write: { keeper.save { self.persist(history, to: url) } })
     }
 
     // MARK: Persistence
@@ -219,13 +238,15 @@ public final class AgentActivityRecorder {
     nonisolated static func load(
         from url: URL,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent) -> AgentActivityHistory?
+        calendar: Calendar = .autoupdatingCurrent,
+        loss: HistoryLoss? = nil) -> AgentActivityHistory?
     {
         guard let data = PrivateFileStore.read(from: url, maximumSize: self.maximumFileSize) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
+        decoder.userInfo[HistoryLoss.key] = loss
         guard let history = try? decoder.decode(AgentActivityHistory.self, from: data) else { return nil }
-        return history.validated(now: now, calendar: calendar)
+        return history.validated(now: now, calendar: calendar, loss: loss)
     }
 
     nonisolated static func persist(_ history: AgentActivityHistory, to url: URL) -> CapacitySaveFailure? {
@@ -286,7 +307,9 @@ public struct AgentActivityHistory: Codable, Equatable, Sendable {
     /// Decodes record by record, so one malformed record is dropped on its own.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        HistoryLoss.check(container, version: .version, known: Self.version, from: decoder)
         let entries = try container.decode([Lossy<AgentActivityDay>].self, forKey: .days)
+        HistoryLoss.note(entries.contains { $0.value == nil }, in: decoder)
         self.init(days: entries.compactMap(\.value))
     }
 
@@ -327,7 +350,8 @@ public struct AgentActivityHistory: Codable, Equatable, Sendable {
 
     /// The history without records that are malformed, expired, or more than a day ahead of `now` (left by a clock
     /// that ran fast). A record a day ahead is kept: crossing the date line westward makes yesterday's "tomorrow".
-    func validated(now: Date, calendar: Calendar) -> AgentActivityHistory {
+    /// `loss` notes any dropped record that had not expired.
+    func validated(now: Date, calendar: Calendar, loss: HistoryLoss? = nil) -> AgentActivityHistory {
         let latest = calendar.date(byAdding: .day, value: 1, to: now).map {
             AgentActivityRecorder.dayKey(for: $0, calendar: calendar)
         }
@@ -335,6 +359,7 @@ public struct AgentActivityHistory: Codable, Equatable, Sendable {
             Self.isDayKey(day.day) && day.peak > 0 && day.peak <= Self.maximumPeak && day.at.timeIntervalSince1970 > 0
                 && day.at.timeIntervalSince1970.isFinite && latest.map { day.day <= $0 } ?? true
         })
+        loss?.note(history.days.count < self.days.count)
         history.prune(now: now, calendar: calendar)
         return history
     }
@@ -369,12 +394,15 @@ public enum AgentActivityRecorderEvent: Equatable, Sendable, CustomStringConvert
     /// An existing folder or file (`item`) was narrowed to 0700 or 0600 at launch.
     case protected(CapacityRecorderEvent.Item, previousMode: mode_t)
     case protectFailed(CapacityRecorderEvent.Item, errno: Int32)
-    /// A file exists but was refused or could not be decoded; the next save replaces it.
+    /// A file exists but was refused or could not be decoded; the next save keeps a copy and replaces it.
     case storedHistoryUnreadable
+    /// A file was read only in part (a newer version wrote it, or records were impossible); the next save keeps a
+    /// copy and replaces it.
+    case storedHistoryIncomplete
 
     public var isFailure: Bool {
         switch self {
-        case .saveFailed, .protectFailed, .storedHistoryUnreadable: true
+        case .saveFailed, .protectFailed, .storedHistoryUnreadable, .storedHistoryIncomplete: true
         case .saveRecovered, .protected: false
         }
     }
@@ -391,7 +419,9 @@ public enum AgentActivityRecorderEvent: Equatable, Sendable, CustomStringConvert
         case let .protectFailed(item, code):
             "Agent activity \(item.rawValue) could not be narrowed: errno \(code) (\(String(cString: strerror(code))))"
         case .storedHistoryUnreadable:
-            "Agent activity file was refused or unreadable; the next save replaces it"
+            "Agent activity file was refused or unreadable; the next save keeps it as .unreadable.json"
+        case .storedHistoryIncomplete:
+            "Agent activity file was read only in part; the next save keeps it as .unreadable.json"
         }
     }
 }

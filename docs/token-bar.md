@@ -774,7 +774,7 @@ Quit Best Dock Energy (as above), then remove what you no longer want:
 | --- | --- |
 | The app | `/Applications/Best Dock Energy.app` |
 | Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist`; run `defaults delete io.github.meerkatmonster.BestDockEnergy` so the preferences daemon forgets them too |
-| Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
+| Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`*.unreadable.json` is a history file that could not be read whole; `paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
 | Permissions | `tccutil reset Accessibility io.github.meerkatmonster.BestDockEnergy` and `tccutil reset Calendar io.github.meerkatmonster.BestDockEnergy` |
@@ -1292,6 +1292,12 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   logged by the `token-bar-capacity` logger with the failing step and errno. If Clear History cannot delete
   everything, it keeps the whole history, says so in Settings, and logs the errno. Swap traffic is recorded per
   hour since this change; older history has only allocated swap, which counts toward advice only under pressure.
+- **A history file that cannot be read whole is kept once.** If the capacity, temperature or agent-peak file is
+  corrupt, unreadable, written by a newer version (`version` above 1), or holds records that had to be dropped (such as
+  days still ahead because the clock was turned back), the app loads what it can. Before the first save replaces the
+  file, it is kept beside it as `<name>.unreadable.json` (0600), replacing any earlier one. Without that copy the save
+  fails and is retried. Nothing reads the copy again: to recover it, quit the app and rename it. **Clear History…**
+  deletes it with the history. Expired records do not count as lost.
 - **Orca ends what its agents launch.** `open` passes the caller's environment to the app it opens, and so does
   LaunchServices. A Best Dock Energy opened from an Orca agent's shell therefore carries the session's `ORCA_PROVIDER_TREE`
   marker. When Orca evicts the idle session, about 30 minutes after its last turn, it sends SIGTERM to every process

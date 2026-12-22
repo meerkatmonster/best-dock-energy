@@ -250,6 +250,8 @@ public struct CapacitySample: Equatable, Sendable {
 public struct CapacityHistory: Codable, Equatable, Sendable {
     /// Long enough to see a habit, short enough that an old workload does not haunt the advice.
     public static let retention: TimeInterval = 90 * 86400
+    /// Files written before versions were added carry none and read the same.
+    static let version = 1
 
     public private(set) var buckets: [CapacityBucket]
 
@@ -271,7 +273,7 @@ public struct CapacityHistory: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case buckets
+        case version, buckets
     }
 
     /// Decodes bucket by bucket, so one malformed bucket (a negative byte count, say) is dropped
@@ -279,13 +281,24 @@ public struct CapacityHistory: Codable, Equatable, Sendable {
     /// valid neighbour either.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        HistoryLoss.check(container, version: .version, known: Self.version, from: decoder)
         let entries = try container.decode([Lossy<CapacityBucket>].self, forKey: .buckets)
-        self.init(buckets: entries.compactMap(\.value).filter(\.isWellFormed))
+        let valid = entries.compactMap(\.value).filter(\.isWellFormed)
+        HistoryLoss.note(valid.count < entries.count, in: decoder)
+        self.init(buckets: valid)
     }
 
-    /// The history without buckets that are impossible or expired as of `now`.
-    func validated(now: Date) -> CapacityHistory {
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Self.version, forKey: .version)
+        try container.encode(self.buckets, forKey: .buckets)
+    }
+
+    /// The history without buckets that are impossible or expired as of `now`. `loss` notes the impossible ones, such
+    /// as hours still ahead because the clock was turned back.
+    func validated(now: Date, loss: HistoryLoss? = nil) -> CapacityHistory {
         var history = CapacityHistory(buckets: self.buckets.filter { $0.isValid(now: now) })
+        loss?.note(history.buckets.count < self.buckets.count)
         history.prune(now: now)
         return history
     }

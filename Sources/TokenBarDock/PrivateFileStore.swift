@@ -126,18 +126,53 @@ enum PrivateFileStore {
         return failure
     }
 
-    /// Deletes the file and any temporary file a failed write left beside it. A symbolic link in the file's place is
-    /// removed, never followed. Returns nil when none of them is left (a file that was already missing counts),
-    /// otherwise the `errno` of the first deletion or folder listing that failed; every other file is still
-    /// attempted.
+    /// Where ``keepCopy(of:)`` puts a history file that could not be read whole:
+    /// `capacity-history.unreadable.json` for `capacity-history.json`.
+    static func keptCopyURL(for url: URL) -> URL {
+        let name = url.deletingPathExtension().lastPathComponent + ".unreadable." + url.pathExtension
+        return url.deletingLastPathComponent().appendingPathComponent(name)
+    }
+
+    /// Keeps the file as it is at ``keptCopyURL(for:)``, replacing an earlier copy, and leaves it in place too.
+    ///
+    /// The copy is a hard link: it takes no space, needs no permission to read the file, and survives because
+    /// ``write(_:to:)`` replaces the file rather than changing it. Where links are not supported the bytes are copied.
+    /// A missing file, and anything that is not a regular file (a symbolic link, a folder), holds no history to keep.
+    static func keepCopy(of url: URL) -> CapacitySaveFailure? {
+        var status = stat()
+        guard lstat(url.path, &status) == 0, status.st_mode & S_IFMT == S_IFREG else { return nil }
+        let copy = self.keptCopyURL(for: url)
+        let temporary = url.deletingLastPathComponent()
+            .appendingPathComponent(".\(copy.lastPathComponent).\(UUID().uuidString).tmp")
+        // Also after the rename below: renaming one link over another of the same file does nothing.
+        defer { unlink(temporary.path) }
+        if link(url.path, temporary.path) != 0 {
+            let flags = copyfile_flags_t(COPYFILE_DATA | COPYFILE_EXCL | COPYFILE_NOFOLLOW)
+            guard copyfile(url.path, temporary.path, nil, flags) == 0 else {
+                return CapacitySaveFailure(step: .keepCopy, errno: errno)
+            }
+        }
+        guard chmod(temporary.path, 0o600) == 0, rename(temporary.path, copy.path) == 0 else {
+            return CapacitySaveFailure(step: .keepCopy, errno: errno)
+        }
+        return nil
+    }
+
+    /// Deletes the file, the copy ``keepCopy(of:)`` made of it, and any temporary file a failed write left beside
+    /// either. A symbolic link in a file's place is removed, never followed. Returns nil when none of them is left (a
+    /// file that was already missing counts), otherwise the `errno` of the first deletion or folder listing that
+    /// failed; every other file is still attempted.
     static func remove(_ url: URL) -> Int32? {
         var failure: Int32?
         func note(_ code: Int32) {
             if failure == nil, code != ENOENT { failure = code }
         }
-        if unlink(url.path) != 0 { note(errno) }
+        let copy = self.keptCopyURL(for: url)
+        for file in [url, copy] where unlink(file.path) != 0 {
+            note(errno)
+        }
         let directory = url.deletingLastPathComponent()
-        let prefix = ".\(url.lastPathComponent)."
+        let prefixes = [url, copy].map { ".\($0.lastPathComponent)." }
         let leftovers: [String]
         do {
             leftovers = try FileManager.default.contentsOfDirectory(atPath: directory.path)
@@ -147,7 +182,7 @@ enum PrivateFileStore {
             note(code == 0 ? EIO : code)
             return failure
         }
-        for name in leftovers where name.hasPrefix(prefix) && name.hasSuffix(".tmp") {
+        for name in leftovers where prefixes.contains(where: name.hasPrefix) && name.hasSuffix(".tmp") {
             if unlink(directory.appendingPathComponent(name).path) != 0 { note(errno) }
         }
         return failure
@@ -168,6 +203,66 @@ enum PrivateFileStore {
             return Int32(underlying.code)
         }
         return 0
+    }
+}
+
+// MARK: - Files that were not read whole
+
+/// Notes, while a history file is decoded and checked, that what came out is not all that was in it: a newer
+/// version wrote it, or records were dropped as malformed or impossible. Expired records do not count.
+final class HistoryLoss: @unchecked Sendable {
+    static let key = CodingUserInfoKey(rawValue: "TokenBarDock.HistoryLoss")!
+
+    /// Touched only by the one call that loads a file.
+    private(set) var isPartial = false
+
+    func note(_ lost: Bool = true) {
+        self.isPartial = self.isPartial || lost
+    }
+
+    /// Notes a version this build does not know. A file without one predates versions.
+    static func check<Key>(
+        _ container: KeyedDecodingContainer<Key>,
+        version key: Key,
+        known: Int,
+        from decoder: Decoder)
+    {
+        guard container.contains(key) else { return }
+        let version = try? container.decode(Int.self, forKey: key)
+        self.note(version.map { $0 > known } ?? true, in: decoder)
+    }
+
+    static func note(_ lost: Bool, in decoder: Decoder) {
+        (decoder.userInfo[self.key] as? HistoryLoss)?.note(lost)
+    }
+}
+
+/// Stands between a recorder and its file: when the file could not be read whole at launch, one copy of it is kept
+/// before the first save replaces it. If the copy cannot be made, the save fails and is retried like any other.
+/// Used on the recorder's write queue.
+final class HistoryFileKeeper: @unchecked Sendable {
+    private let url: URL
+    private let lock = NSLock()
+    private var needsCopy: Bool
+
+    init(url: URL, needsCopy: Bool) {
+        self.url = url
+        self.needsCopy = needsCopy
+    }
+
+    func save(_ write: () -> CapacitySaveFailure?) -> CapacitySaveFailure? {
+        self.lock.withLock {
+            if self.needsCopy {
+                if let failure = PrivateFileStore.keepCopy(of: self.url) { return failure }
+                self.needsCopy = false
+            }
+            return write()
+        }
+    }
+
+    /// The history was cleared: there is nothing left to keep.
+    func reset() {
+        self.lock.withLock { self.needsCopy = false }
     }
 }
 
