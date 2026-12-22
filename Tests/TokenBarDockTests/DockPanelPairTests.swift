@@ -99,7 +99,7 @@ final class DockPanelPair {
                 completion()
             }
         }
-        self.usage.onPlacementChanged = { [weak self] in self?.preferences.usagePlacement = $0 }
+        self.usage.onPlacementChanged = { [weak self] in self?.preferences.placeUsage(at: $0) }
         self.widgets.onPlacementChanged = { [weak self] in self?.preferences.placeWidgets(at: $0) }
     }
 
@@ -316,18 +316,81 @@ struct DockPanelPairTests {
         #expect(pair.widgets.frame == dropped)
     }
 
+    @Test(arguments: [500, 700, 900] as [CGFloat])
+    func `after two swaps the usage panel goes where it is dropped and the widget strip stays`(
+        length: CGFloat) async throws
+    {
+        let (world, pair) = await DockPanelPair.shown(length: length)
+        defer { pair.hide() }
+        pair.drop(pair.widgets, at: DockPanelPlacement.dockTrailing)
+        #expect(pair.preferences.usagePlacement == .dockLeading)
+        pair.drop(pair.usage, at: DockPanelPlacement.dockTrailing)
+        #expect(pair.preferences.usagePlacement == .dockTrailing)
+        #expect(pair.preferences.systemStatsPlacement == .dockLeading)
+        let strip = pair.widgets.frame
+
+        let spot = pair.usage.frame.minX + 60
+        pair.drop(pair.usage, at: spot)
+        #expect(pair.preferences.usagePlacement.isFree)
+        #expect(abs(pair.usage.frame.minX - spot) <= 1)
+        #expect(pair.widgets.frame == strip)
+
+        let (defaults, name) = try Self.defaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        pair.preferences.save(to: defaults)
+        let relaunched = DockPanelPair(world, preferences: DockPanelPreferences.load(from: defaults))
+        defer { relaunched.hide() }
+        relaunched.apply()
+        await relaunched.settle()
+        #expect(relaunched.usage.frame == pair.usage.frame)
+        #expect(relaunched.widgets.frame == strip)
+    }
+
     @Test
-    func `a widget strip put at an end keeps it while the usage panel sits elsewhere`() {
+    func `the panel moved last wins an end, and the other moves only when its place is needed`() {
         var preferences = DockPanelPreferences(usagePlacement: .free(fraction: 0.1))
         #expect(preferences.systemStatsPlacement == .dockLeading)
         preferences.placeWidgets(at: .dockTrailing)
         #expect(preferences.systemStatsPlacement == .dockTrailing)
         #expect(preferences.usagePlacement == .free(fraction: 0.1))
-        // The usage panel at the same end wins it, and gives it back when it leaves.
-        preferences.usagePlacement = .dockTrailing
+        // The usage panel needs that end, so the strip goes to the other and stays there.
+        preferences.placeUsage(at: .dockTrailing)
         #expect(preferences.systemStatsPlacement == .dockLeading)
-        preferences.usagePlacement = .free(fraction: 0.1)
+        preferences.placeUsage(at: .free(fraction: 0.1))
+        #expect(preferences.systemStatsPlacement == .dockLeading)
+        // A strip dragged elsewhere is in nobody's way.
+        preferences.placeWidgets(at: .free(fraction: 0.8))
+        preferences.placeUsage(at: .dockLeading)
+        preferences.placeUsage(at: .dockTrailing)
+        #expect(preferences.systemStatsPlacement == .free(fraction: 0.8))
+    }
+
+    @Test
+    func `a widget strip that was never moved stays too when the usage panel leaves its end`() {
+        var preferences = DockPanelPreferences()
+        // Swapping ends stores nothing: the strip takes the end that is left.
+        preferences.placeUsage(at: .dockLeading)
+        #expect(preferences.widgetsPlacement == nil)
         #expect(preferences.systemStatsPlacement == .dockTrailing)
+        preferences.placeUsage(at: .free(fraction: 0.2))
+        #expect(preferences.systemStatsPlacement == .dockTrailing)
+
+        preferences = DockPanelPreferences()
+        preferences.placeUsage(at: .free(fraction: 0.9))
+        #expect(preferences.widgetsPlacement == nil)
+        #expect(preferences.systemStatsPlacement == .dockLeading)
+    }
+
+    @Test
+    func `an end stored for both panels by an earlier build is put right by the next move`() throws {
+        let (defaults, name) = try Self.defaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("trailing", forKey: "tokenBarDockUsagePlacement")
+        defaults.set("trailing", forKey: "tokenBarDockWidgetsPlacement")
+        var preferences = DockPanelPreferences.load(from: defaults)
+        #expect(preferences.systemStatsPlacement == .dockLeading)
+        preferences.placeUsage(at: .free(fraction: 0.9))
+        #expect(preferences.systemStatsPlacement == .dockLeading)
     }
 
     @Test

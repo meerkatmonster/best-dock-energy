@@ -124,8 +124,8 @@ struct DockPanelSequenceTests {
             case 12: desk.isUnreadable.toggle()
                 world.now += 4
                 log.append("unreadable \(desk.isUnreadable)")
-            case 13: pair.preferences.usagePlacement = [.dockLeading, .dockTrailing, .free(fraction: 0.2)]
-                .randomElement(using: &random) ?? .dockTrailing
+            case 13: pair.preferences.placeUsage(at: [.dockLeading, .dockTrailing, .free(fraction: 0.2)]
+                .randomElement(using: &random) ?? .dockTrailing)
                 log.append("usage side \(pair.preferences.usagePlacement)")
             default:
                 if dragged != nil {
