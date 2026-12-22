@@ -442,6 +442,48 @@ struct SystemActivityMonitorTests {
         workspace.post(name: wake, object: nil)
         #expect(!activity.isActive)
     }
+
+    @Test
+    func `a sign of the user ends a lock or a session switch whose end was never reported`() {
+        let workspace = NotificationCenter()
+        let distributed = NotificationCenter()
+        var state = OrcaAgentMonitor.SystemState()
+        let activity = SystemActivityMonitor(
+            workspace: workspace,
+            distributed: distributed,
+            currentState: { state })
+        var changes: [Bool] = []
+        activity.onChange = { changes.append($0) }
+        func leave() {
+            state = .init(sessionLocked: true, sessionInactive: true)
+            distributed.post(name: SystemActivityMonitor.screenLocked, object: nil)
+            workspace.post(name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+            #expect(!activity.isActive)
+        }
+        for sign in [
+            { activity.noteUserPresence() },
+            { workspace.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil) },
+            { workspace.post(name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil) },
+            { distributed.post(name: SystemActivityMonitor.screenUnlocked, object: nil) },
+        ] {
+            leave()
+            state = .init()
+            sign()
+            #expect(activity.isActive)
+        }
+        #expect(changes == [false, true, false, true, false, true, false, true])
+
+        // Still locked as far as macOS says: nothing resumes. And a sign of the user never pauses anything.
+        leave()
+        activity.noteUserPresence()
+        #expect(!activity.isActive)
+        state = .init()
+        activity.noteUserPresence()
+        #expect(activity.isActive)
+        state = .init(sessionLocked: true)
+        activity.noteUserPresence()
+        #expect(activity.isActive)
+    }
 }
 
 struct SystemStatsAccuracyTests {
