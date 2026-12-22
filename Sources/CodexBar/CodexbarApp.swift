@@ -602,6 +602,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.confettiOverlayController.dismiss()
         self.dismissAppKitWindowsForShutdown()
         self.terminateActiveProcessesForAppShutdown()
+        // Token Bar: writes the cost reports held back between their half-hourly saves.
+        CostUsageRefreshPolicy.saveHeldReportMemos()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

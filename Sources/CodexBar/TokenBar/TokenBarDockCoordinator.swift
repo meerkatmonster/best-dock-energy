@@ -76,6 +76,8 @@ final class TokenBarDockCoordinator {
     func start() {
         guard !self.isStarted else { return }
         self.isStarted = true
+        // Half-hourly cost report saves.
+        CostUsageRefreshPolicy.install(.app)
         self.installClickTrace()
         // Lets the panels read the Dock through a helper when the Dock refuses this process.
         TokenBarDockReaderHelper.enable()

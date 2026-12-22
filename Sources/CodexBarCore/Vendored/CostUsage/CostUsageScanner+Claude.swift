@@ -869,7 +869,7 @@ extension CostUsageScanner {
         let priorMemo = memo.entry(provider: provider, canonicalCachePath: canonicalCachePath)
 
         if !options.forceRescan,
-           let priorMemo,
+           let priorMemo, !priorMemo.isCertificateOnly,
            reportContext == nil || priorMemo.hasWindowScopedRows,
            priorMemo.sourceInventory == sourceInventory,
            priorMemo.reportKey == reportKey,
@@ -929,7 +929,7 @@ extension CostUsageScanner {
                 artifact.sourceDayBounds = [:]
                 artifact.sourceProjectPaths = [:]
             }
-            let changedPaths: Set<String> = if let priorMemo {
+            let changedPaths: Set<String> = if let priorMemo, !priorMemo.isCertificateOnly {
                 Set(sourceInventory.keys.filter { path in
                     priorMemo.sourceInventory[path] != sourceInventory[path]
                 })

@@ -6,6 +6,25 @@ import Testing
 struct TokenBarCostRefreshTests {
     private typealias ClaudeFixture = CostUsageClaudeReportContextTests.Fixture
 
+    private final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var date = Date(timeIntervalSince1970: 1_800_000_000)
+
+        var now: Date {
+            self.lock.withLock { self.date }
+        }
+
+        func advance(_ seconds: TimeInterval) {
+            self.lock.withLock { self.date += seconds }
+        }
+    }
+
+    private static func withPolicy<T>(_ policy: CostUsageRefreshPolicy, _ body: () throws -> T) rethrows -> T {
+        var hooks = CostUsageStoreTestHooks.current
+        hooks.refreshPolicy = policy
+        return try CostUsageStoreTestHooks.$current.withValue(hooks) { try Self.withFreshCaches(body) }
+    }
+
     /// What a new process starts with.
     private static func withFreshCaches<T>(_ body: () throws -> T) rethrows -> T {
         try CostUsageClaudeReportMemo.$shared.withValue(CostUsageClaudeReportMemo()) {
@@ -95,5 +114,76 @@ struct TokenBarCostRefreshTests {
             hasWindowScopedRows: entry.hasWindowScopedRows)
         let cached = CostUsageClaudeCacheIO.load(provider: .claude, cacheRoot: root)
         #expect(cached.sourceFileIDs.values.allSatisfy { $0.hasPrefix("1:") })
+    }
+
+    // MARK: Report memo writes
+
+    @Test
+    func `the report memo is written every half hour and on quit`() throws {
+        let fixture = try ClaudeFixture()
+        defer { fixture.env.cleanup() }
+        let clock = Clock()
+        let log = try fixture.write(path: "a/log.jsonl", day: fixture.now, id: "first", input: 10)
+        let memoURL = CostUsageClaudeReportMemo.reportMemoFileURL(
+            cacheFileURL: CostUsageClaudeCacheIO.cacheFileURL(provider: .claude, cacheRoot: fixture.env.cacheRoot))
+        let policy = CostUsageRefreshPolicy(memoWriteInterval: 1800, clock: { clock.now })
+        try Self.withPolicy(policy) {
+            _ = try fixture.load(context: .regular, days: 30)
+            var written = try Data(contentsOf: memoURL)
+            for index in 1...3 {
+                clock.advance(500)
+                try Self.append(fixture.event(day: fixture.now, id: "more-\(index)", input: 1), to: log)
+                let (report, work) = try fixture.load(context: .regular, days: 30)
+                #expect(report.summary?.totalInputTokens == 10 + index)
+                #expect(work.incrementalTranscriptParses == 1)
+                #expect(try Data(contentsOf: memoURL) == written)
+                // The held report still answers an unchanged refresh.
+                #expect(try fixture.load(context: .regular, days: 30).1 == .init())
+            }
+            clock.advance(300)
+            try Self.append(fixture.event(day: fixture.now, id: "due", input: 1), to: log)
+            _ = try fixture.load(context: .regular, days: 30)
+            #expect(try Data(contentsOf: memoURL) != written)
+
+            written = try Data(contentsOf: memoURL)
+            try Self.append(fixture.event(day: fixture.now, id: "held", input: 1), to: log)
+            _ = try fixture.load(context: .regular, days: 30)
+            #expect(try Data(contentsOf: memoURL) == written)
+            CostUsageRefreshPolicy.saveHeldReportMemos()
+            #expect(try Data(contentsOf: memoURL) != written)
+            written = try Data(contentsOf: memoURL)
+            CostUsageRefreshPolicy.saveHeldReportMemos()
+            #expect(try Data(contentsOf: memoURL) == written)
+        }
+        try Self.withPolicy(policy) {
+            let (report, work) = try fixture.load(context: .regular, days: 30)
+            #expect(report.summary?.totalInputTokens == 15)
+            #expect(work.transcriptParses == 0)
+            #expect(work.reconciliations == 0)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func `a stale memo after an unclean exit is rejected without parsing transcripts again`(changed: Bool) throws {
+        let fixture = try ClaudeFixture()
+        defer { fixture.env.cleanup() }
+        let log = try fixture.write(path: "a/log.jsonl", day: fixture.now, id: "first", input: 10)
+        _ = try fixture.write(path: "b/other.jsonl", day: fixture.now, id: "other", input: 20)
+        let policy = CostUsageRefreshPolicy(memoWriteInterval: 1800)
+        try Self.withPolicy(policy) {
+            _ = try fixture.load(context: .regular, days: 30)
+            try Self.append(fixture.event(day: fixture.now, id: "held", input: 1), to: log)
+            _ = try fixture.load(context: .regular, days: 30)
+        }
+        if changed { try Self.append(fixture.event(day: fixture.now, id: "late", input: 2), to: log) }
+        // No quit: the next process finds the memo from before the second refresh.
+        try Self.withPolicy(policy) {
+            let (report, work) = try fixture.load(context: .regular, days: 30)
+            #expect(report.summary?.totalInputTokens == (changed ? 33 : 31))
+            #expect(work.transcriptParses == (changed ? 1 : 0))
+            #expect(work.incrementalTranscriptParses == (changed ? 1 : 0))
+            try fixture.expectColdOracle(report, days: 30)
+            #expect(try fixture.load(context: .regular, days: 30).1 == .init())
+        }
     }
 }

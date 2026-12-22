@@ -123,6 +123,10 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
         var metadataStamp: CostUsageClaudeFileStamp?
         var needsMetadataSave = false
         var contentFingerprint: Data?
+        /// Best Dock Energy: held in memory only until the next write is due.
+        var isWriteHeld = false
+        /// Read back after an unclean exit: the rows are certified, but there is no report to reuse.
+        var isCertificateOnly = false
 
         func certifiesWindow(reportKey: CostUsageClaudeReportMemoKey, cache: CostUsageCache) -> Bool {
             self.certifiesStoredWindow(reportKey: reportKey, cache: cache)
@@ -190,6 +194,14 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
         }
     }
 
+    /// Best Dock Energy: what a held-back memo would have said about the transcript cache, in under 2 KB. Without it,
+    /// losing the memo to an unclean exit would make every transcript parse again. Official CodexBar ignores the file.
+    private struct WindowCertificate: Codable {
+        var reportSemanticsVersion: Int
+        var reportKey: CostUsageClaudeReportMemoKey
+        var hasWindowScopedRows: Bool
+    }
+
     private struct RefreshMetadata: Codable {
         var version = 1
         let reportStamp: CostUsageClaudeFileStamp
@@ -244,6 +256,7 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
     private let lock = NSLock()
     private let capacity = 8
     private var entries: [(key: String, entry: Entry)] = []
+    private var lastWrites: [String: Date] = [:]
 
     func entry(provider: UsageProvider, canonicalCachePath: String) -> Entry? {
         let key = "\(provider.rawValue)|\(canonicalCachePath)"
@@ -291,6 +304,12 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
             {
                 return prior
             }
+            if self.holdsWritesUnlocked(key: key) {
+                var held = entry
+                held.isWriteHeld = true
+                Self.writeCertificate(entry, at: url)
+                return self.installUnlocked(key: key, entry: held)
+            }
             var persisted = entry
             persisted.contentFingerprint = Self.contentFingerprint(entry)
             if let prior, reportIsCurrent, let stamp = prior.persistedStamp,
@@ -304,7 +323,7 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
                 persisted.metadataStamp = Self.persistMetadata(entry, reportStamp: stamp, at: metadataURL)
                 persisted.needsMetadataSave = persisted.metadataStamp == nil
             } else {
-                persisted.persistedStamp = Self.persist(entry, canonicalCachePath: canonicalCachePath)
+                persisted.persistedStamp = self.persistUnlocked(entry, key: key, canonicalCachePath: canonicalCachePath)
                 if let stamp = persisted.persistedStamp,
                    FileManager.default.fileExists(atPath: metadataURL.path)
                 {
@@ -317,6 +336,68 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
         CostUsageClaudeFragments.shared.discardDecodedHeader(at: url)
         CostUsageClaudeFragments.shared.evict(at: URL(fileURLWithPath: canonicalCachePath))
         return shared
+    }
+
+    /// Writes what `CostUsageRefreshPolicy.memoWriteInterval` held back; called once on a normal quit.
+    func writeHeldEntries() {
+        self.lock.withLock {
+            for index in self.entries.indices where self.entries[index].entry.isWriteHeld {
+                let (key, entry) = self.entries[index]
+                let path = String(key.drop { $0 != "|" }.dropFirst())
+                guard let stamp = self.persistUnlocked(entry, key: key, canonicalCachePath: path) else { continue }
+                self.entries[index].entry.persistedStamp = stamp
+                self.entries[index].entry.isWriteHeld = false
+            }
+        }
+    }
+
+    private func holdsWritesUnlocked(key: String) -> Bool {
+        let policy = CostUsageRefreshPolicy.current
+        guard policy.memoWriteInterval > 0, let last = self.lastWrites[key] else { return false }
+        // A clock set back must not hold writes for longer than the interval.
+        return (0..<policy.memoWriteInterval).contains(policy.clock().timeIntervalSince(last))
+    }
+
+    private func persistUnlocked(
+        _ entry: Entry,
+        key: String,
+        canonicalCachePath: String) -> CostUsageClaudeFileStamp?
+    {
+        guard let stamp = Self.persist(entry, canonicalCachePath: canonicalCachePath) else { return nil }
+        self.lastWrites[key] = CostUsageRefreshPolicy.current.clock()
+        let url = Self.reportMemoFileURL(cacheFileURL: URL(fileURLWithPath: canonicalCachePath))
+        try? FileManager.default.removeItem(at: Self.certificateURL(memoURL: url))
+        return stamp
+    }
+
+    private static func certificateURL(memoURL: URL) -> URL {
+        memoURL.appendingPathExtension("certificate")
+    }
+
+    private static func writeCertificate(_ entry: Entry, at memoURL: URL) {
+        let certificate = WindowCertificate(
+            reportSemanticsVersion: self.reportSemanticsVersion,
+            reportKey: entry.reportKey,
+            hasWindowScopedRows: entry.hasWindowScopedRows)
+        try? JSONEncoder().encode(certificate).write(to: self.certificateURL(memoURL: memoURL), options: .atomic)
+    }
+
+    /// Only a certificate for the transcript cache as it is now counts; any other write since then voids it.
+    private static func loadCertificate(memoURL: URL, canonicalCachePath: String) -> Entry? {
+        guard let data = try? Data(contentsOf: self.certificateURL(memoURL: memoURL)),
+              let certificate = try? JSONDecoder().decode(WindowCertificate.self, from: data),
+              certificate.reportSemanticsVersion == self.reportSemanticsVersion,
+              let cacheStamp = certificate.reportKey.cacheArtifactStamp,
+              cacheStamp == CostUsageClaudeFileStamp.read(at: URL(fileURLWithPath: canonicalCachePath))
+        else { return nil }
+        var entry = Entry(
+            sourceInventory: [:],
+            reportKey: certificate.reportKey,
+            report: CostUsageDailyReport(data: [], summary: nil),
+            breakdowns: nil,
+            hasWindowScopedRows: certificate.hasWindowScopedRows)
+        entry.isCertificateOnly = true
+        return entry
     }
 
     #if DEBUG
@@ -349,7 +430,8 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
                 persistedStamp: entry.persistedStamp,
                 metadataStamp: entry.metadataStamp,
                 needsMetadataSave: entry.needsMetadataSave,
-                contentFingerprint: entry.contentFingerprint)
+                contentFingerprint: entry.contentFingerprint,
+                isWriteHeld: entry.isWriteHeld)
         }
         self.entries.removeAll { $0.key == key }
         self.entries.append((key: key, entry: shared))
@@ -363,6 +445,9 @@ final class CostUsageClaudeReportMemo: @unchecked Sendable {
 
     private static func loadPersisted(canonicalCachePath: String) -> Entry? {
         let url = Self.reportMemoFileURL(cacheFileURL: URL(fileURLWithPath: canonicalCachePath))
+        if let certified = Self.loadCertificate(memoURL: url, canonicalCachePath: canonicalCachePath) {
+            return certified
+        }
         let stamp = CostUsageClaudeFileStamp.read(at: url)
         guard let loaded = try? CostUsageClaudeFragments.shared.load(at: url, legacy: { data in
             var envelope = try JSONDecoder().decode(PersistedEnvelope.self, from: data)
