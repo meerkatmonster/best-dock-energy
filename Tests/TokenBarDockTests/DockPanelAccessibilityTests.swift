@@ -4,15 +4,23 @@ import Testing
 
 @MainActor
 struct DockPanelAccessibilityTests {
-    private static func settle() async {
-        for _ in 0..<5 {
-            await Task.yield()
+    /// Holds what an action schedules until the test runs it.
+    @MainActor
+    private final class Scheduler {
+        var actions: [@MainActor () -> Void] = []
+
+        func run() {
+            let actions = self.actions
+            self.actions = []
+            actions.forEach { $0() }
         }
     }
 
     @Test
-    func `pressing the panel through accessibility runs the click after answering`() async {
+    func `pressing the panel through accessibility runs the click after answering`() {
         let view = DockPanelContentView(frame: CGRect(x: 0, y: 0, width: 128, height: 72))
+        let scheduler = Scheduler()
+        view.scheduleAccessibilityAction = { scheduler.actions.append($0) }
         #expect(!view.accessibilityPerformPress())
 
         var clicks = 0
@@ -20,13 +28,15 @@ struct DockPanelAccessibilityTests {
         #expect(view.accessibilityPerformPress())
         // The click may open a menu that blocks, so it runs after the press has been answered.
         #expect(clicks == 0)
-        await Self.settle()
+        scheduler.run()
         #expect(clicks == 1)
     }
 
     @Test
-    func `the context menu can be opened without a right click`() async {
+    func `the context menu can be opened without a right click`() {
         let view = DockPanelContentView(frame: CGRect(x: 0, y: 0, width: 128, height: 72))
+        let scheduler = Scheduler()
+        view.scheduleAccessibilityAction = { scheduler.actions.append($0) }
         #expect(!view.accessibilityPerformShowMenu())
 
         let menu = NSMenu(title: "Context")
@@ -35,9 +45,34 @@ struct DockPanelAccessibilityTests {
         view.menuProvider = { menu }
         view.onShowMenu = { shown.append($0) }
         #expect(view.accessibilityPerformShowMenu())
-        await Self.settle()
+        #expect(shown.isEmpty)
+        scheduler.run()
         #expect(shown.count == 1)
         #expect(shown.first === menu)
+    }
+
+    /// An open menu runs the main run loop in its own mode until it closes. What fills it in arrives in main-actor
+    /// tasks, so those have to run meanwhile.
+    @Test(arguments: [true, false])
+    func `a menu opened through accessibility can be filled in while it is open`(isPress: Bool) async {
+        let view = DockWidgetsContentView(frame: CGRect(x: 0, y: 0, width: 300, height: 50))
+        let filledIn = await withCheckedContinuation { continuation in
+            let openMenu: @MainActor () -> Void = {
+                var filledIn = false
+                Task { @MainActor in filledIn = true }
+                // The limit only ends a wait that would never end.
+                let deadline = Date(timeIntervalSinceNow: 10)
+                while !filledIn, Date() < deadline {
+                    RunLoop.main.run(mode: .eventTracking, before: Date(timeIntervalSinceNow: 0.02))
+                }
+                continuation.resume(returning: filledIn)
+            }
+            view.onClick = openMenu
+            view.menuProvider = { NSMenu() }
+            view.onShowMenu = { _ in openMenu() }
+            #expect(isPress ? view.accessibilityPerformPress() : view.accessibilityPerformShowMenu())
+        }
+        #expect(filledIn)
     }
 
     @Test
