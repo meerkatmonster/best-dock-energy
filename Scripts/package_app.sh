@@ -360,6 +360,10 @@ cat > "$WIDGET_ENTITLEMENTS" <<PLIST
 PLIST
 BUILD_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+# Token Bar: a build of uncommitted changes says so, and Scripts/package_tokenbar.sh refuses to notarize it.
+if [[ "${TOKENBAR_PACKAGE:-0}" == 1 && -n "$(git status --porcelain --untracked-files=all 2>/dev/null)" ]]; then
+  GIT_COMMIT+="-dirty"
+fi
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

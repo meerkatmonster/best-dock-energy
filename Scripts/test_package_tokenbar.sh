@@ -31,6 +31,12 @@ def version_parts(value):
 released = max((path.stem for path in (repo / "docs/release-notes").glob("*.md")), key=version_parts)
 assert version_parts(default) >= version_parts(released), (
     f"DEFAULT_VERSION {default} is older than the newest release notes, {released}")
+# Packaging finds the "next version" notes by their words, so a reworded note, which links to the older page, is caught.
+next_version_note = "This page describes the next version"
+for page in (".github/README.md", "PRIVACY.md"):
+    text = (repo / page).read_text()
+    assert (next_version_note in text) == ("/blob/bde-v" in text), (
+        f'{page}: keep the words "{next_version_note}" in the note; Scripts/package_tokenbar.sh looks for them')
 upstream_key = json.loads((repo / ".github/release.json").read_text())["sparkle_public_key"]
 
 with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".build") as temp:
@@ -48,6 +54,8 @@ with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".b
     # Names upstream's update key, which packaging refuses.
     (root / ".github").mkdir()
     shutil.copy2(repo / ".github/release.json", root / ".github/release.json")
+    for page in (".github/README.md", "PRIVACY.md"):
+        (root / page).write_text("Test page\n")
     notices_source = root / "Sources/CodexBar/Resources/TokenBar/THIRD_PARTY_NOTICES.txt"
     notices_source.parent.mkdir(parents=True)
     notices_source.write_text("Test notices\n")
@@ -394,6 +402,8 @@ else:
                                *arguments], env=environment, check=True, capture_output=True, text=True).stdout.strip()
 
     git("init", "--quiet")
+    # Everything the fixture makes counts as ignored, so the tree is clean until a test changes it.
+    (root / ".git/info/exclude").write_text("*\n!/uncommitted.txt\n")
     for number in range(3):
         git("commit", "--quiet", "--allow-empty", "-m", f"commit {number}")
 
@@ -564,6 +574,50 @@ else:
     dist.write_text("not a directory")
     run("Expected a real directory for the downloads", **notarized)
     dist.unlink()
+
+    # A download is made from committed files only: the tree now, and the tree a reused app was built from.
+    uncommitted = root / "uncommitted.txt"
+    uncommitted.write_text("not in the commit")
+    log = run("TOKENBAR_NOTARIZE=1 packages committed files only", MOCK_LOG=str(tool_log), **notarized)
+    assert "?? uncommitted.txt" in log and not notary_calls()
+    git("add", "uncommitted.txt")
+    run("A  uncommitted.txt", **notarized)
+    git("rm", "--quiet", "--cached", "uncommitted.txt")
+    uncommitted.unlink()
+    clean_info = info_path.read_bytes()
+    info_path.write_bytes(plistlib.dumps(dict(original_info, CodexGitCommit="abc1234-dirty")))
+    run("was built from uncommitted changes; package again without TOKENBAR_SKIP_BUILD=1", **notarized)
+    info_path.write_bytes(clean_info)
+    assert not dist.exists()
+    verify_previous_output()
+
+    # Neither public page may still say that it describes the next version.
+    for page in (".github/README.md", "PRIVACY.md"):
+        (root / page).write_text(f"> **{next_version_note}.** For 1.0.0, read the older page.\n")
+        log = run(f'{page} still says "{next_version_note}"; remove that note', MOCK_LOG=str(tool_log), **notarized)
+        assert not notary_calls()
+        run("mock signature verification failure", MOCK_FAILURE="verify")
+        (root / page).unlink()
+        run(f"Missing {page}", **notarized)
+        (root / page).write_text("Test page\n")
+
+    # The line of Scripts/package_app.sh that marks such a build.
+    stamp_source = (repo / "Scripts/package_app.sh").read_text()
+    start = stamp_source.index("GIT_COMMIT=$(git rev-parse")
+    stamp = stamp_source[start:stamp_source.index("\nfi\n", start) + 4] + 'printf "%s" "$GIT_COMMIT"'
+
+    def stamped(package):
+        return subprocess.run(["bash", "-euc", stamp], cwd=root, env=dict(environment, TOKENBAR_PACKAGE=package),
+                              check=True, capture_output=True, text=True).stdout
+
+    head = git("rev-parse", "--short", "HEAD")
+    assert stamped("1") == head
+    uncommitted.write_text("not in the commit")
+    # Upstream's own packaging keeps its plain commit.
+    assert (stamped("1"), stamped("0")) == (head + "-dirty", head)
+    # Only a download needs this: a local package may hold work in progress.
+    run("mock signature verification failure", MOCK_FAILURE="verify")
+    uncommitted.unlink()
     dist.mkdir()
     earlier_download = dist / f"BestDockEnergy-{default}.zip"
     earlier_download.write_text("earlier download")

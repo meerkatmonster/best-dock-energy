@@ -82,6 +82,9 @@ different, do not open the app: it was not signed by this project.
 | **Automation** (Terminal or your chosen terminal app) | Only when you pick a menu action that runs a command, such as signing in | To open your terminal with that command. |
 | **Keychain** | Only if you choose a sign-in source that reads another app's saved sign-in or a browser's cookies (see below) | macOS asks you before Best Dock Energy can read that item. |
 
+Tools the app runs for you (`claude`, `codex`, your shell's startup files and any hooks you set up) share the
+permissions you give it.
+
 Best Dock Energy does not ask for Screen Recording, location, contacts, the camera or the microphone. (Reading Safari's
 cookies, for a provider whose cookie source you set to Automatic, needs Full Disk Access, which you would have to
 grant yourself in System Settings.)
@@ -163,6 +166,7 @@ Best Dock Energy is not affiliated with Orca or Stably AI, and Orca may change h
    defaults delete io.github.meerkatmonster.BestDockEnergy
    rm -rf ~/Library/Application\ Support/Best\ Dock\ Energy ~/Library/Logs/Best\ Dock\ Energy
    rm -rf ~/Library/{Caches,HTTPStorages,WebKit}/io.github.meerkatmonster.BestDockEnergy
+   rm -f ~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy.binarycookies   # cookies, if a provider set any
    tccutil reset All io.github.meerkatmonster.BestDockEnergy   # forgets the permissions you granted
    ```
 

@@ -39,7 +39,8 @@ every other provider stay off until you turn them on in Settings → Providers. 
 what they print; those tools then talk to Anthropic and OpenAI themselves, under their own terms and privacy
 policies. If you turn on Antigravity, it does the same with your own `agy` command, which talks to Google. The same applies to other tools you point it at, such as `cswap` or `tcr` for Claude accounts, and to hooks
 you set up: a hook runs the command you chose and passes it your usage figures; what that command does with them is
-up to you.
+up to you. All these tools, and your shell's startup files, which it runs to find them, share the macOS permissions you
+give Best Dock Energy, such as Accessibility.
 
 **Optional sign-in sources.** If you choose a source that reads a saved sign-in (Claude Code's or Codex's), or turn
 on a provider that does (Gemini), or use browser cookies, Best Dock Energy reads that sign-in on your Mac and
@@ -60,7 +61,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
   token only to OpenAI, and only if you choose Codex's OAuth source, or add or switch a Codex account: it then asks
   OpenAI (`chatgpt.com`) for that account's workspaces. Only for sources you choose: Claude Code's Keychain item,
   the rest of Codex's sign-in, the Gemini CLI's sign-in file, and browser cookies (or the Claude
-  desktop app's) for the provider's website. With Antigravity turned on: what `agy` prints, the usage snapshot its status
+  desktop app's) for the provider's website. A sign-in found only inside a Firefox container is not used. With Antigravity turned on: what `agy` prints, the usage snapshot its status
   line saved if you set that up, and its local conversation files, to count usage.
 - **Local usage logs** written by Claude Code, Codex and similar tools, to estimate token costs when cost tracking is
   on.
@@ -86,7 +87,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | Which failed or stopped Orca agents you cleared: hashes of each agent's ID and pane, its state, when that began and roughly when Orca last listed it, never a name. Forgotten when the agent runs again, or about a week after Orca stops listing it | The same settings file |
 | Memory and swap history, temperature history, agent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
 | Diagnostic logs | `~/Library/Logs/Best Dock Energy/` and the macOS unified log |
-| Web cache and web storage that macOS keeps for the app; with OpenAI web extras on, also its ChatGPT web session | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
+| Web cache, cookies and web storage that macOS keeps for the app; with OpenAI web extras on, also its ChatGPT web session | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once a provider sets a cookie, `io.github.meerkatmonster.BestDockEnergy.binarycookies` beside it, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
 | A copy of the latest usage and cost figures, with account names (often email addresses) if you turn on account widgets | `~/Library/Group Containers/<Team ID>.com.steipete.codexbar/` |
 | Shared with CodexBar: provider settings, and any API keys, tokens or cookies you entered there | `~/.config/codexbar/` (`~/.codexbar/` for an older CodexBar installation; Antigravity's session record is always there) |
 | Shared with CodexBar: usage history by provider and, with OpenAI web extras on, the ChatGPT usage page's figures | `~/Library/Application Support/com.steipete.codexbar/` |

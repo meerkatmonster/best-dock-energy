@@ -40,9 +40,14 @@ struct AlibabaHTTPSessionReuseTests {
         let dashboard = AlibabaTokenPlanUsageFetcher.usageSession
         #expect(api === dashboard)
         #expect(api.delegate == nil)
-        #expect(api.configuration.timeoutIntervalForRequest == URLSessionConfiguration.default
-            .timeoutIntervalForRequest)
-        #expect(api.configuration.timeoutIntervalForResource == URLSessionConfiguration.default
-            .timeoutIntervalForResource)
+        let shared = ProviderHTTPClient.defaultConfiguration()
+        #expect(api.configuration.timeoutIntervalForRequest == shared.timeoutIntervalForRequest)
+        #expect(api.configuration.timeoutIntervalForResource == shared.timeoutIntervalForResource)
+    }
+
+    @Test
+    func `replies are never cached on disk`() throws {
+        let cache = try #require(AlibabaTokenPlanUsageFetcher.usageSession.configuration.urlCache)
+        #expect(cache.diskCapacity == 0)
     }
 }

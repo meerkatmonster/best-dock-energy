@@ -196,6 +196,8 @@ job without either.
   Best Dock Energy finds its entries and keeps Auto; if it is installed after Best Dock Energy, it starts with CLI too.
 - **Cookies.** Upstream turns OpenAI web extras on when it finds an existing config without a choice. Best Dock Energy does
   not take that as consent, and leaves such a config unwritten. A saved preference is kept.
+- **Browser cookies come from the browser's normal session only.** Since SweetCookieKit 0.6.1, a sign-in found only
+  inside a Firefox container is not used, nor is a Chromium cookie partitioned to an embedding site.
 - **The Claude CLI source reads no cookie it imported.** Upstream adds prepaid-balance and web details to CLI results
   from a browser session cached earlier (a cache CodexBar shares). Best Dock Energy does that only with a cookie header you
   pasted yourself.
@@ -538,8 +540,14 @@ Full Xcode is required for the app target (the SwiftUI macro plugins are not in 
 ```bash
 swift build --disable-sandbox --product CodexBar      # the app, debug
 Scripts/tokenbar_dock_test.sh                         # the module's tests; also works without Xcode
+Scripts/tokenbar_app_test.sh --jobs 4                 # the app tests GitHub runs; arguments go to swift build
 swift run --disable-sandbox TokenBarDockDemo          # panels with sample usage; see the file header for flags
 ```
+
+Both test scripts remove the settings files their tests leave in `~/Library/Preferences`
+(`Scripts/tokenbar_test_run.py`): only files that appeared during the run and are named after a test suite plus a UUID,
+and none while another run of these tests is active. `CODEXBAR_TEST_PREFERENCES=<folder>` makes them tidy that folder
+instead and leaves the real one alone. A plain `swift test` tidies nothing.
 
 With only Command Line Tools installed, add `--build-system native` to the `swift run` line. The demo's
 `--dock-tile-size N` previews another Dock size on the Dock's real edge, bottom or side; it prints the panel
@@ -952,7 +960,7 @@ group container.
 | Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`*.unreadable.json` is a history file that could not be read whole; `paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
-| Web cache and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
+| Web cache, cookies and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/`, the cookie file `io.github.meerkatmonster.BestDockEnergy.binarycookies` beside that folder (only once a provider has set a lasting cookie) and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
 | Permissions | `tccutil reset Accessibility io.github.meerkatmonster.BestDockEnergy` and `tccutil reset Calendar io.github.meerkatmonster.BestDockEnergy` |
 
 These are shared with CodexBar, because Best Dock Energy runs CodexBar's own code; delete them only if CodexBar is not
@@ -987,6 +995,11 @@ Apple-silicon Macs; without it the app runs only on the kind of Mac that built i
   --team-id <TEAMID>`, which asks for an app-specific password.
 - What any package needs (see "Package and install"), a network connection, and a full (not shallow) git clone.
 
+**Committed files only.** With `TOKENBAR_NOTARIZE=1` packaging stops while `git status` lists a changed or untracked file,
+before and again after the build, because the download names the commit it was made from. `package_app.sh` also marks a
+build of uncommitted changes (`CodexGitCommit` ends in `-dirty`), so `TOKENBAR_SKIP_BUILD=1` cannot reuse one for a
+download. Local packages are not affected.
+
 **What it does:** after the usual signing and checks, it zips the app with `ditto`, submits it with `xcrun notarytool
 submit --wait`, staples and validates the ticket, and requires `spctl -a -t exec -vv` to answer "accepted" with
 source "Notarized Developer ID". The disk image is then made with `hdiutil` from the stapled app in the ULMO (LZMA)
@@ -1003,6 +1016,11 @@ owner runs the following in a fresh full checkout of the reviewed, already pushe
 notarytool profile and GitHub CLI authenticated to github.com with release write access to this fork. Set
 `TOKENBAR_VERSION` to the version, `TOKENBAR_IDENTITY` to the local certificate fingerprint and `TOKENBAR_NOTARY_PROFILE`
 to the existing local profile name in the shell. Never put credentials in the notes.
+
+**First remove the "next version" notes.** While `main` is ahead of the public download, `.github/README.md` and
+`PRIVACY.md` each carry a note beginning "This page describes the next version". Take both out in the commit that adds
+the release notes. With `TOKENBAR_NOTARIZE=1` packaging stops while either is there. When `main` moves ahead again, put
+them back with the same words and a link to the pages of the version just released.
 
 ```bash
 (
@@ -1065,7 +1083,11 @@ unconfigured for local releases.
 
 `.github/workflows/tokenbar-ci.yml` runs on pushes to `main` and on pull requests, only in this repository, with
 read-only permission and no secrets: the release script's tests, the packaging test, the locale and formatting checks,
-the Dock tests, a build of the app, and the app's `TokenBar*` test suites. A newer push cancels the older run, so a commit
+the Dock tests, a build of the app, and the app tests of `Scripts/tokenbar_app_test.sh`: every `TokenBar*` suite, and the
+upstream suites that guard the fork's own changes (sign-ins, consent, kept settings, no cached replies). Those are listed
+in `Scripts/tokenbar_app_tests.txt`. A release-script test fails when the fork changes an upstream test file that has no
+line there, and after an upstream merge until the list's `base` names the merged commit. A run in which no test matched
+fails too, because `swift test` calls that a success. A newer push cancels the older run, so a commit
 that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
 so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
 

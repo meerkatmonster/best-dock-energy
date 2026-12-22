@@ -25,7 +25,7 @@
 #   TOKENBAR_TEAM_ID         the identity's Team ID; read from its certificate when unset, and must agree with it
 #   TOKENBAR_TIMESTAMP       1 (default) requests a secure timestamp (network) when a Team ID signs; 0 skips it
 #   TOKENBAR_NOTARIZE        1 notarizes and staples before publishing, and writes dist/BestDockEnergy-<version>.zip;
-#                            0 (default). Developer ID only; see below
+#                            0 (default). Developer ID only, and only from committed files; see below
 #   TOKENBAR_NOTARY_PROFILE  notarytool keychain profile for TOKENBAR_NOTARIZE=1 (from `notarytool store-credentials`)
 #   TOKENBAR_DMG             1 also writes dist/BestDockEnergy-<version>.dmg, signed, notarized and stapled; 0 (default).
 #                            Needs TOKENBAR_NOTARIZE=1
@@ -258,6 +258,14 @@ if [[ -n "$TEAM_ID_OVERRIDE" ]]; then
   TEAM="$TEAM_ID_OVERRIDE"
 fi
 
+# A download's SOURCE.json names the commit it was built from, so nothing that commit lacks may go into it.
+require_clean_tree() {
+  local changes
+  changes=$(git -C "$ROOT" status --porcelain --untracked-files=all) || die "Cannot read the git status of $ROOT."
+  [[ -z "$changes" ]] ||
+    die "TOKENBAR_NOTARIZE=1 packages committed files only; commit or remove these first:"$'\n'"$changes"
+}
+
 DEVELOPER_ID=0
 [[ "$IDENTITY_NAME" != "Developer ID Application: "* ]] || DEVELOPER_ID=1
 LOCAL_NOTE="Note: local build; not for public distribution; Gatekeeper on other Macs will block it until it is signed with Developer ID and notarized."
@@ -266,6 +274,13 @@ if [[ "$NOTARIZE" == 1 ]]; then
   [[ "$TIMESTAMP" == 1 ]] || die "TOKENBAR_NOTARIZE=1 needs a secure timestamp; leave TOKENBAR_TIMESTAMP at 1."
   [[ -n "$NOTARY_PROFILE" ]] || die "TOKENBAR_NOTARIZE=1 needs TOKENBAR_NOTARY_PROFILE (a notarytool keychain profile)."
   [[ ! -L "$DIST" && ( ! -e "$DIST" || -d "$DIST" ) ]] || die "Expected a real directory for the downloads at $DIST."
+  require_clean_tree
+  # While main is ahead of the public download, both pages say so. The release is that next version.
+  for page in .github/README.md PRIVACY.md; do
+    [[ -f "$ROOT/$page" ]] || die "Missing $page."
+    ! grep -q "This page describes the next version" "$ROOT/$page" ||
+      die "$page still says \"This page describes the next version\"; remove that note in the release commit."
+  done
 fi
 printf 'Packaging %s %s (build %s).\n' "$APP_NAME" "$VERSION" "$BUILD"
 if [[ -n "$TEAM" ]]; then
@@ -323,6 +338,12 @@ while [[ "$SOURCE_APP" == */ && "$SOURCE_APP" != / ]]; do
   SOURCE_APP="${SOURCE_APP%/}"
 done
 [[ -d "$SOURCE_APP" && ! -L "$SOURCE_APP" ]] || die "Expected a real CodexBar.app directory at '$SOURCE_APP'."
+if [[ "$NOTARIZE" == 1 ]]; then
+  # Again after the build, which takes minutes. A reused app says itself whether its files were committed.
+  require_clean_tree
+  [[ "$(plutil -extract CodexGitCommit raw "$SOURCE_APP/Contents/Info.plist" 2>/dev/null || true)" != *-dirty ]] ||
+    die "$SOURCE_APP was built from uncommitted changes; package again without TOKENBAR_SKIP_BUILD=1."
+fi
 [[ "$SOURCE_APP" == /* ]] || SOURCE_APP="$PWD/$SOURCE_APP"
 
 # Stage on the output's volume (inside the ignored .build) so publication is a rename.

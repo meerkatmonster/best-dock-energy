@@ -56,4 +56,6 @@ fi
 
 cd "$WORK"
 # The `+` form keeps macOS's bash 3.2 from tripping over an empty array under `set -u`.
-swift test --disable-sandbox ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"} "$@"
+# Fails when a filter matches no test, and removes the settings files the tests leave in ~/Library/Preferences.
+python3 "$ROOT/Scripts/tokenbar_test_run.py" run -- \
+  swift test --disable-sandbox ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"} "$@"
