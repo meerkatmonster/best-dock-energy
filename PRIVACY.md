@@ -61,7 +61,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
   token only to OpenAI, and only if you choose Codex's OAuth source, or add or switch a Codex account: it then asks
   OpenAI (`chatgpt.com`) for that account's workspaces. Only for sources you choose: Claude Code's Keychain item,
   the rest of Codex's sign-in, the Gemini CLI's sign-in file, and browser cookies (or the Claude
-  desktop app's) for the provider's website. With Antigravity turned on: what `agy` prints, the usage snapshot its status
+  desktop app's) for the provider's website. A sign-in found only inside a Firefox container is not used. With Antigravity turned on: what `agy` prints, the usage snapshot its status
   line saved if you set that up, and its local conversation files, to count usage.
 - **Local usage logs** written by Claude Code, Codex and similar tools, to estimate token costs when cost tracking is
   on.

@@ -185,6 +185,8 @@ job without either.
   Best Dock Energy finds its entries and keeps Auto; if it is installed after Best Dock Energy, it starts with CLI too.
 - **Cookies.** Upstream turns OpenAI web extras on when it finds an existing config without a choice. Best Dock Energy does
   not take that as consent, and leaves such a config unwritten. A saved preference is kept.
+- **Browser cookies come from the browser's normal session only.** Since SweetCookieKit 0.6.1, a sign-in found only
+  inside a Firefox container is not used, nor is a Chromium cookie partitioned to an embedding site.
 - **The Claude CLI source reads no cookie it imported.** Upstream adds prepaid-balance and web details to CLI results
   from a browser session cached earlier (a cache CodexBar shares). Best Dock Energy does that only with a cookie header you
   pasted yourself.
