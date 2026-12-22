@@ -211,7 +211,8 @@ struct DockPanelSequenceTests {
                 Self.checkStayed(panel, beside: other, drop: drop, counts: &counts, steps: "\(log.suffix(6))")
             }
         }
-        #expect(counts["left where dropped", default: 0] > 50, "\(counts)")
+        // Enough of them to mean something. How many depends on the panels' lengths, which differ between macOS versions.
+        #expect(counts["left where dropped", default: 0] > 20, "\(counts)")
     }
 
     private typealias Drop = (frame: CGRect, geometry: DockGeometry, otherFrame: CGRect?)
