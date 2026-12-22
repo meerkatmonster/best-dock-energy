@@ -346,10 +346,33 @@ class DockPanelContentView: NSView {
         self.increasesContrast ? .labelColor : .tertiaryLabelColor
     }
 
-    /// The empty part of a meter or ring.
+    /// The empty part of a meter or ring. Dark under Increase Contrast: a lighter one would come closer to the fill.
     var trackColor: NSColor {
-        .labelColor.withAlphaComponent(self.increasesContrast ? 0.45 : 0.18)
+        self.increasesContrast ? .black.withAlphaComponent(0.6) : .labelColor.withAlphaComponent(0.18)
     }
+
+    /// The thin light edge that keeps the dark track in sight on a dark panel; nil without Increase Contrast.
+    var trackOutlineColor: NSColor? {
+        self.increasesContrast ? .labelColor.withAlphaComponent(0.6) : nil
+    }
+
+    /// The filled part of a meter, ring or battery. Under Increase Contrast a dark colour is lightened until it stands
+    /// out from the track at 3:1 or better on every panel, also over a light wallpaper and in a highlight.
+    func meterFillColor(_ color: NSColor) -> NSColor {
+        guard self.increasesContrast, let color = color.usingColorSpace(.sRGB) else { return color }
+        func linear(_ part: CGFloat) -> CGFloat {
+            part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+        }
+        func luminance(_ color: NSColor) -> CGFloat {
+            0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent)
+                + 0.0722 * linear(color.blueComponent)
+        }
+        return stride(from: 0, through: 1, by: 0.05).lazy
+            .compactMap { color.blended(withFraction: $0, of: .white)?.usingColorSpace(.sRGB) }
+            .first { luminance($0) >= Self.increasedContrastFillLuminance } ?? color
+    }
+
+    private static let increasedContrastFillLuminance: CGFloat = 0.21
 
     /// Hairlines between parts of a panel.
     var dividerColor: NSColor {
@@ -410,11 +433,19 @@ class DockPanelContentView: NSView {
         let radius = rect.height / 2
         self.trackColor.setFill()
         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+        if let trackOutlineColor {
+            // Around the bar, not on it: a small Dock's bar is 2 pt high.
+            let outline = NSBezierPath(
+                roundedRect: rect.insetBy(dx: -0.25, dy: -0.25), xRadius: radius + 0.25, yRadius: radius + 0.25)
+            outline.lineWidth = 0.5
+            trackOutlineColor.setStroke()
+            outline.stroke()
+        }
         guard let fraction, fraction > 0 else { return }
         var fill = rect
         // Never thinner than a dot, so a small non-zero value still shows.
         fill.size.width = max(rect.height, rect.width * CGFloat(min(1, fraction)))
-        color.setFill()
+        self.meterFillColor(color).setFill()
         NSBezierPath(roundedRect: fill, xRadius: radius, yRadius: radius).fill()
     }
 

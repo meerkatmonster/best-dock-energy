@@ -1247,6 +1247,7 @@ extension DockUsageContentView {
         }
         fill.setFill()
         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+        self.outlineControl(rect)
 
         let label = self.resumeLabel(fitting: rect.width)
         let font = label?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont

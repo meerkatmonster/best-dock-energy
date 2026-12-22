@@ -198,13 +198,7 @@ extension DockUsageContentView {
         let alpha: CGFloat = self.isPressingClear ? 0.26 : isHovered ? 0.2 : 0.11
         NSColor.labelColor.withAlphaComponent(alpha).setFill()
         NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
-        if self.increasesContrast {
-            let outline = rect.insetBy(dx: 0.5, dy: 0.5)
-            let path = NSBezierPath(roundedRect: outline, xRadius: outline.height / 2, yRadius: outline.height / 2)
-            path.lineWidth = 1
-            NSColor.labelColor.setStroke()
-            path.stroke()
-        }
+        self.outlineControl(rect)
         guard let size = inner.clearFontSize else {
             // No room for the word in this language: a cross, with the words in the tooltip.
             if let cross = self.agentsSymbol("xmark", pointSize: rect.height * 0.6, weight: .bold) {
@@ -217,6 +211,16 @@ extension DockUsageContentView {
         label.draw(at: CGPoint(
             x: rect.midX - label.size().width / 2,
             y: rect.midY - font.capHeight / 2 + font.descender))
+    }
+
+    /// The edge Increase Contrast gives the section's capsules, Clear and Resume.
+    func outlineControl(_ rect: CGRect) {
+        guard self.increasesContrast else { return }
+        let outline = rect.insetBy(dx: 0.5, dy: 0.5)
+        let path = NSBezierPath(roundedRect: outline, xRadius: outline.height / 2, yRadius: outline.height / 2)
+        path.lineWidth = 1
+        NSColor.labelColor.setStroke()
+        path.stroke()
     }
 
     /// The first row: the control, and at its other end how many agents have no row of their own, or the active count.

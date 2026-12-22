@@ -228,7 +228,7 @@ class DockWidgetsContentView: DockPanelContentView {
     /// Violet, not orange: orange is a warning colour on this strip. It stays apart from the blue in lightness too.
     static let uploadColor = NSColor(srgbRed: 0xB5 / 255, green: 0x87 / 255, blue: 0xF5 / 255, alpha: 1)
     /// One hue for every gauge; orange and red are reserved for readings that need attention.
-    private static let gaugeColor = downloadColor
+    static let gaugeColor = downloadColor
 
     typealias GaugeFigure = (text: NSAttributedString, font: NSFont)
 
@@ -422,6 +422,15 @@ class DockWidgetsContentView: DockPanelContentView {
         track.lineWidth = lineWidth
         self.trackColor.setStroke()
         track.stroke()
+        if let trackOutlineColor {
+            trackOutlineColor.setStroke()
+            for edge in [radius - lineWidth / 2, radius + lineWidth / 2] {
+                let outline = NSBezierPath(ovalIn: CGRect(
+                    x: center.x - edge, y: center.y - edge, width: edge * 2, height: edge * 2))
+                outline.lineWidth = 0.5
+                outline.stroke()
+            }
+        }
 
         if let fraction = reading.fraction, fraction > 0 {
             let arc = NSBezierPath()
@@ -429,7 +438,7 @@ class DockWidgetsContentView: DockPanelContentView {
             arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: 90 - sweep, clockwise: true)
             arc.lineWidth = lineWidth
             arc.lineCapStyle = .round
-            Self.statusColor(for: reading.level, normal: Self.gaugeColor).setStroke()
+            self.meterFillColor(Self.statusColor(for: reading.level, normal: Self.gaugeColor)).setStroke()
             arc.stroke()
         }
 
@@ -633,7 +642,11 @@ class DockWidgetsContentView: DockPanelContentView {
         let inner = body.insetBy(dx: 2, dy: 2)
         var fill = inner
         fill.size.width = max(2, inner.width * CGFloat(battery.percent / 100))
-        statusColor.setFill()
+        if self.increasesContrast {
+            self.trackColor.setFill()
+            NSBezierPath(roundedRect: inner, xRadius: 1.5 * scale, yRadius: 1.5 * scale).fill()
+        }
+        self.meterFillColor(statusColor).setFill()
         NSBezierPath(roundedRect: fill, xRadius: 1.5 * scale, yRadius: 1.5 * scale).fill()
         if battery.isCharging {
             self.drawSymbol("bolt.fill", pointSize: 8 * scale, color: .labelColor, centeredIn: body)

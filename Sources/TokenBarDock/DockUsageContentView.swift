@@ -909,7 +909,7 @@ final class DockUsageContentView: DockPanelContentView {
     /// carries the alarm.
     func drawExhaustedTrack(in bar: CGRect) {
         let radius = bar.height / 2
-        NSColor.systemRed.withAlphaComponent(self.increasesContrast ? 0.45 : 0.25).setFill()
+        (self.increasesContrast ? self.trackColor : .systemRed.withAlphaComponent(0.25)).setFill()
         NSBezierPath(roundedRect: bar, xRadius: radius, yRadius: radius).fill()
         // On a bar this thin a 1 pt outline would leave nothing hollow: its two edges meet.
         let lineWidth: CGFloat = bar.height < 4 ? 0.5 : 1
@@ -917,7 +917,7 @@ final class DockUsageContentView: DockPanelContentView {
         let outline = NSBezierPath(
             roundedRect: bar.insetBy(dx: inset, dy: inset), xRadius: radius - inset, yRadius: radius - inset)
         outline.lineWidth = lineWidth
-        NSColor.systemRed.setStroke()
+        self.meterFillColor(.systemRed).setStroke()
         outline.stroke()
     }
 
