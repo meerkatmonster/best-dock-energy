@@ -55,7 +55,8 @@ two floating panels beside the macOS Dock:
   does. On a side Dock the rows stop growing at 30 reference points, are centred with their title in each half,
   and use spare height for the countdown on a line under the figure. Providers there is no room for are counted
   as "+2" beside the weekly title (and in the one-icon grid's corner when the agents badge is not in it), and the
-  tooltip says they are in the usage menu. Titles try a smaller size before they shrink to initials.
+  tooltip says they are in the usage menu. Under 34 pt Dock icons there are no titles, so from two icons up only the
+  tooltip tells. Titles try a smaller size before they shrink to initials.
   **Durations** are compact on the panel (`2h 14m`, `3d 4h`) and words in tooltips and VoiceOver ("2 hr 14 min").
   **Quota colours.** A figure is drawn in the label colour and its bar in the provider's own tint (Codex teal,
   Claude terracotta), a low window included: 21% left looks like 72% left. Colour is a warning only at the end:

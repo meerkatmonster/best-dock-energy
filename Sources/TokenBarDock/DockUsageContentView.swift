@@ -533,12 +533,14 @@ final class DockUsageContentView: DockPanelContentView {
         let lastColumn = CGRect(
             x: content.maxX - columnWidth, y: content.maxY - headerHeight, width: columnWidth, height: headerHeight)
         let shift = lastColumn.maxX - self.clearingNotice(lastColumn).maxX
+        let badgeMaxX = self.sectionLayout?.badge.map { $0.maxX + 1 * scale }
         for column in columns {
             let header = self.headerText(String(column.title.prefix(1)))
             let inset = column.kind == .weekly ? shift : shift / 2
-            header.draw(at: CGPoint(
-                x: column.minX + columnWidth - inset - header.size().width,
-                y: content.maxY - headerHeight))
+            let x = column.minX + columnWidth - inset - header.size().width
+            // A wide agents badge ("99+") reaches the first initial and takes its place.
+            if let badgeMaxX, x < badgeMaxX { continue }
+            header.draw(at: CGPoint(x: x, y: content.maxY - headerHeight))
         }
 
         // The corner above the icons is free while no agents badge sits there.
@@ -556,7 +558,9 @@ final class DockUsageContentView: DockPanelContentView {
             for: providers.flatMap { provider in columns.map { self.displayValue(provider.window($0.kind)) } },
             unit: "",
             preferredSize: min(13 * scale, rowHeight - barHeight - 1 * scale),
-            fitting: columnWidth)
+            // On a small Dock "100" beside "100" needs less than the usual smallest size to stay two numbers.
+            fitting: columnWidth,
+            smallest: 5.5)
 
         for (index, provider) in providers.enumerated() {
             let rowMinY = rowsTop - CGFloat(index + 1) * rowHeight - CGFloat(index) * rowGap

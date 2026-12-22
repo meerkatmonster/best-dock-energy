@@ -451,20 +451,30 @@ class DockPanelContentView: NSView {
 
     /// The largest size, up to `preferredSize`, at which every value fits `width`. Sizing a group of
     /// numbers together keeps "100" from rendering smaller than the "82" beside it.
-    func sharedValueSize(for values: [String?], unit: String, preferredSize: CGFloat, fitting width: CGFloat)
-        -> CGFloat
+    func sharedValueSize(
+        for values: [String?],
+        unit: String,
+        preferredSize: CGFloat,
+        fitting width: CGFloat,
+        smallest: CGFloat = 7) -> CGFloat
     {
         values.reduce(preferredSize) { size, value in
             min(
                 size,
-                self.valueText(value, unit: unit, color: .labelColor, preferredSize: size, fitting: width)
+                self.valueText(
+                    value, unit: unit, color: .labelColor, preferredSize: size, fitting: width, smallest: smallest)
                     .font.pointSize)
         }
     }
 
-    /// A bold number with a smaller unit, shrunk until it fits `width`.
-    func valueText(_ value: String?, unit: String, color: NSColor, preferredSize: CGFloat, fitting width: CGFloat)
-        -> (text: NSAttributedString, font: NSFont)
+    /// A bold number with a smaller unit, shrunk until it fits `width`, but not below `smallest`.
+    func valueText(
+        _ value: String?,
+        unit: String,
+        color: NSColor,
+        preferredSize: CGFloat,
+        fitting width: CGFloat,
+        smallest: CGFloat = 7) -> (text: NSAttributedString, font: NSFont)
     {
         // A degree sign is already a small glyph; shrinking it like "%" turns it into a speck.
         let unitScale: CGFloat = unit == "°" ? 0.95 : 0.6
@@ -484,7 +494,7 @@ class DockPanelContentView: NSView {
             } else {
                 text = Self.missingValueText(figureFont: font, color: self.tertiaryTextColor)
             }
-            if text.size().width <= width || size <= 7 {
+            if text.size().width <= width || size <= smallest {
                 return (text, font)
             }
             size -= 0.5

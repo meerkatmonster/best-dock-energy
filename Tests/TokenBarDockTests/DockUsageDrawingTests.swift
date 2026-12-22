@@ -75,6 +75,78 @@ struct DockUsageDrawingTests {
         #expect(opacity.filter { $0 < 0.35 }.count * 3 >= opacity.count, "\(height) pt")
     }
 
+    // MARK: - One icon
+
+    /// How many pixels are drawn on in `area`, which is in the view's points.
+    private static func drawnPixels(_ rep: NSBitmapImageRep, in area: CGRect) -> Int {
+        let scale = CGFloat(rep.pixelsWide) / rep.size.width
+        var count = 0
+        for x in Int((area.minX * scale).rounded(.up))..<Int((area.maxX * scale).rounded(.down)) {
+            for y in Int((area.minY * scale).rounded(.up))..<Int((area.maxY * scale).rounded(.down))
+                where (rep.colorAt(x: x, y: rep.pixelsHigh - 1 - y)?.alphaComponent ?? 0) > 0.1
+            {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    @Test(arguments: [CGFloat(33), 48], [Double(82), 100])
+    func `on one icon a session figure touches neither the logo nor the weekly figure`(
+        tileSize: CGFloat, percentLeft: Double) throws
+    {
+        let providers = ["a", "b"].map {
+            DockProviderUsage(
+                id: $0,
+                name: $0,
+                tint: .systemTeal,
+                session: DockUsageWindow(percentLeft: percentLeft, resetsAt: nil),
+                weekly: DockUsageWindow(percentLeft: percentLeft, resetsAt: nil),
+                updatedAt: Self.now)
+        }
+        let view = DockUsagePanelLayoutTests.view(tiles: 1, tileSize: tileSize, providers: providers)
+        let content = try #require(view.contentRect)
+        let scale = view.metrics.scale
+        let rep = try Self.render(view)
+        let column = (content.width - 16 * scale) / 2
+        let rows = CGRect(x: content.minX, y: content.minY, width: content.width, height: content.height - 14 * scale)
+        /// The width of the undrawn strips in the 3-point gap that starts at `x`.
+        func clearWidth(from x: CGFloat) -> CGFloat {
+            let step: CGFloat = 0.5
+            return stride(from: (x / step).rounded(.up) * step, to: x + 3 * scale - step, by: step).reduce(0) {
+                let strip = CGRect(x: $1, y: rows.minY, width: step, height: rows.height)
+                return $0 + (Self.drawnPixels(rep, in: strip) == 0 ? step : 0)
+            }
+        }
+        #expect(clearWidth(from: content.minX + 10 * scale) >= 0.5)
+        #expect(clearWidth(from: content.minX + 13 * scale + column) >= 0.5)
+        #expect(Self.drawnPixels(rep, in: rows) > 100)
+    }
+
+    @Test
+    func `a wide agents badge takes the place of the session initial`() throws {
+        func initialPixels(active: Int) throws -> (session: Int, weekly: Int) {
+            let view = DockAgentsSectionTests.view(
+                tiles: 1, tileSize: 33, agents: DockAgentsSectionTests.summary(active: active))
+            let content = try #require(view.contentRect)
+            let badge = try #require(view.sectionLayout?.badge)
+            let scale = view.metrics.scale
+            let header = DockUsageSectionLayout.headerHeight(metrics: view.metrics)
+            let column = (content.width - 16 * scale) / 2
+            let rep = try Self.render(view)
+            let area = { (minX: CGFloat, maxX: CGFloat) in
+                CGRect(x: minX, y: content.maxY - header, width: maxX - minX, height: header)
+            }
+            return (
+                Self.drawnPixels(rep, in: area(badge.maxX + 0.5, content.maxX - column)),
+                Self.drawnPixels(rep, in: area(content.maxX - column, content.maxX)))
+        }
+        let few = try initialPixels(active: 7)
+        let many = try initialPixels(active: 120)
+        #expect(few.session > 5 && few.weekly > 5)
+        #expect(many.session == 0 && many.weekly == few.weekly)
+    }
+
     // MARK: - Credits
 
     @Test
