@@ -285,6 +285,22 @@
       <string>Pausar por %d horas</string>
     </dict>
   </dict>
+  <key>dock_agents_pause_unpausable</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>%d agente não pode ser pausado</string>
+      <key>other</key>
+      <string>%d agentes não podem ser pausados</string>
+    </dict>
+  </dict>
   <key>dock_agents_mid_reply</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

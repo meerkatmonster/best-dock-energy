@@ -23,7 +23,10 @@ import Foundation
 // - A timed pause still in place `deadlineGrace` after its deadline is resumed by the helper as a backstop.
 // - Every resume runs as a transaction that re-checks this decision against the journal and owner record under the
 //   lock, so a takeover or a new pause that lands in between is never resumed by mistake.
-// - Once the journal is gone the helper exits. An unreadable journal is retried; it is never deleted.
+// - Once the journal is gone the helper exits, after checking that nothing is frozen any more. If its processes still
+//   are, the file was deleted rather than cleared, and it resumes them from its own copy
+//   (`PauseRecovery.resumeMissing`).
+// - While the journal cannot be read, the helper goes by the last one it read (`PauseMemory`).
 
 /// Whether an owner record names a running Token Bar, as the crash helper judges it.
 ///

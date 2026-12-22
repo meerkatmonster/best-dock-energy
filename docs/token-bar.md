@@ -938,7 +938,9 @@ the verification tool.
 
 ### Uninstall and where Best Dock Energy keeps data
 
-Quit Best Dock Energy (as above), then remove what you no longer want. If you built it yourself, note its Team ID
+If agents are paused, choose **Resume All Agents** first: deleting the app or its folder while they are frozen can
+leave them frozen. Then quit Best Dock Energy (as above) and remove what you no
+longer want. If you built it yourself, note its Team ID
 before deleting the app (`codesign -dv "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier`): it names the app
 group container.
 
@@ -1392,7 +1394,8 @@ With **Notify me when an agent has waited 5 minutes** on, Best Dock Energy posts
 keyed by the agent and when the wait began (`Sources/TokenBarDock/OrcaWaitAlerts.swift`). Agents that become due
 together share one. It names the kind of agent and what it wants, never the workspace, because Orca can derive that
 name from a prompt and notifications show on the lock screen. When Orca does not say when a wait began, it counts from
-the first reading that showed it. Held-over readings and paused agents are never announced, and a notification whose
+the first reading that showed it. A terminal agent is followed by its pane as well as its ID, which changes when Orca
+parks or reopens the pane; an agent in two panes waits since the earlier of the two times. Held-over readings and paused agents are never announced, and a notification whose
 agent was answered before delivery is dropped. Polling stops while the display sleeps or the screen is locked, so an
 agent that crosses the limit then is announced once you are back; this does not reach you when you are away. Orca can
 send notifications of its own, so the two may overlap.
@@ -1421,12 +1424,13 @@ Pausing freezes the process trees of Orca's verified agents (SIGSTOP), so they s
 them on resume (SIGCONT). Open it from the pause glyph in the AGENTS header, from the Agents menu, from a panel's
 right-click menu (the usage panel's), or with VoiceOver's "Pause agents…" action.
 
-**The pause menu is the confirmation.** It opens at once: it shows the last measured plan, or "Checking agents…"
-until the first one arrives a second or so later, and fills itself in while open (measuring takes about 1.3 s, for
+**The pause menu is the confirmation.** It opens at once: it shows the last measured plan, or "Checking agents…" until
+the first one arrives a second or so later, and fills itself in while open (measuring takes about 1.3 s, for
 code-signature checks and a half-second CPU sample, and never runs on the main thread; Best Dock Energy also measures
 ahead when the pointer reaches the AGENTS section or the Agents menu opens). It lists what it would freeze, busiest
-first, with CPU and memory, and warns when some agents look mid-reply. Then it offers **Pause Until I Resume** (the
-default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
+first, with CPU and memory, says how many running agents it cannot pause (agents of another kind, on another host, or
+whose signature does not check out), and warns when some agents look mid-reply. Then it offers **Pause Until I
+Resume** (the default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
 
 **While paused** the AGENTS section shows PAUSED with the elapsed time (or the time left, as "31m left") and a
 Resume control that resumes at once. A deliberate pause is drawn without warning colours. After 45 minutes of an
@@ -1471,6 +1475,10 @@ What pausing does and does not free:
   just because the helper is gone.
 - **If Orca quits** while agents are paused, Best Dock Energy resumes them: quitting Orca ends its agents, but a frozen
   process cannot act on that until it is resumed, so it would otherwise sit frozen in memory for nothing.
+- **If the pause folder is deleted or damaged** while agents are paused, Best Dock Energy and the helper each still have
+  the pause in memory. When the folder is gone, whichever notices first resumes the agents this pause froze (the helper
+  looks four times a second); when the journal only cannot be read, they stay paused and Resume works from memory. Only
+  after Keep Paused and Quit does nothing remember them, so resume before you delete anything.
 - **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds.
 
 **Resuming by hand.** Right-click either panel → Resume All Agents; it is there whenever a pause may still hold
@@ -1503,11 +1511,15 @@ The engine (`AgentPauseEngine`, in `Sources/TokenBarDock/AgentPause*.swift`, `Ag
 never by name:
 
 - **Chat agents:** a live record in `~/Library/Application Support/orca/provider-processes/*.json` whose start time
-  matches the kernel's to the microsecond, an executable under `orca/agent-runtimes/claude/` or `codex/` signed by
-  Anthropic's or OpenAI's Developer ID team, an Orca-signed parent, and the record's owner (the Orca app) above it.
-- **Terminal agents:** the same runtime check, running in a system shell under `/usr/bin/login` under an
+  matches the kernel's to the microsecond, running code that carries Claude Code's or Codex's signing identifier and
+  its maker's Developer ID team (`AgentRuntime`), an Orca-signed parent, and the record's owner (the Orca app) above it.
+- **Terminal agents:** the same signature check, running in a system shell under `/usr/bin/login` under an
   Orca-signed process. The shell is paused too (stopped first, resumed last) only while the agent is its terminal's
   foreground job; otherwise only the agent's own subtree is paused.
+- **Where the agent is installed does not matter.** Orca starts your own copy when there is one (`~/.local/bin/claude`,
+  Homebrew) and otherwise its managed one, and the maker signs both alike. A path, a name or a signature alone never
+  selects a process. Signatures are the slow part, so they are checked last, and only for processes that a record or an
+  Orca-style terminal points at.
 - Each agent's descendants are included. Never included: pid 1, Best Dock Energy and its ancestors (a tree containing
   them is skipped whole), other users' processes, processes already stopped by job control, and anything inside
   Orca's app bundle (helpers, renderers, the daemon, the provider watcher) with everything below it.
@@ -1526,9 +1538,13 @@ never by name:
    leaders, code signature right before the signal), then marks only the stops that took as stopped. It
    re-enumerates until no new process appears.
 
+Resume chosen while step 2 still waits cancels the pause: nothing is stopped.
+
 **Resuming** walks the journal deepest first, so a shared shell resumes after its children, and sends SIGCONT only
 to processes it stopped (or, after a crash mid-batch, pending ones that are stopped now). A process whose lookup
-fails is kept for a retry rather than forgotten.
+fails is kept for a retry rather than forgotten. From a copy in memory (`PauseRecovery.resumeMissing`) the rule is
+stricter: only processes marked stopped, with the same pid, start time, user and boot, that are stopped now, and only
+when no journal or owner record of another pause is on disk. The engine keeps a copy only of a pause its own app owns.
 
 **Process IDs.** macOS has no signal bound to a process identity, so each signal re-reads the pid's start time, user
 and parent just before and just after `kill`, and undoes a stop that reached a reissued pid. Parents stop before
@@ -1536,7 +1552,10 @@ children and resume after them. The remaining window is the first process of eac
 else, reaped and its pid reissued within microseconds.
 
 **Time.** Timed pauses and the helper's one-minute grace run on the boot clock, which counts sleep and ignores
-wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch.
+wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch. A resume that could not finish
+keeps the deadline, and one that is already past is tried again every 15 seconds.
+Only the engine ends a timed pause. The end the panel shows is a wall-clock time, worked out again after the Mac's
+clock was changed.
 
 **Whom the helper trusts.** It keeps trusting the Best Dock Energy process it was started for by pid and start time, so
 moving or renaming the app while agents are paused does not look like a crash. A new process that takes the pause

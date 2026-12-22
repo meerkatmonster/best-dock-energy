@@ -131,14 +131,25 @@ struct AgentsIntegrationTests {
 
     @Test
     func `the pause menu opens before its plan with a checking line and disabled durations`() {
-        let menu = AgentPauseMenu.make(state: .running, plan: nil, now: Self.now, actions: Self.actions)
+        let menu = AgentPauseMenu.make(
+            state: .running,
+            plan: nil,
+            unpausable: nil,
+            now: Self.now,
+            actions: Self.actions)
         #expect(Self.lines(menu).first == "Checking agents…")
         let durations = menu.items.filter { $0.title.hasPrefix("Pause ") && !($0 is SystemStatsReadOnlyItem) }
         #expect(durations.count == AgentPauseDuration.menuChoices.count)
         #expect(durations.allSatisfy { !$0.isEnabled })
 
         let plan = AgentPausePlan(targets: [Self.target("1-1", leaderCPU: 0.2)], takenAt: Self.now)
-        AgentPauseMenu.update(menu, state: .running, plan: plan, now: Self.now, actions: Self.actions)
+        AgentPauseMenu.update(
+            menu,
+            state: .running,
+            plan: plan,
+            unpausable: 0,
+            now: Self.now,
+            actions: Self.actions)
         #expect(Self.lines(menu).first == "Pause 1 agent · 40% CPU · 1.0 GB")
         let enabled = menu.items.filter { $0.title.hasPrefix("Pause ") && !($0 is SystemStatsReadOnlyItem) }
         let allEnabled = enabled.allSatisfy(\.isEnabled)
@@ -156,7 +167,12 @@ struct AgentsIntegrationTests {
             ],
             takenAt: Self.now)
         #expect(plan.midTurnCount == 2)
-        let menu = AgentPauseMenu.make(state: .running, plan: plan, now: Self.now, actions: Self.actions)
+        let menu = AgentPauseMenu.make(
+            state: .running,
+            plan: plan,
+            unpausable: 0,
+            now: Self.now,
+            actions: Self.actions)
         let lines = Self.lines(menu)
         let warning = "2 agents are mid-reply: their current replies may end with an error after resuming and need "
             + "another prompt."

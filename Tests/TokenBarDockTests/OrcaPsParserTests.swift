@@ -320,6 +320,21 @@ struct OrcaPsParserTests {
     }
 
     @Test
+    func `one question listed twice has the earlier time in either order`() throws {
+        let rows = [1_700_000_000_000.0, 1_700_000_060_000].map { startedAt in
+            var row = Self.parkedRow(pane: "tab-1:leaf-1", state: "blocked", status: "permission")
+            row["address"] = "term_Q1"
+            row["stateStartedAt"] = startedAt
+            return row
+        }
+        for rows in [rows, rows.reversed()] {
+            let agents = try Self.agents(OrcaFixtures.result([OrcaFixtures.worktree(agents: rows)]))
+            #expect(agents.map(\.state) == [.needsApproval])
+            #expect(agents.first?.since == Date(timeIntervalSince1970: 1_700_000_000))
+        }
+    }
+
+    @Test
     func `a cleared terminal agent stays cleared when Orca parks its pane`() throws {
         func snapshot(address: Any) throws -> OrcaAgentsSnapshot {
             var agents = try Self.agents(OrcaFixtures.result([

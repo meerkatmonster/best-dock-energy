@@ -357,6 +357,26 @@
       <string>Wstrzymaj na %d godziny</string>
     </dict>
   </dict>
+  <key>dock_agents_pause_unpausable</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>Nie można wstrzymać %d agenta</string>
+      <key>few</key>
+      <string>Nie można wstrzymać %d agentów</string>
+      <key>many</key>
+      <string>Nie można wstrzymać %d agentów</string>
+      <key>other</key>
+      <string>Nie można wstrzymać %d agenta</string>
+    </dict>
+  </dict>
   <key>dock_agents_mid_reply</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

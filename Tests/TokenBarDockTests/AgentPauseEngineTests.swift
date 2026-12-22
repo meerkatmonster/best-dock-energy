@@ -506,6 +506,34 @@ struct AgentPauseEngineTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func `a shell that could not be released stays on record until it is`(_ withAnotherAgent: Bool) async throws {
+        try await Self.withStore("undo-stuck") { store in
+            var fixture = OrcaFixture.make()
+            if !withAnotherAgent { fixture.trusted[201] = nil }
+            let table = fixture.table
+            let signals = RecordingSignals(table: table)
+            // The agent exits just after its shell was stopped, and the shell cannot be resumed either.
+            signals.afterStop = { [weak signals] pid in
+                guard pid == 301 else { return }
+                table.remove(302)
+                signals?.failures[301] = EPERM
+            }
+            let engine = fixture.engine(store: store, signals: signals)
+            let state = try await engine.pause(engine.plan(), duration: .untilResumed)
+            #expect(state == .failed(message: AgentPauseFailure.partialPause.rawValue))
+            #expect(table.stoppedPIDs.contains(301))
+            let entry = try #require(Self.journal(store)?.processes.first { $0.pid == 301 })
+            #expect(entry.state == .stopped)
+            #expect(Self.journal(store)?.processes.count == (withAnotherAgent ? 5 : 1))
+
+            signals.failures = [:]
+            #expect(await engine.resume() == .running)
+            #expect(table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
+        }
+    }
+
     @Test
     func `a stop the kernel never shows is reported as incomplete`() async throws {
         try await Self.withStore("unacknowledged") { store in
@@ -860,6 +888,19 @@ final class SleepingClock: AgentPauseClock, @unchecked Sendable {
     }
 }
 
+/// Moves only when told; a deadline waiting on it sleeps until its task is cancelled.
+final class StuckClock: AgentPauseClock, @unchecked Sendable {
+    let base = FakeClock()
+
+    func now() -> Date { self.base.now() }
+    func bootSeconds() -> Double { self.base.bootSeconds() }
+    func uptimeNanoseconds() -> UInt64 { self.base.uptimeNanoseconds() }
+    func sleep(seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+    }
+}
+
 func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws {
     let deadline = Date().addingTimeInterval(timeout)
     while !condition() {
@@ -944,5 +985,422 @@ extension AgentPauseEngineTests {
             helper.duringArm = { store.clear() }
             #expect(await engine.checkHelper() == .notNeeded)
         }
+    }
+}
+
+// MARK: - Resume during and after other changes
+
+/// Answers only when the test says so, as a helper that takes a while to start.
+final class HeldHelperLauncher: AgentPauseHelperLaunching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: CheckedContinuation<Bool, Never>?
+
+    var isArming: Bool {
+        self.lock.withLock { self.waiting != nil }
+    }
+
+    func answer(_ acknowledged: Bool) {
+        self.lock.withLock {
+            self.waiting?.resume(returning: acknowledged)
+            self.waiting = nil
+        }
+    }
+
+    func arm(store: PauseJournalStore, owner: ProcessIdentity, generation: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            self.lock.withLock { self.waiting = continuation }
+        }
+    }
+}
+
+struct AgentPauseResumeTimingTests {
+    private static func engine(
+        _ store: PauseJournalStore,
+        _ fixture: OrcaFixture,
+        _ signals: RecordingSignals,
+        helper: any AgentPauseHelperLaunching,
+        clock: any AgentPauseClock = FakeClock(),
+        selfPID: Int32 = 99999) -> AgentPauseEngine
+    {
+        AgentPauseEngine(
+            store: store,
+            inspector: fixture.table,
+            finder: fixture.finder(),
+            signals: signals,
+            clock: clock,
+            helper: helper,
+            boot: { .id(OrcaFixture.bootID) },
+            measureInterval: 0,
+            ownIdentity: ProcessIdentity(pid: selfPID, startTime: 42),
+            selfPID: selfPID)
+    }
+
+    /// Resumes while the helper is held back, and lets it answer only once the resume waits.
+    private static func resumeWhileArming(
+        _ engine: AgentPauseEngine,
+        _ helper: HeldHelperLauncher,
+        acknowledged: Bool) async throws -> AgentPauseState
+    {
+        try await waitUntil { helper.isArming }
+        let resume = Task { await engine.resume() }
+        let deadline = Date().addingTimeInterval(5)
+        while await engine.waitingCount == 0, Date() < deadline {
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        #expect(await engine.waitingCount == 1)
+        helper.answer(acknowledged)
+        return await resume.value
+    }
+
+    @Test(arguments: [true, false])
+    func `resume before anything is stopped cancels the pause`(_ acknowledged: Bool) async throws {
+        try await AgentPauseEngineTests.withStore("resume-arming") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let helper = HeldHelperLauncher()
+            let engine = Self.engine(store, fixture, signals, helper: helper)
+            let plan = await engine.plan()
+            let pause = Task { try await engine.pause(plan, duration: .minutes(15)) }
+            #expect(try await Self.resumeWhileArming(engine, helper, acknowledged: acknowledged) == .running)
+            #expect(try await pause.value == .running)
+            #expect(await engine.currentState() == .running)
+            #expect(signals.sent.isEmpty)
+            #expect(store.readJournal() == .absent)
+
+            // It cancelled that pause only.
+            let again = Task { try await engine.pause(plan, duration: .untilResumed) }
+            try await waitUntil { helper.isArming }
+            await #expect(throws: AgentPauseError.busy) {
+                try await engine.pause(plan, duration: .untilResumed)
+            }
+            helper.answer(true)
+            #expect(try await again.value.isPaused)
+        }
+    }
+
+    @Test
+    func `resume while a restored pause waits for its helper resumes it`() async throws {
+        try await AgentPauseEngineTests.withStore("resume-takeover") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let first = fixture.engine(store: store, signals: signals)
+            _ = try await first.pause(first.plan(), duration: .untilResumed)
+
+            let helper = HeldHelperLauncher()
+            let relaunched = Self.engine(store, fixture, signals, helper: helper, selfPID: 88888)
+            let restore = Task { await relaunched.currentState() }
+            #expect(try await Self.resumeWhileArming(relaunched, helper, acknowledged: true) == .running)
+            _ = await restore.value
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
+        }
+    }
+
+    @Test
+    func `a resume that finds the pause busy keeps the deadline`() async throws {
+        try await AgentPauseEngineTests.withStore("busy-deadline") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let clock = SleepingClock()
+            let engine = Self.engine(store, fixture, signals, helper: RecordingHelperLauncher(), clock: clock)
+            _ = try await engine.pause(engine.plan(), duration: .minutes(15))
+
+            let held = try #require(store.lockTransaction(timeout: 0).lock)
+            guard case .failed = await engine.resume() else {
+                Issue.record("Expected a failure while the lock is held")
+                return
+            }
+            held.release()
+            #expect(signals.resumes.isEmpty)
+            clock.base.sleepSystem(15 * 60)
+            try await waitUntil { store.readJournal() == .absent }
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test
+    func `asking for the state ends an overdue pause and corrects the end shown after a clock change`() async throws {
+        try await AgentPauseEngineTests.withStore("overdue") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            // Its own waiting never wakes, so only the question can end the pause.
+            let clock = StuckClock()
+            let engine = Self.engine(store, fixture, signals, helper: RecordingHelperLauncher(), clock: clock)
+            guard case let .paused(since, resumesAt?, count) = try await engine.pause(
+                engine.plan(), duration: .minutes(15))
+            else {
+                Issue.record("Expected a timed pause")
+                return
+            }
+            #expect(await engine.currentState() == .paused(since: since, resumesAt: resumesAt, agentCount: count))
+
+            // Three hours forward on the wall clock: still paused, with the same time left.
+            clock.base.jumpWallClock(3 * 3600)
+            let moved = resumesAt.addingTimeInterval(3 * 3600)
+            #expect(await engine.currentState() == .paused(since: since, resumesAt: moved, agentCount: count))
+            clock.base.jumpWallClock(-27 * 3600)
+            clock.base.sleepSystem(14 * 60)
+            #expect(await engine.currentState().isPaused)
+            #expect(signals.resumes.isEmpty)
+
+            clock.base.sleepSystem(60)
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test
+    func `a deadline that could not resume everyone tries again, a while later`() async throws {
+        try await AgentPauseEngineTests.withStore("retry-deadline") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            signals.afterStop = { [weak signals] pid in if pid == 205 { signals?.failures[205] = EPERM } }
+            let clock = FakeClock()
+            let end = clock.bootSeconds() + 15 * 60
+            clock.duringSleep = { [weak signals] _ in
+                // The fault passes a minute after the end.
+                if clock.bootSeconds() >= end + 60 { signals?.failures = [:] }
+            }
+            let engine = Self.engine(store, fixture, signals, helper: RecordingHelperLauncher(), clock: clock)
+            #expect(try await engine.pause(engine.plan(), duration: .minutes(15)).isPaused)
+            try await waitUntil { store.readJournal() == .absent }
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            // Every 15 seconds for a minute or so, not in a tight loop.
+            #expect((2...7).contains(signals.resumes.count { $0 == 205 }))
+        }
+    }
+}
+
+// MARK: - A pause whose journal disappears
+
+/// Someone deletes the pause folder, or its files are damaged, while agents are frozen.
+struct AgentPauseLostJournalTests {
+    private static let frozen: Set<Int32> = [201, 203, 204, 205, 301, 302, 303]
+
+    private static func paused(
+        _ store: PauseJournalStore,
+        _ fixture: OrcaFixture,
+        _ signals: RecordingSignals,
+        clock: FakeClock = FakeClock(),
+        duration: AgentPauseDuration = .untilResumed) async throws -> AgentPauseEngine
+    {
+        let engine = fixture.engine(store: store, signals: signals, clock: clock)
+        let state = try await engine.pause(engine.plan(), duration: duration)
+        #expect(state.isPaused)
+        #expect(fixture.table.stoppedPIDs == self.frozen)
+        return engine
+    }
+
+    private static func damage(_ store: PauseJournalStore) throws {
+        for url in [store.journalURL, store.backupURL] {
+            try Data("{".utf8).write(to: url)
+        }
+        #expect(store.readJournal() == .unreadable)
+    }
+
+    @Test(arguments: [true, false])
+    func `a deleted folder resumes what this app stopped`(_ byResume: Bool) async throws {
+        try await AgentPauseEngineTests.withStore("lost") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.paused(store, fixture, signals)
+            let stops = signals.stops
+            try FileManager.default.removeItem(at: store.directory)
+
+            #expect(await (byResume ? engine.resume() : engine.currentState()) == .running)
+            #expect(signals.resumes == AgentPauseEngineTests.fullResumeOrder)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            #expect(signals.stops == stops)
+            #expect(store.readJournal() == .absent)
+            // Nothing is remembered any more: the next pause starts afresh.
+            #expect(await engine.plan().targets.count == 2)
+            #expect(try await engine.pause(engine.plan(), duration: .untilResumed).isPaused)
+        }
+    }
+
+    @Test
+    func `only the same processes, stopped by this pause and stopped still, are resumed`() async throws {
+        try await AgentPauseEngineTests.withStore("lost-same") { store in
+            let fixture = OrcaFixture.make()
+            // Stopped by the user before the pause, so never this pause's to resume.
+            fixture.table.setStopped(204, true)
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = fixture.engine(store: store, signals: signals)
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
+            // Meanwhile one was resumed by hand, one ended, and one ended and its pid went to another stopped process.
+            fixture.table.setStopped(201, false)
+            fixture.table.remove(205)
+            fixture.table.add(303, parent: 1, path: "/usr/bin/other", start: 5, stopped: true)
+            try FileManager.default.removeItem(at: store.directory)
+
+            #expect(await engine.currentState() == .running)
+            #expect(Set(signals.resumes) == [203, 301, 302])
+            #expect(fixture.table.stoppedPIDs == [204, 303])
+        }
+    }
+
+    @Test
+    func `a journal cleared by a normal resume sends nothing more`() async throws {
+        try await AgentPauseEngineTests.withStore("lost-normal") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.paused(store, fixture, signals)
+            // The crash helper or --resume-now.
+            let others = RecordingSignals(table: fixture.table)
+            _ = PauseRecovery.resume(
+                store: store,
+                boot: .id(OrcaFixture.bootID),
+                lookup: fixture.table.processLookup,
+                signals: others)
+            #expect(others.resumes.count == Self.frozen.count)
+            #expect(await engine.currentState() == .running)
+            #expect(signals.resumes.isEmpty)
+        }
+    }
+
+    @Test
+    func `another app's pause is never resumed from this app's copy`() async throws {
+        try await AgentPauseEngineTests.withStore("lost-other") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.paused(store, fixture, signals)
+            // The first pause ends elsewhere, and another app freezes the same agents in a new one.
+            let others = RecordingSignals(table: fixture.table)
+            _ = PauseRecovery.resume(
+                store: store,
+                boot: .id(OrcaFixture.bootID),
+                lookup: fixture.table.processLookup,
+                signals: others)
+            let other = fixture.engine(store: store, signals: others, selfPID: 77777)
+            #expect(try await other.pause(other.plan(), duration: .untilResumed).isPaused)
+            #expect(await engine.currentState().isPaused)
+            try FileManager.default.removeItem(at: store.directory)
+
+            #expect(await engine.currentState() == .running)
+            #expect(signals.resumes.isEmpty)
+            #expect(fixture.table.stoppedPIDs == Self.frozen)
+            // Its own app resumes it.
+            #expect(await other.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test
+    func `an app that only shows another's pause leaves it alone, kept or not`() async throws {
+        try await AgentPauseEngineTests.withStore("lost-mirror") { store in
+            let fixture = OrcaFixture.make()
+            let owner = try await Self.paused(store, fixture, RecordingSignals(table: fixture.table))
+            fixture.table.add(
+                99999,
+                parent: 1,
+                path: "/Applications/Best Dock Energy.app/Contents/MacOS/CodexBar",
+                start: 42)
+            let signals = RecordingSignals(table: fixture.table)
+            let mirror = fixture.engine(store: store, signals: signals, selfPID: 88888)
+            #expect(await mirror.currentState().isPaused)
+            #expect(await owner.keepPausedForQuit())
+            try FileManager.default.removeItem(at: store.directory)
+
+            #expect(await mirror.currentState() == .running)
+            // Nor does one launched after the folder went.
+            let later = fixture.engine(store: store, signals: signals, selfPID: 66666)
+            #expect(await later.currentState() == .running)
+            #expect(await later.resume() == .running)
+            #expect(signals.sent.isEmpty)
+            #expect(fixture.table.stoppedPIDs == Self.frozen)
+        }
+    }
+
+    @Test
+    func `a process that cannot be resumed yet keeps the pause until it can`() async throws {
+        try await AgentPauseEngineTests.withStore("lost-retry") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.paused(store, fixture, signals)
+            try FileManager.default.removeItem(at: store.directory)
+            signals.failures[205] = EPERM
+            #expect(await engine.currentState().isPaused)
+            #expect(fixture.table.stoppedPIDs == [205])
+            await #expect(throws: AgentPauseError.alreadyPaused) {
+                try await engine.pause(engine.plan(), duration: .untilResumed)
+            }
+            signals.failures = [:]
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test
+    func `a damaged journal stays paused, and resume works from memory`() async throws {
+        try await AgentPauseEngineTests.withStore("damaged") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let engine = try await Self.paused(store, fixture, signals)
+            try Self.damage(store)
+            #expect(await engine.currentState().isPaused)
+            #expect(signals.resumes.isEmpty)
+            #expect(await engine.resume() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
+
+            // Without a copy of its own an app still cannot tell what to resume.
+            _ = try await engine.pause(engine.plan(), duration: .untilResumed)
+            try Self.damage(store)
+            let other = fixture.engine(store: store, signals: signals, selfPID: 88888)
+            guard case .failed = await other.resume() else {
+                Issue.record("Expected a failure")
+                return
+            }
+            #expect(fixture.table.stoppedPIDs == Self.frozen)
+        }
+    }
+
+    @Test
+    func `recovery from memory never touches a pause that is on disk`() throws {
+        let store = PauseJournalStore(directory: pauseTestDirectory("lost-superseded"))
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        let table = FakeProcessTable()
+        let signals = RecordingSignals(table: table)
+        let entries = [10, 11, 12].map { pid in
+            let process = table.add(Int32(pid), parent: 1, path: "/bin/sleep", stopped: true)
+            return PausedProcess(
+                pid: process.pid,
+                startTime: process.startTime,
+                role: .member,
+                bootID: OrcaFixture.bootID,
+                state: pid == 12 ? .pending : .stopped)
+        }
+        func journal(_ generation: String) -> PauseJournal {
+            PauseJournal(
+                generation: generation,
+                bootID: OrcaFixture.bootID,
+                since: Date(),
+                resumesAt: nil,
+                agentCount: 1,
+                processes: entries)
+        }
+        func recover(_ boot: BootSession = .id(OrcaFixture.bootID)) -> PauseRecoveryResult {
+            PauseRecovery.resumeMissing(
+                journal("G1"),
+                store: store,
+                lockTimeout: 0,
+                boot: boot,
+                lookup: table.processLookup,
+                signals: signals)
+        }
+        try store.writeJournal(journal("G2"))
+        #expect(recover() == .superseded)
+        store.clear()
+        try store.writeOwner(PauseOwnerRecord(pid: 5, startTime: 1, generation: "G2", keepPaused: false))
+        #expect(recover() == .superseded)
+        store.clear()
+        #expect(recover(.id("another-boot")) == .noJournal)
+        #expect(signals.sent.isEmpty)
+        // Whether this pause stopped the pending one is not known, so it is not resumed from memory.
+        #expect(recover() == .resumed(PauseResumeReport(resumed: 2)))
+        #expect(signals.resumes == [11, 10])
+        #expect(recover() == .noJournal)
     }
 }

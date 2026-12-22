@@ -7,6 +7,7 @@ import Foundation
 ///
 /// - One alert per agent and wait. A wait is an agent waiting since a given moment; a new question is a new wait.
 /// - Agents that become due together share one alert.
+/// - A terminal agent keeps its wait when its pane is parked or opened again, though its ID changes with that.
 /// - When Orca does not say since when an agent waits, the wait counts from the first reading that showed it.
 @MainActor
 public struct OrcaWaitAlerts {
@@ -15,7 +16,10 @@ public struct OrcaWaitAlerts {
 
     /// One agent's wait.
     public struct Wait: Equatable, Sendable {
-        public let agentID: String
+        /// The agent's ID in the latest reading.
+        public fileprivate(set) var agentID: String
+        /// The ID a terminal agent has while its pane is parked. Nil for an agent with a session ID.
+        fileprivate(set) var paneID: String?
         /// When it began, as Orca says; nil when Orca does not.
         public fileprivate(set) var since: Date?
         /// The first reading that showed it.
@@ -27,9 +31,19 @@ public struct OrcaWaitAlerts {
             min(self.since ?? self.firstSeen, self.firstSeen)
         }
 
-        /// Whether `agent` is still in this wait.
+        /// The IDs the agent may be listed under.
+        fileprivate var keys: [String] {
+            [self.agentID, self.paneID].compactMap(\.self)
+        }
+
+        /// Whether `other` is this wait, in an earlier or later reading.
+        fileprivate func isSame(as other: Wait) -> Bool {
+            self.firstSeen == other.firstSeen && self.keys.contains { other.keys.contains($0) }
+        }
+
+        /// Whether `agent`, which goes by one of this wait's IDs, is still in it.
         fileprivate func continues(in agent: OrcaAgent) -> Bool {
-            guard agent.id == self.agentID, agent.state.needsUser else { return false }
+            guard agent.state.needsUser else { return false }
             guard let now = agent.since else { return true }
             // A start Orca only gave later belongs to this wait if it is not newer than the wait itself.
             guard let since else { return now <= self.firstSeen }
@@ -43,7 +57,7 @@ public struct OrcaWaitAlerts {
         public let waits: [Wait]
     }
 
-    private var waits: [String: Wait] = [:]
+    private var waits: [Wait] = []
 
     public init() {}
 
@@ -54,21 +68,30 @@ public struct OrcaWaitAlerts {
     public mutating func alert(for snapshot: OrcaAgentsSnapshot, isComplete: Bool, isHeldOver: Bool) -> Alert? {
         guard snapshot.status == .ready, !isHeldOver else { return nil }
         let now = snapshot.takenAt
-        var current: [String: Wait] = [:]
+        let known = Dictionary(
+            self.waits.enumerated().flatMap { index, wait in wait.keys.map { ($0, index) } },
+            uniquingKeysWith: { first, _ in first })
+        // The earlier waits of agents on this list, whether or not they still wait.
+        var listed: Set<Int> = []
+        var current: [Wait] = []
         var due: [(wait: Wait, agent: OrcaAgent)] = []
-        for agent in snapshot.agents where agent.state.needsUser {
-            var wait = self.waits[agent.id].flatMap { $0.continues(in: agent) ? $0 : nil }
+        for agent in snapshot.agents {
+            let index = known[agent.id] ?? agent.paneID.flatMap { known[$0] }
+            if let index { listed.insert(index) }
+            guard agent.state.needsUser else { continue }
+            var wait = index.map { self.waits[$0] }.flatMap { $0.continues(in: agent) ? $0 : nil }
                 ?? Wait(agentID: agent.id, since: agent.since, firstSeen: now)
+            wait.agentID = agent.id
+            wait.paneID = agent.paneID ?? wait.paneID
             wait.since = wait.since ?? agent.since
             if !wait.isAlerted, now.timeIntervalSince(wait.start) >= Self.threshold {
                 wait.isAlerted = true
                 due.append((wait, agent))
             }
-            current[agent.id] = wait
+            current.append(wait)
         }
         if !isComplete {
-            let listed = Set(snapshot.agents.map(\.id))
-            current.merge(self.waits.filter { !listed.contains($0.key) }) { current, _ in current }
+            current += self.waits.enumerated().filter { !listed.contains($0.offset) }.map(\.element)
         }
         self.waits = current
         return Self.alert(for: due, now: now)
@@ -76,13 +99,13 @@ public struct OrcaWaitAlerts {
 
     /// Whether every agent `alert` speaks of is still in the same wait.
     public func isCurrent(_ alert: Alert) -> Bool {
-        alert.waits.allSatisfy { self.waits[$0.agentID]?.firstSeen == $0.firstSeen }
+        alert.waits.allSatisfy { wait in self.waits.contains { $0.isSame(as: wait) } }
     }
 
     /// `alert` was not shown: the agents in it that still wait may alert again.
     public mutating func withdraw(_ alert: Alert) {
-        for wait in alert.waits where self.waits[wait.agentID]?.firstSeen == wait.firstSeen {
-            self.waits[wait.agentID]?.isAlerted = false
+        for index in self.waits.indices where alert.waits.contains(where: { $0.isSame(as: self.waits[index]) }) {
+            self.waits[index].isAlerted = false
         }
     }
 

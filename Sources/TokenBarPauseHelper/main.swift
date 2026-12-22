@@ -181,14 +181,6 @@ private func executablePath(_ pid: Int32) -> String? {
     return String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }
 
-private func journalStatus(_ store: PauseJournalStore) -> PauseHelperWatch.JournalStatus {
-    switch store.readJournal() {
-    case .absent: .absent
-    case .unreadable: .unreadable
-    case let .journal(journal): .present(generation: journal.generation, deadline: journal.deadlineBootSeconds)
-    }
-}
-
 private func watchExit(of pid: Int32, queue: Int32) {
     var change = kevent(
         ident: UInt(pid),
@@ -227,28 +219,28 @@ private func watch(_ options: Options, store: PauseJournalStore) -> Int32 {
         liveness: { lookup.liveness($0, uid: getuid()) },
         isSameApp: app.matches)
     var state = PauseHelperWatch(watching: owner)
+    var memory = PauseMemory(journal: journal, owner: record)
+    return run(&state, memory: &memory, store: store, trust: trust, me: me.identity)
+}
+
+private func run(
+    _ state: inout PauseHelperWatch,
+    memory: inout PauseMemory,
+    store: PauseJournalStore,
+    trust: PauseOwnerTrust,
+    me: ProcessIdentity) -> Int32
+{
     let queue = kqueue()
     guard queue >= 0 else {
         log("cannot watch the owner")
         return ExitCode.unavailable
     }
     defer { close(queue) }
-    watchExit(of: pid, queue: queue)
-    return run(&state, store: store, queue: queue, trust: trust, me: me.identity)
-}
-
-private func run(
-    _ state: inout PauseHelperWatch,
-    store: PauseJournalStore,
-    queue: Int32,
-    trust: PauseOwnerTrust,
-    me: ProcessIdentity) -> Int32
-{
+    watchExit(of: state.watched.pid, queue: queue)
     var failedResumes = 0
     var acknowledged: PauseHelperAcknowledgement?
     while true {
-        let journal = journalStatus(store)
-        let owner = store.readOwner()
+        let (journal, owner) = memory.reading(journal: store.readJournal(), owner: store.readOwner())
         let now = BootClock.seconds()
         let action = state.step(now: now, journal: journal, owner: owner, status: trust.status)
         switch action {
@@ -260,19 +252,21 @@ private func run(
         case let .resumeAll(reason):
             guard case let .present(generation, _) = journal else { break }
             let decided = state
+            let standsIn = memory.isStandingIn
             let result = PauseRecovery.resume(
                 store: store,
                 lockTimeout: 2,
                 boot: KernelProcessTable.bootSession(),
                 lookup: LiveProcessLookup(),
                 signals: KillSignalSender(),
+                remembered: memory.journal,
                 shouldProceed: { lockedJournal, lockedOwner in
                     decided.confirms(
                         reason,
                         generation: generation,
                         now: BootClock.seconds(),
                         journal: lockedJournal,
-                        owner: lockedOwner,
+                        owner: lockedOwner ?? (standsIn ? owner : nil),
                         status: trust.status)
                 })
             switch result {
@@ -291,6 +285,22 @@ private func run(
                 failedResumes += 1
                 if failedResumes >= 30 { return ExitCode.unreadable }
             }
+        case .exit(.journalCleared) where memory.journal.mayHoldFrozenProcesses(
+            boot: KernelProcessTable.bootSession(), lookup: LiveProcessLookup()):
+            // Not cleared after a resume: the file is gone and agents are still frozen. This copy is the last record.
+            let result = PauseRecovery.resumeMissing(
+                memory.journal,
+                store: store,
+                lockTimeout: 2,
+                boot: KernelProcessTable.bootSession(),
+                lookup: LiveProcessLookup(),
+                signals: KillSignalSender())
+            if case let .resumed(report) = result {
+                log("the pause journal disappeared; resumed \(report.resumed) processes, \(report.kept.count) kept")
+            }
+            // Look again: this exits once nothing is frozen, and follows a journal that came back.
+            failedResumes += 1
+            if failedResumes >= 30 { return ExitCode.retry }
         case let .exit(reason):
             log("exiting: \(reason.rawValue)")
             return reason == .journalUnreadable ? ExitCode.unreadable : 0

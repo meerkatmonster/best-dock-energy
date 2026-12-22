@@ -573,22 +573,6 @@ struct TokenBarAgentsControllerTests {
         #expect(harness.announcements == ["Still paused after 46 min. Resume when you're ready."])
     }
 
-    @Test
-    func `a timed pause past its end is resumed if the engine missed it`() async {
-        let timed = AgentPauseState.paused(
-            since: Self.now,
-            resumesAt: Self.now.addingTimeInterval(15 * 60),
-            agentCount: 1)
-        let harness = Harness(engine: FakeEngine(state: timed))
-        harness.controller.start()
-        await Self.settle { harness.controller.pauseState == timed }
-
-        harness.now = Self.now.addingTimeInterval(16 * 60)
-        harness.controller.tick()
-        await Self.settle { harness.controller.pauseState == .running }
-        #expect(harness.engine.calls.contains("resume"))
-    }
-
     // MARK: - Quitting
 
     @Test
@@ -1564,5 +1548,81 @@ extension TokenBarAgentsControllerTests {
         #expect(usage() == ["Checking agents…"])
         await Self.settle { harness.engine.count("plan") == 2 }
         #expect(harness.engine.count("plan") == 2)
+    }
+}
+
+// MARK: - Agents a pause leaves out
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `the pause menu says how many running agents it cannot pause`() async {
+        // The plan has one Claude agent; Orca lists two Codex agents at work and one that finished.
+        let harness = Harness()
+        harness.panel.keepsMenusOpen = true
+        harness.controller.start()
+        harness.feed.send(Self.snapshot([
+            Self.agent("a", .working), Self.agent("b", .needsAnswer), Self.agent("c", .finished),
+        ]))
+        harness.controller.handleClick(.pauseButton)
+        let menu = harness.panel.menus.first
+        await Self.settle { menu.map(Self.lines)?.first?.hasPrefix("Pause 1 agent") == true }
+        #expect(menu.map(Self.lines)?.contains("2 agents cannot be paused") == true)
+        harness.panel.close(menu)
+
+        // One that ended while the plan was measured was never left out.
+        harness.controller.prefetchPlan(maximumAge: -1)
+        harness.feed.send(Self.snapshot([Self.agent("a", .working), Self.agent("b", .finished)]))
+        await Self.settle { harness.controller.planUnpausable == 1 }
+        #expect(harness.controller.planUnpausable == 1)
+    }
+
+    @Test
+    func `the pause menu says no agents run only when orca says so`() async {
+        let harness = Harness(engine: FakeEngine(plan: AgentPausePlan(targets: [], takenAt: Self.now)))
+        harness.controller.start()
+        func header() async -> String? {
+            let plans = harness.engine.count("plan")
+            harness.controller.prefetchPlan(maximumAge: -1)
+            await Self.settle { harness.engine.count("plan") > plans && !harness.controller.isMeasuringPlan }
+            harness.controller.handleClick(.pauseButton)
+            return harness.panel.menus.last.map(Self.lines)?.first
+        }
+        // No reading yet.
+        #expect(await header() == "No running agents were found to pause.")
+        harness.feed.send(Self.snapshot([Self.agent("a", .working)]))
+        #expect(await header() == "1 agent cannot be paused")
+        harness.feed.send(Self.snapshot([]))
+        #expect(await header() == "No Orca agents are running")
+        harness.feed.send(Self.snapshot([], status: .unreachable))
+        #expect(await header() == "No running agents were found to pause.")
+    }
+}
+
+// MARK: - Timed pauses
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `the engine ends a timed pause, not the Mac's clock`() async {
+        let timed = AgentPauseState.paused(
+            since: Self.now,
+            resumesAt: Self.now.addingTimeInterval(15 * 60),
+            agentCount: 1)
+        let harness = Harness(engine: FakeEngine(state: timed))
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == timed }
+
+        // The clock was set forward: only the engine knows how long the pause has lasted.
+        harness.now = Self.now.addingTimeInterval(3 * 3600)
+        let asked = harness.engine.count("currentState")
+        harness.controller.tick()
+        await Self.settle { harness.engine.count("currentState") > asked }
+        #expect(harness.controller.pauseState == timed)
+
+        // Asked once more, it says the pause is over.
+        harness.engine.state = .running
+        harness.controller.tick()
+        await Self.settle { harness.controller.pauseState == .running }
+        #expect(harness.controller.pauseState == .running)
+        #expect(!harness.engine.calls.contains("resume"))
     }
 }

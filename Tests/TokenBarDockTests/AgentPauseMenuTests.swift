@@ -33,10 +33,16 @@ struct AgentPauseMenuTests {
         var resumed = 0
     }
 
-    static func menu(_ state: AgentPauseState, plan: AgentPausePlan, recorder: Recorder = Recorder()) -> NSMenu {
+    static func menu(
+        _ state: AgentPauseState,
+        plan: AgentPausePlan,
+        unpausable: Int? = 0,
+        recorder: Recorder = Recorder()) -> NSMenu
+    {
         AgentPauseMenu.make(
             state: state,
             plan: plan,
+            unpausable: unpausable,
             now: self.now,
             actions: AgentPauseMenuActions(
                 pause: { recorder.paused.append($0) },
@@ -58,8 +64,8 @@ struct AgentPauseMenuTests {
             Self.target("harbor-fix", cpu: 330, gigabytes: 3),
             Self.target("track-b", cpu: 331, gigabytes: 2.9),
         ])
-        #expect(AgentPauseMenu.header(plan) == "Pause 2 agents · 661% CPU · 5.9 GB")
-        #expect(AgentPauseMenu.header(Self.plan([Self.target(nil, cpu: 4, gigabytes: 0.25)]))
+        #expect(AgentPauseMenu.header(plan, unpausable: 0) == "Pause 2 agents · 661% CPU · 5.9 GB")
+        #expect(AgentPauseMenu.header(Self.plan([Self.target(nil, cpu: 4, gigabytes: 0.25)]), unpausable: 0)
             == "Pause 1 agent · 4% CPU · 256 MB")
     }
 
@@ -129,7 +135,90 @@ struct AgentPauseMenuTests {
         let choices = menu.items.filter { $0.title.hasPrefix("Pause ") && $0.action != nil }
         #expect(!choices.isEmpty)
         #expect(choices.allSatisfy { !$0.isEnabled })
-        #expect(AgentPauseMenu.header(Self.plan([])) == "No Orca agents are running")
+        #expect(AgentPauseMenu.header(Self.plan([]), unpausable: 0) == "No Orca agents are running")
+    }
+
+    static func notes(_ menu: NSMenu) -> [String] {
+        menu.items.compactMap { item in
+            guard let item = item as? SystemStatsReadOnlyItem, case let .note(text, _) = item.content else {
+                return nil
+            }
+            return text
+        }
+    }
+
+    @Test
+    func `agents that cannot be paused are said to be, and none running only when none are`() {
+        // Nothing can be paused, but agents run.
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: 2)).first
+            == "2 agents cannot be paused")
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: 1)).first
+            == "1 agent cannot be paused")
+        // Not known: say what was found, not that nothing runs.
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: nil)).first
+            == "No running agents were found to pause.")
+        #expect(Self.notes(Self.menu(.running, plan: Self.plan([]), unpausable: 0)).first
+            == "No Orca agents are running")
+
+        // Some can and some cannot.
+        let some = Self.plan([Self.target("harbor-fix", cpu: 4, gigabytes: 1)])
+        let notes = Self.notes(Self.menu(.running, plan: some, unpausable: 2))
+        #expect(notes.first == "Pause 1 agent · 4% CPU · 1.0 GB")
+        #expect(notes.contains("2 agents cannot be paused"))
+        for unpausable in [0, nil] {
+            let notes = Self.notes(Self.menu(.running, plan: some, unpausable: unpausable))
+            #expect(!notes.contains { $0.contains("cannot be paused") })
+        }
+    }
+
+    @Test
+    func `agents that cannot be paused are counted from orca's list and its records`() {
+        func agent(_ id: String, _ kind: OrcaAgentKind, _ state: OrcaAgentState) -> OrcaAgent {
+            OrcaAgent(
+                id: id,
+                kind: kind,
+                state: state,
+                since: nil,
+                unread: false,
+                surface: .chat,
+                isOrchestrationWorker: false,
+                workspace: OrcaWorkspaceRef(
+                    displayName: "ws",
+                    projectName: "p",
+                    activationSelector: nil,
+                    isFolderWorkspace: false))
+        }
+        func list(_ agents: [OrcaAgent], _ status: OrcaFeedStatus = .ready) -> OrcaAgentsSnapshot {
+            OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now)
+        }
+        let claude = Self.target("a", cpu: 1, gigabytes: 1)
+        let busy = [
+            agent("1", .claude, .working),
+            agent("2", .claude, .needsAnswer),
+            agent("3", .other, .working),
+            agent("4", .codex, .finished),
+        ]
+        // One Claude agent and the agent of another kind; the finished one is not running.
+        #expect(Self.plan([claude]).unpausableCount(in: list(busy)) == 2)
+        #expect(Self.plan([]).unpausableCount(in: list(busy)) == 3)
+        // Spare targets of one kind (idle agents) never cancel out another kind.
+        #expect(Self.plan([claude, claude, claude]).unpausableCount(in: list(busy)) == 1)
+        #expect(Self.plan([]).unpausableCount(in: list([busy[3]])) == 0)
+
+        // The records see a missing agent that idle ones would hide. The two overlap, so they are not added up.
+        let recorded = AgentPausePlan(targets: [claude, claude], takenAt: Self.now, leftOutCount: 1)
+        #expect(recorded.unpausableCount(in: list(Array(busy.prefix(2)))) == 1)
+        #expect(recorded.unpausableCount(in: list(busy)) == 1)
+
+        // Without a usable list only the records count, and zero is not known to be zero.
+        for snapshot in [nil, list([], .unreachable), list([], .formatChanged)] {
+            #expect(Self.plan([]).unpausableCount(in: snapshot) == nil)
+            #expect(recorded.unpausableCount(in: snapshot) == 1)
+        }
+        #expect(Self.plan([]).unpausableCount(in: list(busy), isHeldOver: true) == nil)
+        #expect(Self.plan([]).unpausableCount(in: list([]), isComplete: false) == nil)
+        #expect(Self.plan([]).unpausableCount(in: list(busy), isComplete: false) == 3)
+        #expect(Self.plan([]).unpausableCount(in: list([], .notRunning)) == 0)
     }
 
     @Test
