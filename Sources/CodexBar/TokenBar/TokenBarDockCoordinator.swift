@@ -657,11 +657,32 @@ struct TokenBarUsageRow {
         // The pace is the regular week's; a model's week standing in for it has none.
         if weeklyModel == nil {
             usage.weekly?.pace = self.details.weeklyPace
+            usage.modelWeek = self.tighterModelWeek(than: weekly)
         }
         usage.credits = self.details.credits
         usage.reportsNoLimits = self.details.reportsNoLimits
         usage.notice = self.details.notice
         return usage
+    }
+
+    /// The model limit with the least left, when that is less than the week has left as drawn.
+    private func tighterModelWeek(than weekly: DockUsageWindow?) -> DockModelLimit? {
+        guard let weekly, let snapshot = self.snapshot else { return nil }
+        var limits: [DockModelLimit] = []
+        if let scoped = snapshot.claudeScopedWeeklyWindow, let window = Self.window(from: scoped.window) {
+            limits.append(DockModelLimit(
+                model: AccountMenuLayoutPlanner.shortLabel(forWindowTitle: scoped.title), window: window))
+        }
+        // Provider-specific by design: only Claude's third window is a model's week; others put a month there.
+        if self.id == UsageProvider.claude.rawValue,
+           let model = ProviderDefaults.metadata[.claude]?.opusLabel,
+           let window = Self.window(from: snapshot.tertiary)
+        {
+            limits.append(DockModelLimit(model: model, window: window))
+        }
+        return limits
+            .min { $0.window.percentLeft < $1.window.percentLeft }
+            .flatMap { $0.window.percentLeft.rounded() < weekly.percentLeft.rounded() ? $0 : nil }
     }
 
     private static func window(from rateWindow: RateWindow?) -> DockUsageWindow? {

@@ -53,6 +53,18 @@ public struct DockUsagePace: Equatable, Sendable {
     }
 }
 
+/// A model's own weekly limit.
+public struct DockModelLimit: Equatable, Sendable {
+    /// The model's name, as written: "Fable".
+    public var model: String
+    public var window: DockUsageWindow
+
+    public init(model: String, window: DockUsageWindow) {
+        self.model = model
+        self.window = window
+    }
+}
+
 /// A credit balance, shown when a provider reports no session or weekly limit. The host formats both amounts.
 public struct DockCreditBalance: Equatable, Sendable {
     /// The amount in full, for hover text and VoiceOver: "1250.5".
@@ -131,6 +143,8 @@ public struct DockProviderUsage: Identifiable {
     public var weeklySpokenName: String?
     /// The model whose week stands in for this row's weekly window, named after it: "weekly (Fable)".
     public var weeklySpokenModel: String?
+    /// A model's weekly limit with less left than the week, named in the hover text and VoiceOver.
+    public var modelWeek: DockModelLimit?
     /// The balance to show while neither window is reported.
     public var credits: DockCreditBalance?
     /// The provider answered and said that it sets no session or weekly limit, so there is no reading to date.
@@ -390,6 +404,11 @@ public enum DockUsageFormatting {
             provider.window(kind).map {
                 self.limitText($0, name: self.limitName(kind, provider: provider, in: snapshot), in: snapshot, now: now)
             }
+        }
+        if let model = provider.modelWeek {
+            let name = DockUsageText.format(
+                "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
+            limits.append(self.limitText(model.window, name: name, in: snapshot, now: now))
         }
         if limits.isEmpty, let credits = provider.credits {
             limits.append(DockUsageText.format("dock_usage_credits_left", credits.amount))

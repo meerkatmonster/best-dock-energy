@@ -4,7 +4,7 @@ import Testing
 @testable import TokenBarDock
 
 /// What the usage panel's hover text and VoiceOver value say beyond the figures: missing limits, missing figures,
-/// and the pace.
+/// the pace, and a tighter model limit.
 @MainActor
 struct DockUsageHoverTextTests {
     static let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -160,5 +160,17 @@ struct DockUsageHoverTextTests {
         #expect(!Self.text(Self.codex(weekly: Self.window(left: 5, resetsIn: Self.day, runsOutIn: -60)))
             .contains("pace"))
         #expect(!Self.text(Self.codex(weekly: Self.window(left: 5, resetsIn: -60, lasts: true))).contains("pace"))
+    }
+
+    // MARK: - Model limit
+
+    @Test
+    func `a tighter model limit joins the list in the same words`() {
+        var claude = Self.codex(session: Self.window(left: 82), weekly: Self.window(left: 60))
+        claude.modelWeek = DockModelLimit(
+            model: "Fable", window: Self.window(left: 5, resetsIn: 2 * Self.day + 3 * Self.hour))
+        #expect(Self.text(claude)
+            .contains("weekly 60% left, weekly (Fable) 5% left (resets in 2 days 3 hr)."))
+        #expect(Self.text(claude, showsUsed: true).contains("weekly (Fable) 95% used"))
     }
 }

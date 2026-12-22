@@ -208,4 +208,43 @@ struct TokenBarUsageDetailsTests {
         #expect(pace(eta: 1800, probability: 0.3) == nil)
         #expect(pace(eta: 3570, probability: nil) == nil)
     }
+
+    // MARK: - Model limits
+
+    private static func scoped(_ model: String, used: Double) -> NamedRateWindow {
+        NamedRateWindow(
+            id: "claude-weekly-scoped-\(model.lowercased())",
+            title: "\(model) only",
+            window: self.window(used: used, minutes: 10080, resetsIn: 2 * self.day),
+            usageKnown: true)
+    }
+
+    private static func modelWeek(
+        _ provider: UsageProvider = .claude,
+        weekUsed: Double? = 50,
+        tertiary: Double? = nil,
+        scoped: [NamedRateWindow] = []) -> DockModelLimit?
+    {
+        let snapshot = self.snapshot(
+            self.window(used: 10, minutes: 300, resetsIn: 3600),
+            weekUsed.map { self.window(used: $0, minutes: 10080, resetsIn: 2 * self.day) },
+            tertiary: tertiary.map { self.window(used: $0, minutes: 10080, resetsIn: 2 * self.day) },
+            extra: scoped)
+        let row = self.row(provider, snapshot, store: self.store())
+        return TokenBarUsageRow.panelSnapshot([row], showsUsed: false, agents: nil).providers.first?.modelWeek
+    }
+
+    @Test
+    func `only a model limit tighter than the week is named, and the tightest of several`() {
+        let tight = Self.modelWeek(scoped: [Self.scoped("Fable", used: 88), Self.scoped("Sketch", used: 60)])
+        #expect(tight?.model == "Fable")
+        #expect(tight?.window.percentLeft == 12)
+        #expect(Self.modelWeek(scoped: [Self.scoped("Fable", used: 50.2)]) == nil)
+        #expect(Self.modelWeek(scoped: [Self.scoped("Fable", used: 20)]) == nil)
+        #expect(Self.modelWeek(tertiary: 90, scoped: [Self.scoped("Fable", used: 88)])?.model == "Sonnet")
+        // Without a week there is nothing to compare with.
+        #expect(Self.modelWeek(weekUsed: nil, scoped: [Self.scoped("Fable", used: 88)]) == nil)
+        // Another provider's third window can be a month.
+        #expect(Self.modelWeek(.codex, tertiary: 90) == nil)
+    }
 }
