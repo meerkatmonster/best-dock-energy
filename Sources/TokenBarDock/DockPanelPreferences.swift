@@ -229,6 +229,13 @@ public struct DockPanelPreferences: Equatable, Sendable {
         self.usagePlacement == .dockLeading ? .dockTrailing : .dockLeading
     }
 
+    /// The user dropped the widget strip at `placement`. At the usage panel's end of the Dock the two swap, as they do
+    /// when the usage panel is dropped at the strip's.
+    public mutating func placeWidgets(at placement: DockPanelPlacement) {
+        guard !placement.isFree, placement == self.usagePlacement else { return }
+        self.usagePlacement = placement == .dockLeading ? .dockTrailing : .dockLeading
+    }
+
     public var usageConfiguration: DockPanelConfiguration {
         DockPanelConfiguration(
             widthInTiles: self.usageWidthInTiles,

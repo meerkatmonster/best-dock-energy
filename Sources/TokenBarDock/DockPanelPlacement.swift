@@ -197,7 +197,13 @@ public enum DockPanelPlacementResolver {
         self.placement(forDraggedFrame: frame, length: geometry.metrics.length(tiles: tiles), geometry: geometry)
     }
 
-    public static func placement(forDraggedFrame frame: CGRect, length: CGFloat, geometry: DockGeometry)
+    /// - Parameter shortensTo: The length the panel can shorten to, for one that fits itself to the room at the Dock's
+    ///   end it is dropped at. Nil for a panel that needs all of `length` there.
+    public static func placement(
+        forDraggedFrame frame: CGRect,
+        length: CGFloat,
+        shortensTo minimum: CGFloat? = nil,
+        geometry: DockGeometry)
         -> DockPanelPlacement
     {
         let edge = geometry.preferences.edge
@@ -206,11 +212,14 @@ public enum DockPanelPlacementResolver {
         let origin = edge.isHorizontal ? frame.minX : frame.minY
 
         for candidate in [DockPanelPlacement.dockLeading, .dockTrailing] {
-            guard let snapped = self.dockEndOrigin(for: candidate, size: size, geometry: geometry),
-                  range.contains(snapped),
-                  abs(snapped - origin) <= self.snapDistance
-            else { continue }
-            return candidate
+            guard let snapped = self.dockEndOrigin(for: candidate, size: size, geometry: geometry) else { continue }
+            let room = self.availableLength(placement: candidate, geometry: geometry) ?? 0
+            guard range.contains(snapped) || minimum.map({ $0 <= room }) == true else { continue }
+            // At an end too short for it as it is, the corner is as close as it can be dragged.
+            let reachable = min(range.upperBound, max(range.lowerBound, snapped))
+            if abs(reachable - origin) <= self.snapDistance {
+                return candidate
+            }
         }
 
         let span = range.upperBound - range.lowerBound

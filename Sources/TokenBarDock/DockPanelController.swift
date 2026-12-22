@@ -757,6 +757,12 @@ public final class DockPanelController {
         return true
     }
 
+    /// The strip with only its first widget. Nil for the usage panel.
+    private func shortestWidgetLength(geometry: DockGeometry) -> CGFloat? {
+        guard let first = self.laidOutWidgetKinds.first else { return nil }
+        return DockWidgetLayout.length(for: [first], metrics: geometry.metrics, edge: geometry.preferences.edge)
+    }
+
     private static let animationDuration: TimeInterval = 0.2
 
     private var isAnimating: Bool {
@@ -959,6 +965,7 @@ public final class DockPanelController {
         let placement = DockPanelPlacementResolver.placement(
             forDraggedFrame: self.panel.frame,
             length: self.currentLength,
+            shortensTo: self.shortestWidgetLength(geometry: geometry),
             geometry: geometry)
         if placement == self.configuration.placement {
             self.relayout(animated: true)

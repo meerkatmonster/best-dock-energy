@@ -105,6 +105,9 @@ final class TokenBarDockCoordinator {
         self.statsPanel.onClick = { [weak self] in
             self?.presentWidgetsMenu()
         }
+        self.statsPanel.onPlacementChanged = { [weak self] placement in
+            self?.update { $0.placeWidgets(at: placement) }
+        }
         self.statsPanel.menuProvider = { [weak self] in
             self?.makeContextMenu(for: .widgets)
         }
