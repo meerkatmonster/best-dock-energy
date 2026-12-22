@@ -453,7 +453,9 @@ Hooks in upstream files, to re-check after every upstream merge:
   - `CostUsagePricing.swift`: GPT-5.6 Sol's price after its promotion, the promotion as a dated period in
     `codexHistoricalPricing` (now a list per model), and GPT-6 Sol's Fast rate. `codexBuiltInPricingFingerprint` still
     lists these two as CodexBar 0.87.0 does, and `CodexParserHash` stays its value too: both apps share the saved
-    costs, and a difference would make each read all history again after the other's refresh.
+    costs, and a difference would make each read all history again after the other's refresh. Codex's own logs are
+    priced when they are read, so their figures are right either way. Pi and OMP costs are saved as amounts: they keep
+    the price of whichever app saved them until the next price-list change or upstream merge.
   - `ModelsDevPricing.swift`: `ModelsDevCacheMemo.store` reuses an equal catalog it already holds.
   - `CodexbarApp.swift`: the last line of `applicationWillTerminate` writes the held memos.
   - Upstream's 347fc425c (lower peak memory for Claude cost refreshes) is cherry-picked ahead of the merge that will

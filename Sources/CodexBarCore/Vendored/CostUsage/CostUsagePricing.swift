@@ -203,7 +203,9 @@ enum CostUsagePricing {
         for model in self.codex.keys.sorted() {
             // Token Bar: official CodexBar 0.87.0 keeps its costs in the same files. A different fingerprint would make
             // each app read all history again after the other's refresh. So the two prices corrected since are listed
-            // here as 0.87.0 has them; reports are priced when they are read. Drop this with the next upstream merge.
+            // here as 0.87.0 has them. Codex's own logs are priced when they are read, so they show the right cost. Pi
+            // and OMP costs are saved, and keep the price of whichever app saved them until the price list changes.
+            // Drop this with the next upstream merge.
             let released = model == "gpt-5.6-sol" ? self.codexSolPromotionPricing : self.codex[model]
             let isFastUnpricedInRelease = model == "gpt-6-sol"
             guard let pricing = released else { continue }
