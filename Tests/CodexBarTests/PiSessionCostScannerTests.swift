@@ -770,7 +770,7 @@ extension PiSessionCostScannerTests {
         let historical = scenario == "codex-historical"
         let codex = scenario.hasPrefix("codex-")
         let provider: UsageProvider = codex ? .codex : .claude
-        let day = try env.makeLocalNoon(year: 2026, month: scenario == "codex-current" ? 9 : 7, day: 10)
+        let day = try env.makeLocalNoon(year: 2026, month: scenario == "codex-current" ? 12 : 7, day: 10)
         let model = codex ? "gpt-5.6-sol" : scenario == "vendor" ? "deepseek-v4-flash" : "claude-fable-5"
         func assistant(at timestamp: Date) -> [String: Any] {
             self.assistant(
