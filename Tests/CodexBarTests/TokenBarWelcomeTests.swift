@@ -74,13 +74,17 @@ struct TokenBarWelcomeTests {
     }
 
     @Test
-    func `notifications are asked for when an alert is turned on, not at launch`() async {
+    func `notifications are asked for when an alert is turned on, not at launch`() async throws {
         let settings = testSettingsStore(suiteName: "TokenBarWelcomeTests-notifications")
         settings.quotaWarningNotificationsEnabled = true
         settings.limitResetNotificationsEnabled = false
+        let suite = "TokenBarWelcomeTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let dockSettings = TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true })
         var requests = 0
         let follower = TokenBarNotificationRequest()
-        follower.follow(settings) { requests += 1 }
+        follower.follow(settings, dockSettings: dockSettings) { requests += 1 }
         await Self.settle()
         #expect(requests == 0)
 
@@ -96,5 +100,22 @@ struct TokenBarWelcomeTests {
         settings.quotaWarningNotificationsEnabled = true
         await Self.settle()
         #expect(requests == 2)
+        // The alert for a long Orca wait lives in the Dock settings.
+        dockSettings.notifiesLongOrcaWaits = true
+        await Self.settle()
+        #expect(requests == 3)
+        dockSettings.notifiesLongOrcaWaits = false
+        dockSettings.highlightsOrcaAttention.toggle()
+        await Self.settle()
+        #expect(requests == 3)
+
+        // On at launch, it asks for nothing.
+        dockSettings.notifiesLongOrcaWaits = true
+        await Self.settle()
+        var laterRequests = 0
+        let later = TokenBarNotificationRequest()
+        later.follow(settings, dockSettings: dockSettings) { laterRequests += 1 }
+        await Self.settle()
+        #expect(laterRequests == 0)
     }
 }
