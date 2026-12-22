@@ -1410,12 +1410,13 @@ Pausing freezes the process trees of Orca's verified agents (SIGSTOP), so they s
 them on resume (SIGCONT). Open it from the pause glyph in the AGENTS header, from the Agents menu, from a panel's
 right-click menu (the usage panel's), or with VoiceOver's "Pause agents…" action.
 
-**The pause menu is the confirmation.** It opens at once: it shows the last measured plan, or "Checking agents…"
-until the first one arrives a second or so later, and fills itself in while open (measuring takes about 1.3 s, for
+**The pause menu is the confirmation.** It opens at once: it shows the last measured plan, or "Checking agents…" until
+the first one arrives a second or so later, and fills itself in while open (measuring takes about 1.3 s, for
 code-signature checks and a half-second CPU sample, and never runs on the main thread; Best Dock Energy also measures
 ahead when the pointer reaches the AGENTS section or the Agents menu opens). It lists what it would freeze, busiest
-first, with CPU and memory, and warns when some agents look mid-reply. Then it offers **Pause Until I Resume** (the
-default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
+first, with CPU and memory, says how many running agents it cannot pause (agents of another kind, on another host, or
+whose signature does not check out), and warns when some agents look mid-reply. Then it offers **Pause Until I
+Resume** (the default), then 15, 45 and 90 minutes. Nothing resumes on its own unless you picked a time.
 
 **While paused** the AGENTS section shows PAUSED with the elapsed time (or the time left, as "31m left") and a
 Resume control that resumes at once. A deliberate pause is drawn without warning colours. After 45 minutes of an
@@ -1492,11 +1493,15 @@ The engine (`AgentPauseEngine`, in `Sources/TokenBarDock/AgentPause*.swift`, `Ag
 never by name:
 
 - **Chat agents:** a live record in `~/Library/Application Support/orca/provider-processes/*.json` whose start time
-  matches the kernel's to the microsecond, an executable under `orca/agent-runtimes/claude/` or `codex/` signed by
-  Anthropic's or OpenAI's Developer ID team, an Orca-signed parent, and the record's owner (the Orca app) above it.
-- **Terminal agents:** the same runtime check, running in a system shell under `/usr/bin/login` under an
+  matches the kernel's to the microsecond, running code that carries Claude Code's or Codex's signing identifier and
+  its maker's Developer ID team (`AgentRuntime`), an Orca-signed parent, and the record's owner (the Orca app) above it.
+- **Terminal agents:** the same signature check, running in a system shell under `/usr/bin/login` under an
   Orca-signed process. The shell is paused too (stopped first, resumed last) only while the agent is its terminal's
   foreground job; otherwise only the agent's own subtree is paused.
+- **Where the agent is installed does not matter.** Orca starts your own copy when there is one (`~/.local/bin/claude`,
+  Homebrew) and otherwise its managed one, and the maker signs both alike. A path, a name or a signature alone never
+  selects a process. Signatures are the slow part, so they are checked last, and only for processes that a record or an
+  Orca-style terminal points at.
 - Each agent's descendants are included. Never included: pid 1, Best Dock Energy and its ancestors (a tree containing
   them is skipped whole), other users' processes, processes already stopped by job control, and anything inside
   Orca's app bundle (helpers, renderers, the daemon, the provider watcher) with everything below it.

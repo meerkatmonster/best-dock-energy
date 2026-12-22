@@ -90,7 +90,7 @@ final class FakeProcessTable: AgentProcessInspecting, @unchecked Sendable {
         self.lock.withLock { self.table[pid]?.ppid = parent }
     }
 
-    func setPath(_ pid: Int32, _ path: String) {
+    func setPath(_ pid: Int32, _ path: String?) {
         self.lock.withLock { self.paths[pid] = path }
     }
 
@@ -170,9 +170,12 @@ final class RecordingSignals: PauseSignalSending, @unchecked Sendable {
 /// Answers signature checks from a fixed table of pid → satisfied requirements.
 struct FakeVerifier: AgentCodeVerifying {
     var trusted: [Int32: Set<AgentCodeRequirement>]
+    /// Told about every check, for counting them.
+    var onCheck: (@Sendable (Int32, AgentCodeRequirement) -> Void)?
 
     func process(_ identity: ProcessIdentity, satisfies requirement: AgentCodeRequirement) -> Bool {
-        self.trusted[identity.pid]?.contains(requirement) ?? false
+        self.onCheck?(identity.pid, requirement)
+        return self.trusted[identity.pid]?.contains(requirement) ?? false
     }
 }
 
@@ -287,8 +290,13 @@ struct OrcaFixture {
     static let orcaAppRequirement = AgentCodeRequirement.developerID(
         team: "6CX3WHS9HZ",
         identifier: "com.stablyai.orca")
-    static let claudeRequirement = AgentCodeRequirement.developerID(team: "Q6L2SF6YDW", identifier: nil)
-    static let codexRequirement = AgentCodeRequirement.developerID(team: "2DC432GLL2", identifier: nil)
+    static let claudeRequirement = AgentCodeRequirement.developerID(
+        team: "Q6L2SF6YDW",
+        identifier: "com.anthropic.claude-code")
+    static let codexRequirement = AgentCodeRequirement.developerID(team: "2DC432GLL2", identifier: "codex")
+    /// Where the makers' own installers put an agent, which Orca starts in place of its managed copy.
+    static let userClaude = "/Users/fixture-user/.local/share/claude/versions/9.9.9"
+    static let userCodex = "/opt/homebrew/lib/node_modules/@openai/codex/vendor/codex"
 
     let table = FakeProcessTable()
     var trusted: [Int32: Set<AgentCodeRequirement>] = [:]

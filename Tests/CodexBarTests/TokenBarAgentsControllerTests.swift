@@ -1566,3 +1566,50 @@ extension TokenBarAgentsControllerTests {
         #expect(harness.engine.count("plan") == 2)
     }
 }
+
+// MARK: - Agents a pause leaves out
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `the pause menu says how many running agents it cannot pause`() async {
+        // The plan has one Claude agent; Orca lists two Codex agents at work and one that finished.
+        let harness = Harness()
+        harness.panel.keepsMenusOpen = true
+        harness.controller.start()
+        harness.feed.send(Self.snapshot([
+            Self.agent("a", .working), Self.agent("b", .needsAnswer), Self.agent("c", .finished),
+        ]))
+        harness.controller.handleClick(.pauseButton)
+        let menu = harness.panel.menus.first
+        await Self.settle { menu.map(Self.lines)?.first?.hasPrefix("Pause 1 agent") == true }
+        #expect(menu.map(Self.lines)?.contains("2 agents cannot be paused") == true)
+        harness.panel.close(menu)
+
+        // One that ended while the plan was measured was never left out.
+        harness.controller.prefetchPlan(maximumAge: -1)
+        harness.feed.send(Self.snapshot([Self.agent("a", .working), Self.agent("b", .finished)]))
+        await Self.settle { harness.controller.planUnpausable == 1 }
+        #expect(harness.controller.planUnpausable == 1)
+    }
+
+    @Test
+    func `the pause menu says no agents run only when orca says so`() async {
+        let harness = Harness(engine: FakeEngine(plan: AgentPausePlan(targets: [], takenAt: Self.now)))
+        harness.controller.start()
+        func header() async -> String? {
+            let plans = harness.engine.count("plan")
+            harness.controller.prefetchPlan(maximumAge: -1)
+            await Self.settle { harness.engine.count("plan") > plans && !harness.controller.isMeasuringPlan }
+            harness.controller.handleClick(.pauseButton)
+            return harness.panel.menus.last.map(Self.lines)?.first
+        }
+        // No reading yet.
+        #expect(await header() == "No running agents were found to pause.")
+        harness.feed.send(Self.snapshot([Self.agent("a", .working)]))
+        #expect(await header() == "1 agent cannot be paused")
+        harness.feed.send(Self.snapshot([]))
+        #expect(await header() == "No Orca agents are running")
+        harness.feed.send(Self.snapshot([], status: .unreachable))
+        #expect(await header() == "No running agents were found to pause.")
+    }
+}

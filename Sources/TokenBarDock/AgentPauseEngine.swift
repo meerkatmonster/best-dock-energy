@@ -223,7 +223,7 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     // MARK: AgentPausing
 
     public func plan() async -> AgentPausePlan {
-        let trees = self.currentTrees()
+        let (trees, leftOut) = self.currentSelection()
         let members = trees.flatMap(\.members).map(\.process)
         var before: [ProcessIdentity: AgentProcessUsage] = [:]
         for process in members {
@@ -264,7 +264,7 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         .sorted { lhs, rhs in
             lhs.cpuPercent != rhs.cpuPercent ? lhs.cpuPercent > rhs.cpuPercent : lhs.id < rhs.id
         }
-        return AgentPausePlan(targets: targets, takenAt: self.clock.now())
+        return AgentPausePlan(targets: targets, takenAt: self.clock.now(), leftOutCount: leftOut)
     }
 
     public func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
@@ -698,13 +698,20 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     }
 
     private func currentTrees() -> [AgentTree] {
+        self.currentSelection().trees
+    }
+
+    /// What a pause would freeze now, and how many agents Orca has on record that no tree covers.
+    private func currentSelection() -> (trees: [AgentTree], leftOut: Int) {
         let snapshot = AgentProcessSnapshot(self.inspector.processes() ?? [])
         let leaders = self.finder.leaders(in: snapshot, inspector: self.inspector)
-        return AgentTreeBuilder.trees(
+        let trees = AgentTreeBuilder.trees(
             leaders: leaders,
             snapshot: snapshot,
             inspector: self.inspector,
             guard: AgentPauseGuard.current(snapshot: snapshot, selfPID: self.selfPID))
+        let covered = Set(trees.flatMap(\.members).map(\.process.identity))
+        return (trees, self.finder.recordedAgents(in: snapshot).subtracting(covered).count)
     }
 
     /// Restores the state from the journal at the first call after launch, and takes the pause over. Retried on the

@@ -255,6 +255,20 @@
       <string>暫停 %d 小時</string>
     </dict>
   </dict>
+  <key>dock_agents_pause_unpausable</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>other</key>
+      <string>%d 個代理無法暫停</string>
+    </dict>
+  </dict>
   <key>dock_agents_mid_reply</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

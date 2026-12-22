@@ -139,10 +139,13 @@ final class TokenBarAgentsController {
     private var engineStatesTask: Task<Void, Never>?
     /// The last measured plan. The pause menu opens with it at once and acts on the newest one.
     private(set) var plan: AgentPausePlan?
+    /// How many agents `plan` cannot freeze, by Orca's lists around the time it was measured; nil when not known.
+    private(set) var planUnpausable: Int?
     private var planTask: Task<Void, Never>?
     /// The pause menu while it is open, so a newer plan can fill it in.
     private var pauseMenu: NSMenu?
     private var pauseMenuShowsPlan: AgentPausePlan?
+    private var pauseMenuShowsUnpausable: Int?
     /// Clears `pauseMenu` when AppKit closes the menu.
     private var pauseMenuObserver: MenuCloseObserver?
     /// The Agents menu while it is open, so newer readings can reach it.
@@ -579,10 +582,12 @@ final class TokenBarAgentsController {
         let menu = AgentPauseMenu.make(
             state: self.pauseState,
             plan: plan,
+            unpausable: self.planUnpausable,
             now: self.now(),
             unavailableReason: self.canPause ? nil : DockAgentsText.string("dock_agents_pause_no_helper"),
             actions: self.pauseMenuActions)
         self.pauseMenu = menu
+        self.pauseMenuShowsUnpausable = self.planUnpausable
         self.pauseMenuShowsPlan = plan
         let observer = MenuCloseObserver { [weak self, weak menu] in
             guard let self, self.pauseMenu === menu else { return }
@@ -600,6 +605,7 @@ final class TokenBarAgentsController {
     private func pauseMenuClosed() {
         self.pauseMenu = nil
         self.pauseMenuShowsPlan = nil
+        self.pauseMenuShowsUnpausable = nil
         self.pauseMenuObserver = nil
     }
 
@@ -609,11 +615,17 @@ final class TokenBarAgentsController {
         guard self.isStarted, self.pauseState == .running, self.planTask == nil else { return }
         if let plan = self.plan, self.now().timeIntervalSince(plan.takenAt) < maximumAge { return }
         let engine = self.engine
+        let before = self.unpausableCounter
         self.planTask = Task { @MainActor [weak self] in
             let plan = await engine.plan()
             guard let self, !Task.isCancelled else { return }
             self.planTask = nil
             self.plan = plan
+            // An agent that started or ended while the plan was measured is in only one of the two readings; one that
+            // cannot be paused is in both.
+            self.planUnpausable = before(plan).flatMap { first in
+                self.unpausableCounter(plan).map { min(first, $0) }
+            }
             self.refreshOpenPauseMenu()
             if let menu = self.agentsMenu {
                 self.agentsMenuUsage = .measured(plan)
@@ -628,7 +640,7 @@ final class TokenBarAgentsController {
         guard let menu = self.pauseMenu else { return }
         let plan = self.pauseState == .running ? self.plan : nil
         if let plan, let shown = self.pauseMenuShowsPlan, shown.targets.map(\.id) == plan.targets.map(\.id),
-           shown.midTurnCount == plan.midTurnCount
+           shown.midTurnCount == plan.midTurnCount, self.pauseMenuShowsUnpausable == self.planUnpausable
         {
             return
         }
@@ -636,22 +648,12 @@ final class TokenBarAgentsController {
             menu,
             state: self.pauseState,
             plan: plan,
+            unpausable: self.planUnpausable,
             now: self.now(),
             unavailableReason: self.canPause ? nil : DockAgentsText.string("dock_agents_pause_no_helper"),
             actions: self.pauseMenuActions)
         self.pauseMenuShowsPlan = plan
-    }
-
-    private var pauseMenuActions: AgentPauseMenuActions {
-        AgentPauseMenuActions(
-            pause: { [weak self] duration in
-                // The newest plan, which may have arrived after the menu opened.
-                guard let self, let plan = self.plan else { return }
-                self.pause(plan, duration: duration)
-            },
-            resume: { [weak self] in
-                self?.resumeAll()
-            })
+        self.pauseMenuShowsUnpausable = self.planUnpausable
     }
 
     // MARK: - Pausing
@@ -730,6 +732,7 @@ final class TokenBarAgentsController {
         if state != .running {
             // What was measured before a pause says nothing about what runs after it.
             self.plan = nil
+            self.planUnpausable = nil
             self.planTask?.cancel()
             self.planTask = nil
         }
@@ -1080,6 +1083,35 @@ final class TokenBarAgentsController {
                 finish(nil)
             }
         }
+    }
+}
+
+// MARK: - Pause menu contents
+
+extension TokenBarAgentsController {
+    var isMeasuringPlan: Bool {
+        self.planTask != nil
+    }
+
+    /// Counts what a plan leaves out against Orca's list as it stands now.
+    private var unpausableCounter: (AgentPausePlan) -> Int? {
+        let snapshot = self.snapshot
+        let reading = self.reading
+        return { plan in
+            plan.unpausableCount(in: snapshot, isHeldOver: reading.isHeldOver, isComplete: reading.gap == nil)
+        }
+    }
+
+    private var pauseMenuActions: AgentPauseMenuActions {
+        AgentPauseMenuActions(
+            pause: { [weak self] duration in
+                // The newest plan, which may have arrived after the menu opened.
+                guard let self, let plan = self.plan else { return }
+                self.pause(plan, duration: duration)
+            },
+            resume: { [weak self] in
+                self?.resumeAll()
+            })
     }
 }
 

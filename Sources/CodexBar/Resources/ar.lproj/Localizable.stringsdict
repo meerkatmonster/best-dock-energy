@@ -415,6 +415,28 @@
       <string>إيقاف لمدة %d ساعة</string>
     </dict>
   </dict>
+  <key>dock_agents_pause_unpausable</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>لا يمكن إيقاف وكيل واحد</string>
+      <key>two</key>
+      <string>لا يمكن إيقاف وكيلين</string>
+      <key>few</key>
+      <string>لا يمكن إيقاف %d وكلاء</string>
+      <key>many</key>
+      <string>لا يمكن إيقاف %d وكيلًا</string>
+      <key>other</key>
+      <string>لا يمكن إيقاف %d وكيل</string>
+    </dict>
+  </dict>
   <key>dock_agents_mid_reply</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

@@ -65,10 +65,13 @@ public struct AgentPauseTarget: Sendable, Equatable, Identifiable {
 public struct AgentPausePlan: Sendable, Equatable {
     public var targets: [AgentPauseTarget]
     public var takenAt: Date
+    /// Live agents Orca keeps a record of that no target covers, because something about them could not be verified.
+    public var leftOutCount: Int
 
-    public init(targets: [AgentPauseTarget], takenAt: Date) {
+    public init(targets: [AgentPauseTarget], takenAt: Date, leftOutCount: Int = 0) {
         self.targets = targets
         self.takenAt = takenAt
+        self.leftOutCount = leftOutCount
     }
 
     public var totalCPUPercent: Double {
@@ -82,6 +85,40 @@ public struct AgentPausePlan: Sendable, Equatable {
     /// Targets that look mid-turn (see `AgentPauseTarget.isMidTurn`).
     public var midTurnCount: Int {
         self.targets.count(where: \.isMidTurn)
+    }
+
+    /// How many agents a pause would leave running, or nil when that is not known. Never more than there are.
+    ///
+    /// Two counts, neither of which sees everything: `leftOutCount`, and the active agents in Orca's list beyond the
+    /// targets of their kind. The second also covers agents Orca runs elsewhere and kinds this app cannot pause, but
+    /// idle agents are targets too and can hide a missing one, so it is a lower bound. They overlap, so the larger is
+    /// taken, not the sum.
+    /// - Parameters:
+    ///   - snapshot: Orca's list, read at about the time of the plan.
+    ///   - isHeldOver: the list is an older one, kept because Orca did not answer.
+    ///   - isComplete: Orca left nothing out of the list.
+    public func unpausableCount(
+        in snapshot: OrcaAgentsSnapshot?,
+        isHeldOver: Bool = false,
+        isComplete: Bool = true)
+        -> Int?
+    {
+        // Zero from a source that does not see everything is not known to be zero.
+        let recorded = self.leftOutCount > 0 ? self.leftOutCount : nil
+        guard let snapshot else { return recorded }
+        switch snapshot.status {
+        case .notRunning, .notInstalled:
+            return self.leftOutCount
+        case .formatChanged, .unreachable:
+            return recorded
+        case .ready:
+            guard !isHeldOver else { return recorded }
+        }
+        let active = Dictionary(grouping: snapshot.agents.filter(\.state.isActive), by: \.kind).mapValues(\.count)
+        let targets = Dictionary(grouping: self.targets, by: \.kind).mapValues(\.count)
+        let missing = active.reduce(0) { $0 + max(0, $1.value - (targets[$1.key] ?? 0)) }
+        let count = max(self.leftOutCount, missing)
+        return count > 0 || isComplete ? count : nil
     }
 }
 

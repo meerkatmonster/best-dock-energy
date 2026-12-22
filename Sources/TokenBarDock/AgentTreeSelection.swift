@@ -11,15 +11,22 @@ import TokenBarPauseKit
 // A chat leader is verified when all of these hold:
 // - Orca's own record of it in `provider-processes/*.json` is from this boot and names its pid with the kernel's
 //   start time, to the microsecond;
-// - its executable is under `agent-runtimes/<runtime>/` and its running code is signed by that runtime's team;
+// - its running code is signed by a known agent's maker, with that agent's signing identifier (`AgentRuntime`);
 // - its parent is signed by Orca's team, and the record's owner is a live Orca app process (identifier and team)
 //   above it.
 //
-// A terminal leader is verified when its executable and signature pass the same runtime check, and it runs in a system
-// shell, under `/usr/bin/login`, under a process signed by Orca's team. Its shell is paused with it (first to stop,
+// A terminal leader is verified when its signature passes the same check, and it runs in a system shell, under
+// `/usr/bin/login`, under a process signed by Orca's team. Its shell is paused with it (first to stop,
 // last to resume) only while the agent is the terminal's foreground job: then the shell is just waiting for it, and
 // stopping the agent alone would let job control take the terminal back. When the agent runs in the background the
 // shell may be busy with the user's own work, so only the agent's subtree is paused.
+//
+// Where an agent is installed says nothing either way: Orca starts the user's own copy when there is one
+// (`~/.local/bin/claude`, Homebrew) and otherwise its managed copy, and the maker signs both alike. A path, a name or
+// a signature alone never selects anything.
+//
+// Signature checks are the slow part, so they come last: only a process that Orca's record or an Orca-style terminal
+// already points at is checked, never the rest of the process table.
 //
 // Processes already stopped (by the user's job control, for example) are never selected, so a resume never starts
 // them. At stop time every process is checked again: its identity, its parent, its executable (outside the excluded
@@ -32,10 +39,15 @@ import TokenBarPauseKit
 /// An agent runtime the allowlist trusts.
 struct AgentRuntime: Sendable, Equatable {
     var kind: OrcaAgentKind
-    /// The folder under `agent-runtimes`.
-    var folder: String
     /// The Developer ID team that signs it.
     var team: String
+    /// The signing identifier its maker gives it. The team alone would also admit the maker's other programs.
+    var identifier: String
+
+    /// What the running process's signature must satisfy.
+    var requirement: AgentCodeRequirement {
+        .developerID(team: self.team, identifier: self.identifier)
+    }
 }
 
 struct AgentPauseAllowlist: Sendable, Equatable {
@@ -54,28 +66,17 @@ struct AgentPauseAllowlist: Sendable, Equatable {
             orcaTeam: "6CX3WHS9HZ",
             orcaIdentifier: "com.stablyai.orca",
             runtimes: [
-                // Provider-specific by design: each runtime is matched by its maker's signing team.
-                AgentRuntime(kind: .claude, folder: "claude", team: "Q6L2SF6YDW"),
-                AgentRuntime(kind: .codex, folder: "codex", team: "2DC432GLL2"),
+                // Provider-specific by design: each runtime is matched by its maker's team and signing identifier.
+                AgentRuntime(kind: .claude, team: "Q6L2SF6YDW", identifier: "com.anthropic.claude-code"),
+                AgentRuntime(kind: .codex, team: "2DC432GLL2", identifier: "codex"),
             ],
             shells: ["/bin/zsh", "/bin/bash", "/bin/sh", "/bin/dash", "/bin/ksh", "/bin/tcsh", "/bin/csh"],
             loginPath: "/usr/bin/login",
             includeTerminalAgents: true)
     }
 
-    var runtimesDirectory: String {
-        self.orcaDataDirectory.appendingPathComponent("agent-runtimes", isDirectory: true).path
-    }
-
     var providerProcessesDirectory: URL {
         self.orcaDataDirectory.appendingPathComponent("provider-processes", isDirectory: true)
-    }
-
-    func runtime(forExecutable path: String) -> AgentRuntime? {
-        let base = self.runtimesDirectory.hasSuffix("/") ? self.runtimesDirectory : self.runtimesDirectory + "/"
-        guard path.hasPrefix(base), !path.contains("/../") else { return nil }
-        let folder = path.dropFirst(base.count).split(separator: "/", maxSplits: 1).first.map(String.init)
-        return self.runtimes.first { $0.folder == folder }
     }
 }
 
@@ -99,10 +100,14 @@ protocol AgentLeaderFinding: Sendable {
     func leaders(in snapshot: AgentProcessSnapshot, inspector: any AgentProcessInspecting) -> [AgentLeader]
     /// Checks again, right before the leader is stopped, that its running image is still the verified agent.
     func reverify(_ leader: AgentLeader, inspector: any AgentProcessInspecting) -> Bool
+    /// The live processes Orca itself recorded as agents, verified or not, so a plan can say how many it leaves out.
+    func recordedAgents(in snapshot: AgentProcessSnapshot) -> Set<ProcessIdentity>
 }
 
 extension AgentLeaderFinding {
     func reverify(_ leader: AgentLeader, inspector: any AgentProcessInspecting) -> Bool { true }
+
+    func recordedAgents(in snapshot: AgentProcessSnapshot) -> Set<ProcessIdentity> { [] }
 }
 
 // MARK: - Orca's provider records
@@ -175,79 +180,133 @@ struct OrcaAgentLeaderFinder: AgentLeaderFinding {
 
     func leaders(in snapshot: AgentProcessSnapshot, inspector: any AgentProcessInspecting) -> [AgentLeader] {
         guard let bootID = self.bootID() else { return [] }
-        let records = self.records(self.allowlist.providerProcessesDirectory, bootID).filter { $0.bootID == bootID }
-        let recordsByLeader = Dictionary(records.map { ($0.leader, $0) }, uniquingKeysWith: { first, _ in first })
-        var paths: [Int32: String?] = [:]
-        func path(_ pid: Int32) -> String? {
-            if let cached = paths[pid] { return cached }
-            let value = inspector.executablePath(pid)
-            paths[pid] = value
-            return value
-        }
-        let orcaTeam = AgentCodeRequirement.developerID(team: self.allowlist.orcaTeam, identifier: nil)
-        let orcaApp = AgentCodeRequirement.developerID(
-            team: self.allowlist.orcaTeam,
-            identifier: self.allowlist.orcaIdentifier)
-
+        let recordsByLeader = self.recordsByLeader(bootID)
+        var paths = PathCache(inspector: inspector)
         var leaders: [AgentLeader] = []
-        for process in snapshot.byPID.values.sorted(by: { $0.pid < $1.pid }) {
-            guard process.pid > 1, let executable = path(process.pid),
-                  let runtime = self.allowlist.runtime(forExecutable: executable),
-                  self.verifier.process(
-                      process.identity,
-                      satisfies: .developerID(team: runtime.team, identifier: nil)),
-                  let parent = snapshot.parent(of: process)
-            else { continue }
-
-            if let record = recordsByLeader[process.identity] {
-                // Chat agent: Orca's record, an Orca-signed parent, and the record's owner above it.
-                guard record.leaderParent == process.ppid,
-                      self.verifier.process(parent.identity, satisfies: orcaTeam),
-                      let owner = snapshot.process(record.owner.pid), owner.startTime == record.owner.startTime,
-                      snapshot.ancestors(of: process.pid).contains(owner),
-                      self.verifier.process(owner.identity, satisfies: orcaApp),
-                      let bundle = Self.appBundlePrefix(path(owner.pid))
-                else { continue }
-                leaders.append(AgentLeader(
-                    leader: process,
-                    shell: nil,
-                    kind: runtime.kind,
-                    isTerminal: false,
-                    excludedPathPrefixes: [bundle]))
-                continue
+        for process in snapshot.byPID.values.sorted(by: { $0.pid < $1.pid }) where process.pid > 1 {
+            guard let parent = snapshot.parent(of: process) else { continue }
+            let leader = if let record = recordsByLeader[process.identity] {
+                self.chatLeader(process, parent: parent, record: record, in: snapshot, paths: &paths)
+            } else {
+                self.terminalLeader(process, shell: parent, in: snapshot, paths: &paths)
             }
-
-            // Terminal agent: system shell, under login, under an Orca-signed process.
-            guard self.allowlist.includeTerminalAgents, !parent.isStopped,
-                  let shellPath = path(parent.pid), self.allowlist.shells.contains(shellPath),
-                  self.verifier.process(parent.identity, satisfies: .apple),
-                  let login = snapshot.parent(of: parent), path(login.pid) == self.allowlist.loginPath,
-                  self.verifier.process(login.identity, satisfies: .apple),
-                  let host = snapshot.parent(of: login), host.pid > 1,
-                  self.verifier.process(host.identity, satisfies: orcaTeam),
-                  let bundle = Self.appBundlePrefix(path(host.pid))
-            else { continue }
-            // The shell is paused only while the agent is its terminal's foreground job.
-            let foreground = process.terminalForegroundGroup
-            let isForeground = foreground > 0 && process.pgid == foreground
-                && parent.terminalForegroundGroup == foreground
-            leaders.append(AgentLeader(
-                leader: process,
-                shell: isForeground ? parent : nil,
-                kind: runtime.kind,
-                isTerminal: true,
-                excludedPathPrefixes: [bundle]))
+            if let leader { leaders.append(leader) }
         }
         return leaders
     }
 
+    private func recordsByLeader(_ bootID: String) -> [ProcessIdentity: OrcaProviderRecord] {
+        let records = self.records(self.allowlist.providerProcessesDirectory, bootID).filter { $0.bootID == bootID }
+        return Dictionary(records.map { ($0.leader, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Chat agent: Orca's record, an Orca-signed parent, and the record's owner above it.
+    private func chatLeader(
+        _ process: KernelProcess,
+        parent: KernelProcess,
+        record: OrcaProviderRecord,
+        in snapshot: AgentProcessSnapshot,
+        paths: inout PathCache)
+        -> AgentLeader?
+    {
+        guard record.leaderParent == process.ppid,
+              let owner = snapshot.process(record.owner.pid), owner.startTime == record.owner.startTime,
+              snapshot.ancestors(of: process.pid).contains(owner),
+              let bundle = Self.appBundlePrefix(paths[owner.pid]),
+              self.verifier.process(parent.identity, satisfies: self.orcaTeam),
+              self.verifier.process(owner.identity, satisfies: self.orcaApp),
+              let runtime = self.runtime(of: process, outside: bundle, paths: &paths)
+        else { return nil }
+        return AgentLeader(
+            leader: process,
+            shell: nil,
+            kind: runtime.kind,
+            isTerminal: false,
+            excludedPathPrefixes: [bundle])
+    }
+
+    /// Terminal agent: a system shell, under login, under an Orca-signed process.
+    private func terminalLeader(
+        _ process: KernelProcess,
+        shell: KernelProcess,
+        in snapshot: AgentProcessSnapshot,
+        paths: inout PathCache)
+        -> AgentLeader?
+    {
+        guard self.allowlist.includeTerminalAgents, !shell.isStopped,
+              let shellPath = paths[shell.pid], self.allowlist.shells.contains(shellPath),
+              let login = snapshot.parent(of: shell), paths[login.pid] == self.allowlist.loginPath,
+              let host = snapshot.parent(of: login), host.pid > 1,
+              let bundle = Self.appBundlePrefix(paths[host.pid]),
+              self.verifier.process(host.identity, satisfies: self.orcaTeam),
+              self.verifier.process(login.identity, satisfies: .apple),
+              self.verifier.process(shell.identity, satisfies: .apple),
+              let runtime = self.runtime(of: process, outside: bundle, paths: &paths)
+        else { return nil }
+        // The shell is paused only while the agent is its terminal's foreground job.
+        let foreground = process.terminalForegroundGroup
+        let isForeground = foreground > 0 && process.pgid == foreground
+            && shell.terminalForegroundGroup == foreground
+        return AgentLeader(
+            leader: process,
+            shell: isForeground ? shell : nil,
+            kind: runtime.kind,
+            isTerminal: true,
+            excludedPathPrefixes: [bundle])
+    }
+
+    private var orcaTeam: AgentCodeRequirement {
+        .developerID(team: self.allowlist.orcaTeam, identifier: nil)
+    }
+
+    private var orcaApp: AgentCodeRequirement {
+        .developerID(team: self.allowlist.orcaTeam, identifier: self.allowlist.orcaIdentifier)
+    }
+
+    /// The agent `process` is, by its running code's team and signing identifier. Nil inside `bundle`, Orca's own app.
+    private func runtime(
+        of process: KernelProcess,
+        outside bundle: String,
+        paths: inout PathCache)
+        -> AgentRuntime?
+    {
+        guard let path = paths[process.pid], !path.hasPrefix(bundle) else { return nil }
+        return self.allowlist.runtimes.first { self.verifier.process(process.identity, satisfies: $0.requirement) }
+    }
+
     func reverify(_ leader: AgentLeader, inspector: any AgentProcessInspecting) -> Bool {
         guard let path = inspector.executablePath(leader.leader.pid),
-              let runtime = self.allowlist.runtime(forExecutable: path), runtime.kind == leader.kind
+              !leader.excludedPathPrefixes.contains(where: { path.hasPrefix($0) }),
+              let runtime = self.allowlist.runtimes.first(where: { $0.kind == leader.kind })
         else { return false }
-        return self.verifier.process(
-            leader.leader.identity,
-            satisfies: .developerID(team: runtime.team, identifier: nil))
+        return self.verifier.process(leader.leader.identity, satisfies: runtime.requirement)
+    }
+
+    func recordedAgents(in snapshot: AgentProcessSnapshot) -> Set<ProcessIdentity> {
+        guard let bootID = self.bootID() else { return [] }
+        return Set(self.recordsByLeader(bootID).keys.filter { identity in
+            guard let process = snapshot.process(identity.pid) else { return false }
+            return process.startTime == identity.startTime && !process.isZombie
+        })
+    }
+
+    /// Executable paths, each read once per search.
+    private struct PathCache {
+        let inspector: any AgentProcessInspecting
+        private var known: [Int32: String?] = [:]
+
+        init(inspector: any AgentProcessInspecting) {
+            self.inspector = inspector
+        }
+
+        subscript(pid: Int32) -> String? {
+            mutating get {
+                if let cached = self.known[pid] { return cached }
+                let value = self.inspector.executablePath(pid)
+                self.known[pid] = .some(value)
+                return value
+            }
+        }
     }
 
     /// `/Applications/Orca.app/` for `/Applications/Orca.app/Contents/MacOS/Orca`; nil outside an app bundle.

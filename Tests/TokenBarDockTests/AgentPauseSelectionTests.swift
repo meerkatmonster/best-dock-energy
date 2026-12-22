@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import Testing
 import TokenBarPauseKit
 @testable import TokenBarDock
@@ -73,7 +74,7 @@ struct AgentPauseSelectionTests {
 
         // The runtime's signature is from the wrong team.
         fixture = OrcaFixture.make()
-        fixture.trusted[201] = [OrcaFixture.codexRequirement]
+        fixture.trusted[201] = [.developerID(team: "ABCDE12345", identifier: "com.anthropic.claude-code")]
         #expect(fixture.trees().map(\.leader.leader.pid) == [302])
     }
 
@@ -115,17 +116,6 @@ struct AgentPauseSelectionTests {
         let trees = fixture.trees()
         #expect(trees.map(\.leader.leader.pid).sorted() == [201, 302])
         #expect(trees.first { $0.leader.leader.pid == 201 }?.members.map(\.process.pid).contains(212) == true)
-    }
-
-    @Test
-    func `runtime paths must sit inside the runtime folder`() {
-        let allowlist = OrcaFixture.allowlist
-        #expect(allowlist.runtime(forExecutable: "\(OrcaFixture.runtimes)/claude/1/claude")?.kind == .claude)
-        #expect(allowlist.runtime(forExecutable: "\(OrcaFixture.runtimes)/codex/1/bin/codex")?.kind == .codex)
-        #expect(allowlist.runtime(forExecutable: "\(OrcaFixture.runtimes)/agy/1/agy") == nil)
-        #expect(allowlist.runtime(forExecutable: "\(OrcaFixture.runtimes)/claude/../../evil/claude") == nil)
-        #expect(allowlist.runtime(forExecutable: "/usr/local/bin/claude") == nil)
-        #expect(allowlist.runtime(forExecutable: "\(OrcaFixture.runtimes)claude/1/claude") == nil)
     }
 
     @Test
@@ -237,5 +227,177 @@ struct AgentPauseSelectionStateTests {
         let chat = try #require(fixture.trees().first { $0.leader.leader.pid == 201 })
         #expect(chat.members.map(\.depth) == [2, 3, 4, 5])
         #expect(chat.members.map { $0.parent?.pid } == [200, 201, 203, 204])
+    }
+}
+
+/// Where an agent is installed neither selects it nor rules it out; everything else that ruled one out still does.
+struct AgentPauseInstallLocationTests {
+    /// The fixture with both agents running from where their makers' own installers put them.
+    static func userInstalled() -> OrcaFixture {
+        let fixture = OrcaFixture.make()
+        fixture.table.setPath(201, OrcaFixture.userClaude)
+        fixture.table.setPath(302, OrcaFixture.userCodex)
+        return fixture
+    }
+
+    @Test
+    func `the user's own copy of an agent is selected like Orca's managed one`() {
+        let fixture = Self.userInstalled()
+        let trees = fixture.trees()
+        #expect(trees.map(\.leader.leader.pid) == [201, 302])
+        #expect(trees.map(\.leader.kind) == [.claude, .codex])
+        #expect(trees == OrcaFixture.make().trees())
+        for tree in trees {
+            #expect(fixture.finder().reverify(tree.leader, inspector: fixture.table))
+        }
+    }
+
+    /// One reason an agent is left alone.
+    struct Exclusion: CustomTestStringConvertible, Sendable {
+        var testDescription: String
+        /// The agents still selected.
+        var expected: [Int32]
+        var apply: @Sendable (inout OrcaFixture) -> Void
+
+        init(_ name: String, leaves expected: [Int32], _ apply: @escaping @Sendable (inout OrcaFixture) -> Void) {
+            self.testDescription = name
+            self.expected = expected
+            self.apply = apply
+        }
+    }
+
+    static let chatExclusions: [Exclusion] = [
+        Exclusion("Orca has no record of it", leaves: [302]) { $0.records = [] },
+        Exclusion("the record is from another boot", leaves: [302]) { $0.records[0].bootID = "other-boot" },
+        Exclusion("the record is about an earlier process with this pid", leaves: [302]) {
+            $0.records[0].leader.startTime -= 1
+        },
+        Exclusion("the record names another parent", leaves: [302]) { $0.records[0].leaderParent = 199 },
+        Exclusion("its parent is not signed by Orca", leaves: [302]) { $0.trusted[200] = nil },
+        Exclusion("the record's owner is gone", leaves: [302]) { $0.records[0].owner.pid = 99 },
+        Exclusion("the owner's pid was reused", leaves: [302]) { $0.records[0].owner.startTime -= 1 },
+        Exclusion("the owner is not above it", leaves: [302]) {
+            let other = $0.table.add(110, parent: 1, path: OrcaFixture.orcaApp)
+            $0.trust(110, [OrcaFixture.orcaTeamRequirement, OrcaFixture.orcaAppRequirement])
+            $0.records[0].owner = other.identity
+        },
+        Exclusion("the owner is another program of Orca's team", leaves: [302]) {
+            $0.trusted[100] = [OrcaFixture.orcaTeamRequirement]
+        },
+        Exclusion("it is unsigned", leaves: [302]) { $0.trusted[201] = nil },
+        Exclusion("another team signed it", leaves: [302]) {
+            $0.trusted[201] = [.developerID(team: "ABCDE12345", identifier: "com.anthropic.claude-code")]
+        },
+        Exclusion("it is another program of the agent's maker", leaves: [302]) {
+            $0.trusted[201] = [
+                .developerID(team: "Q6L2SF6YDW", identifier: nil),
+                .developerID(team: "Q6L2SF6YDW", identifier: "com.example.other-tool"),
+            ]
+        },
+        Exclusion("its executable cannot be read", leaves: [302]) { $0.table.setPath(201, nil) },
+        Exclusion("it runs from Orca's own app", leaves: [302]) { $0.table.setPath(201, OrcaFixture.orcaHelper) },
+        Exclusion("it is already stopped", leaves: [302]) { $0.table.setStopped(201, true) },
+        Exclusion("it belongs to another user", leaves: [302]) {
+            $0.table.add(201, parent: 200, path: OrcaFixture.userClaude, uid: 0)
+        },
+    ]
+
+    static let terminalExclusions: [Exclusion] = [
+        Exclusion("its shell is not a system shell", leaves: [201]) { $0.table.setPath(301, "/opt/homebrew/bin/fish") },
+        Exclusion("its shell is not Apple's", leaves: [201]) { $0.trusted[301] = nil },
+        Exclusion("its shell is stopped", leaves: [201]) { $0.table.setStopped(301, true) },
+        Exclusion("there is no login above the shell", leaves: [201]) { $0.table.reparent(301, to: 100) },
+        Exclusion("login is another program", leaves: [201]) { $0.table.setPath(300, "/usr/local/bin/login") },
+        Exclusion("login is not Apple's", leaves: [201]) { $0.trusted[300] = nil },
+        Exclusion("the terminal is not Orca's", leaves: [201]) {
+            $0.table.add(120, parent: 1, path: "/Applications/Other Terminal.app/Contents/MacOS/Terminal")
+            $0.table.reparent(300, to: 120)
+        },
+        Exclusion("it is unsigned", leaves: [201]) { $0.trusted[302] = nil },
+        Exclusion("it is another program of the agent's maker", leaves: [201]) {
+            $0.trusted[302] = [.developerID(team: "2DC432GLL2", identifier: "codex-helper")]
+        },
+        Exclusion("it is already stopped", leaves: [201]) { $0.table.setStopped(302, true) },
+        Exclusion("it belongs to another user", leaves: [201]) {
+            $0.table.add(302, parent: 301, path: OrcaFixture.userCodex, uid: 0)
+        },
+    ]
+
+    @Test(arguments: chatExclusions + terminalExclusions)
+    func `an agent is left alone wherever it is installed when`(_ exclusion: Exclusion) {
+        for make in [OrcaFixture.make, Self.userInstalled] {
+            var fixture = make()
+            exclusion.apply(&fixture)
+            #expect(fixture.trees().map(\.leader.leader.pid) == exclusion.expected)
+        }
+    }
+
+    @Test
+    func `the check before a stop is as strict as the plan's`() throws {
+        let fixture = Self.userInstalled()
+        let leader = try #require(fixture.trees().first { $0.leader.leader.pid == 201 }).leader
+        func reverify(_ change: (inout OrcaFixture) -> Void) -> Bool {
+            var fixture = Self.userInstalled()
+            change(&fixture)
+            return fixture.finder().reverify(leader, inspector: fixture.table)
+        }
+        #expect(reverify { _ in })
+        // The team alone, the other agent's signature, and no signature.
+        #expect(!reverify { $0.trusted[201] = [.developerID(team: "Q6L2SF6YDW", identifier: nil)] })
+        #expect(!reverify { $0.trusted[201] = [OrcaFixture.codexRequirement] })
+        #expect(!reverify { $0.trusted[201] = nil })
+        #expect(!reverify { $0.table.setPath(201, OrcaFixture.orcaHelper) })
+        #expect(!reverify { $0.table.setPath(201, nil) })
+        #expect(!reverify { $0.table.remove(201) })
+    }
+
+    @Test
+    func `signatures are checked only where a record or an Orca terminal points`() {
+        var fixture = Self.userInstalled()
+        // A hundred chat agents, each with its launcher, and a busy Mac around them.
+        let owner = fixture.records[0].owner
+        for index in 0..<100 {
+            let launcher = Int32(2000 + index * 2)
+            fixture.table.add(launcher, parent: 100, path: OrcaFixture.providerExec)
+            let agent = fixture.table.add(launcher + 1, parent: launcher, path: OrcaFixture.userClaude)
+            fixture.trust(launcher, [OrcaFixture.orcaTeamRequirement])
+            fixture.trust(launcher + 1, [OrcaFixture.claudeRequirement])
+            fixture.records.append(OrcaProviderRecord(
+                bootID: OrcaFixture.bootID,
+                owner: owner,
+                leader: agent.identity,
+                leaderParent: launcher))
+        }
+        for index in 0..<2000 {
+            fixture.table.add(Int32(5000 + index), parent: index % 2 == 0 ? 1 : 203, path: OrcaFixture.userClaude)
+        }
+        let checked = OSAllocatedUnfairLock(initialState: [Int32]())
+        var finder = fixture.finder()
+        finder.verifier = FakeVerifier(trusted: fixture.trusted) { pid, _ in checked.withLock { $0.append(pid) } }
+        let snapshot = AgentProcessSnapshot(fixture.table.processes() ?? [])
+        #expect(finder.leaders(in: snapshot, inspector: fixture.table).count == 102)
+
+        let pids = checked.withLock { $0 }
+        #expect(!pids.contains { $0 >= 5000 })
+        // Launcher, owner and agent for each chat, and a few for the two terminals.
+        #expect(pids.count <= 101 * 3 + 12)
+    }
+
+    @Test
+    func `a plan counts the recorded agents it leaves out`() async {
+        func leftOut(_ change: (inout OrcaFixture) -> Void) async -> Int {
+            var fixture = Self.userInstalled()
+            change(&fixture)
+            let store = PauseJournalStore(directory: pauseTestDirectory("left-out"))
+            let engine = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table))
+            return await engine.plan().leftOutCount
+        }
+        #expect(await leftOut { _ in } == 0)
+        #expect(await leftOut { $0.trusted[201] = nil } == 1)
+        // Not running any more, or a record from before the last restart.
+        #expect(await leftOut { $0.table.remove(201) } == 0)
+        #expect(await leftOut { $0.trusted[201] = nil
+            $0.records[0].bootID = "other-boot"
+        } == 0)
     }
 }
