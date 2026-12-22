@@ -144,6 +144,9 @@ extension SystemStatsSnapshot {
 public final class SystemActivityMonitor {
     public private(set) var isActive: Bool
     public var onChange: ((Bool) -> Void)?
+    /// Called at each sign that the user may be back, whatever this monitor made of it, for others that keep a lock
+    /// state of their own.
+    public var onSignOfUser: (() -> Void)?
 
     private let currentState: () -> OrcaAgentMonitor.SystemState
     private var screensAsleep: Bool
@@ -230,6 +233,10 @@ public final class SystemActivityMonitor {
         case .spaceChanged: self.clearMissedReturn()
         }
         self.update()
+        switch event {
+        case .screensWoke, .systemWoke, .sessionActivated, .screenUnlocked, .spaceChanged: self.onSignOfUser?()
+        case .screensSlept, .systemSlept, .sessionResigned, .screenLocked: break
+        }
     }
 
     /// Not the displays' state: around a wake it can still read asleep after the notification that they woke.
@@ -244,6 +251,7 @@ public final class SystemActivityMonitor {
     public func noteUserPresence() {
         self.clearMissedReturn()
         self.update()
+        self.onSignOfUser?()
     }
 
     /// Reads the lock and session again, but only to clear them: a reading that lags behind must not pause anything.

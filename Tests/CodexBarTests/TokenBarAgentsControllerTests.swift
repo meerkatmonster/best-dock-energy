@@ -16,6 +16,7 @@ struct TokenBarAgentsControllerTests {
         var starts = 0
         var stops = 0
         var refreshes = 0
+        var signsOfUser = 0
         var onUpdate: (@MainActor (OrcaAgentsSnapshot, OrcaAgentsPeak) -> Void)?
 
         func start(onUpdate: @escaping @MainActor (OrcaAgentsSnapshot, OrcaAgentsPeak) -> Void) {
@@ -1425,6 +1426,14 @@ extension TokenBarAgentsControllerTests {
     }
 }
 
+// MARK: - A sign of the user
+
+extension TokenBarAgentsControllerTests.FakeFeed {
+    func noteUserPresence() {
+        self.signsOfUser += 1
+    }
+}
+
 // MARK: - Notifying about a long wait
 
 extension TokenBarAgentsControllerTests {
@@ -1432,6 +1441,14 @@ extension TokenBarAgentsControllerTests {
     private static func send(_ agents: [OrcaAgent], after seconds: TimeInterval, to harness: Harness) {
         harness.feed.send(OrcaAgentsSnapshot(
             status: .ready, agents: agents, takenAt: self.now.addingTimeInterval(seconds)))
+    }
+
+    @Test
+    func `a sign of the user reaches the feed`() {
+        let harness = Harness()
+        harness.controller.start()
+        harness.controller.noteUserPresence()
+        #expect(harness.feed.signsOfUser == 1)
     }
 
     @Test

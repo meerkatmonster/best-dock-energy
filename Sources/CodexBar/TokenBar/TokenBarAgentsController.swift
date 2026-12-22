@@ -1086,6 +1086,11 @@ final class TokenBarAgentsController {
 // MARK: - Alerts, notifications and announcements
 
 extension TokenBarAgentsController {
+    /// The feed keeps its own lock state, which can miss an unlock too.
+    func noteUserPresence() {
+        self.feed.noteUserPresence()
+    }
+
     static func runQuitAlert(_ state: AgentPauseState) -> AgentQuitPrompt.Choice {
         let alert = NSAlert()
         alert.alertStyle = .warning
