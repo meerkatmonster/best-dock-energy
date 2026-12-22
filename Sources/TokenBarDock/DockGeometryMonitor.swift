@@ -49,6 +49,7 @@ public final class DockGeometryMonitor {
         var handler: @MainActor () -> Void
         /// Runs after a read that changed nothing.
         var onUnchangedRead: (@MainActor () -> Void)?
+        var onSuspend: (@MainActor () -> Void)?
 
         var isAlive: Bool {
             !self.hasOwner || self.owner != nil
@@ -121,6 +122,9 @@ public final class DockGeometryMonitor {
                 self.stopPolling()
                 self.burstGeneration &+= 1
                 self.needsAnotherRead = false
+                for observer in self.observers {
+                    observer.onSuspend?()
+                }
                 return
             }
             if let suspendedAt {
@@ -141,9 +145,11 @@ public final class DockGeometryMonitor {
     ///   forgotten ``removeObserver(_:)`` cannot keep the monitor watching forever.
     /// - Parameter onUnchangedRead: Called after each read that found the Dock where it was, so a panel can check
     ///   its own place without a timer of its own.
+    /// - Parameter onSuspend: Called when ``isSuspended`` turns on.
     public func addObserver(
         owner: AnyObject? = nil,
         onUnchangedRead: (@MainActor () -> Void)? = nil,
+        onSuspend: (@MainActor () -> Void)? = nil,
         _ handler: @escaping @MainActor () -> Void) -> Int
     {
         self.nextToken += 1
@@ -153,7 +159,8 @@ public final class DockGeometryMonitor {
             owner: owner,
             hasOwner: owner != nil,
             handler: handler,
-            onUnchangedRead: onUnchangedRead))
+            onUnchangedRead: onUnchangedRead,
+            onSuspend: onSuspend))
         self.startWatching()
         self.refresh()
         return token

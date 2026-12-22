@@ -166,11 +166,12 @@ public final class SystemActivityMonitor {
 
     private enum Event: Sendable {
         case screensSlept, screensWoke, systemSlept, systemWoke, sessionResigned, sessionActivated
-        case screenLocked, screenUnlocked
+        case screenLocked, screenUnlocked, spaceChanged
     }
 
     /// - Parameter currentState: The system's state now. Notifications report changes only, so it is read at the
-    ///   start, and the lock and session again after each wake in case the notification for one was missed.
+    ///   start, and the lock and session again after each wake and each sign of the user (``noteUserPresence()``) in
+    ///   case the notification for one was missed.
     init(
         workspace: NotificationCenter,
         distributed: NotificationCenter,
@@ -189,6 +190,7 @@ public final class SystemActivityMonitor {
             (NSWorkspace.didWakeNotification, .systemWoke),
             (NSWorkspace.sessionDidResignActiveNotification, .sessionResigned),
             (NSWorkspace.sessionDidBecomeActiveNotification, .sessionActivated),
+            (NSWorkspace.activeSpaceDidChangeNotification, .spaceChanged),
         ]
         let distributedEvents: [(Notification.Name, Event)] = [
             (Self.screenLocked, .screenLocked),
@@ -218,9 +220,14 @@ public final class SystemActivityMonitor {
             self.systemAsleep = false
             self.readSession()
         case .sessionResigned: self.sessionInactive = true
-        case .sessionActivated: self.sessionInactive = false
+        case .sessionActivated:
+            self.sessionInactive = false
+            self.clearMissedReturn()
         case .screenLocked: self.screenLocked = true
-        case .screenUnlocked: self.screenLocked = false
+        case .screenUnlocked:
+            self.screenLocked = false
+            self.clearMissedReturn()
+        case .spaceChanged: self.clearMissedReturn()
         }
         self.update()
     }
@@ -230,6 +237,21 @@ public final class SystemActivityMonitor {
         let state = self.currentState()
         self.screenLocked = state.sessionLocked
         self.sessionInactive = state.sessionInactive
+    }
+
+    /// The user is here: a panel was shown or clicked, or came into view. Undoes a lock or a session switch whose end
+    /// was never reported, so the panels do not stay paused in front of the user.
+    public func noteUserPresence() {
+        self.clearMissedReturn()
+        self.update()
+    }
+
+    /// Reads the lock and session again, but only to clear them: a reading that lags behind must not pause anything.
+    private func clearMissedReturn() {
+        guard self.screenLocked || self.sessionInactive else { return }
+        let state = self.currentState()
+        self.screenLocked = self.screenLocked && state.sessionLocked
+        self.sessionInactive = self.sessionInactive && state.sessionInactive
     }
 
     deinit {

@@ -214,6 +214,8 @@ struct TokenBarAgentsControllerTests {
         var changes = 0
         var quitChoice: AgentQuitPrompt.Choice = .cancel
         var prompts = 0
+        /// Runs while the quit question is open.
+        var whileAsking: (@MainActor () -> Void)?
         /// What each quit held open came to, in order: true went ahead.
         var settled: [Bool] = []
         var terminations: Int {
@@ -246,6 +248,7 @@ struct TokenBarAgentsControllerTests {
             now: { [unowned self] in self.now },
             askBeforeQuit: { [unowned self] _ in
                 self.prompts += 1
+                self.whileAsking?()
                 return self.quitChoice
             },
             announce: { [unowned self] in self.announcements.append($0) },
@@ -1138,6 +1141,49 @@ extension TokenBarAgentsControllerTests {
         #expect(harness.prompts == 2)
     }
 
+    @Test(arguments: [AgentPauseState.running, .failed(message: "Some agents could not be resumed.")])
+    func `don't quit after a slow resume leaves resuming, and the late result still arrives`(
+        _ result: AgentPauseState) async
+    {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let harness = Harness(engine: FakeEngine(state: paused))
+        harness.engine.resumeDelay = .seconds(1)
+        harness.engine.resumeResult = result
+        harness.controller.resumeBeforeQuitTimeout = 0.05
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.quitChoice = .resumeAndQuit
+        harness.quitAnyway = false
+        #expect(harness.quit() == .terminateLater)
+        await Self.settle { harness.settled == [false] }
+        #expect(harness.problems == [.resumeIncomplete])
+        // The engine's own word replaces "Resuming" at once, so Resume is offered again.
+        await Self.settle { harness.controller.pauseState == paused }
+        #expect(harness.controller.pauseState == paused)
+        // Nothing asks the engine again before the late result does its work.
+        await Self.settle { harness.controller.pauseState == result }
+        #expect(harness.controller.pauseState == result)
+        #expect(harness.engine.count("resume") == 1)
+    }
+
+    @Test
+    func `keep paused and quit goes on when the pause ended while the question was open`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let engine = QuitAwareEngine(state: paused)
+        engine.keepFails = true
+        let harness = Harness(engine: engine)
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.quitChoice = .keepPausedAndQuit
+        harness.whileAsking = { engine.state = .running }
+        #expect(harness.quit() == .terminateLater)
+        await Self.settle { !harness.settled.isEmpty }
+        #expect(harness.settled == [true])
+        #expect(harness.problems.isEmpty)
+    }
+
     /// AppKit waits for the reply in a modal loop. When the quit came in on the main dispatch queue, as this test
     /// body does, no main-actor task runs until that loop ends, so the choice must be carried out without one.
     @Test(arguments: [AgentQuitPrompt.Choice.resumeAndQuit, .keepPausedAndQuit])
@@ -1315,6 +1361,49 @@ extension TokenBarAgentsControllerTests {
         harness.controller.resumeAll()
         await Self.settle { harness.controller.pauseState == .running }
         #expect(harness.power.isHeld)
+    }
+
+    @Test
+    func `an agent waiting for its job counts for four hours after any agent last worked`() {
+        let limit = TokenBarAgentsAwake.monitoringLimit
+        #expect(limit == 4 * 3600)
+        let harness = Self.awakeHarness()
+        let both = Self.snapshot([Self.agent("w", .working), Self.agent("m", .monitoring)])
+        let waiting = Self.snapshot([Self.agent("w", .finished), Self.agent("m", .monitoring)])
+        // Working has no limit.
+        harness.feed.send(both)
+        harness.now.addTimeInterval(3 * limit)
+        harness.feed.send(both)
+        #expect(harness.power.isHeld)
+
+        harness.now.addTimeInterval(limit - 1)
+        harness.feed.send(waiting)
+        #expect(harness.power.isHeld)
+        harness.now.addTimeInterval(1)
+        harness.feed.send(waiting)
+        #expect(!harness.power.isHeld)
+        // Switching the option off and on does not start the limit afresh; work does.
+        harness.settings.staysAwakeWhileWorking = false
+        harness.controller.settingsChanged()
+        harness.settings.staysAwakeWhileWorking = true
+        harness.controller.settingsChanged()
+        #expect(!harness.power.isHeld)
+        harness.feed.send(both)
+        harness.feed.send(waiting)
+        #expect(harness.power.isHeld)
+    }
+
+    @Test
+    func `with no work seen yet, the four hours start at the first reading that shows the wait`() {
+        let harness = Self.awakeHarness()
+        let waiting = Self.snapshot([Self.agent("m", .monitoring)])
+        harness.feed.send(waiting)
+        harness.now.addTimeInterval(TokenBarAgentsAwake.monitoringLimit - 1)
+        harness.feed.send(waiting)
+        #expect(harness.power.isHeld)
+        harness.now.addTimeInterval(1)
+        harness.feed.send(waiting)
+        #expect(!harness.power.isHeld)
     }
 
     /// The feed does not poll while the display sleeps, which this option allows.

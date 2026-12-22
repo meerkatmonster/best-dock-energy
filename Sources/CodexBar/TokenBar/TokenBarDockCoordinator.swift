@@ -153,7 +153,10 @@ final class TokenBarDockCoordinator {
         CapacityRecorder.saveOnTerminationSignal()
         // `observePreferences` starts the recorder when the preference allows it, then publishes the advice.
 
-        self.usagePanel.onAgentsClick = { [weak self] target in self?.agents.handleClick(target) }
+        self.usagePanel.onAgentsClick = { [weak self] target in
+            self?.activity.noteUserPresence()
+            self?.agents.handleClick(target)
+        }
         self.usagePanel.onAgentsHover = { [weak self] in self?.agents.pointerEnteredSection() }
         self.agents.start()
 
@@ -267,6 +270,11 @@ final class TokenBarDockCoordinator {
         self.statsPanel.configuration = self.preferences.widgetConfiguration
         self.statsMonitor.readsTemperature = self.preferences.showsTemperature
 
+        if (self.preferences.showsUsagePanel && !self.usagePanel.isVisible)
+            || (self.showsWidgets && !self.statsPanel.isVisible)
+        {
+            self.activity.noteUserPresence()
+        }
         if self.preferences.showsUsagePanel {
             self.usagePanel.show()
         } else {
@@ -423,6 +431,7 @@ final class TokenBarDockCoordinator {
     /// Opens the widget menu with what is known, then fills in a full reading and the busiest processes as they
     /// arrive, all off the main thread.
     private func presentWidgetsMenu() {
+        self.activity.noteUserPresence()
         let menu = SystemStatsMenu.make(
             snapshot: self.statsMonitor.snapshot,
             calendar: self.menuShowsCalendar ? self.calendarMonitor.snapshot : nil,
@@ -521,8 +530,11 @@ final class TokenBarDockCoordinator {
             forName: NSWindow.didChangeOcclusionStateNotification,
             object: nil,
             queue: .main)
-        { [weak self] _ in
+        { [weak self] note in
+            let window = note.object as? NSWindow
             MainActor.assumeIsolated {
+                // Only a window coming into view: one going out of view can be the screen locking.
+                if window?.occlusionState.contains(.visible) == true { self?.activity.noteUserPresence() }
                 self?.usagePanelWatchChanged()
             }
         }
@@ -603,6 +615,7 @@ final class TokenBarDockCoordinator {
 
     /// Opens CodexBar's full usage menu above the panel, exactly as the menu bar icon would.
     private func presentUsageMenu(clickedRow: String?) {
+        self.activity.noteUserPresence()
         DockClickTrace.log(
             "presentUsageMenu statusController=\(self.statusController == nil ? "nil" : "set") "
                 + "row=\(clickedRow ?? "none")")
@@ -693,6 +706,7 @@ final class TokenBarDockCoordinator {
     // MARK: - Menus
 
     private func makeContextMenu(for content: DockPanelContent) -> NSMenu {
+        self.activity.noteUserPresence()
         self.accessibility.check()
         let accessibilityItems = DockAccessibilityNotice
             .menuItems(needsAccessibility: !self.accessibility.isTrusted) { [weak self] in self?.allowAccessibility() }

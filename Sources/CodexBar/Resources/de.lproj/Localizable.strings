@@ -3198,7 +3198,7 @@
 "dock_orca_wait_alert_title" = "Benachrichtigen, wenn ein Agent 5 Minuten gewartet hat";
 "dock_orca_wait_alert_subtitle" = "Eine Mitteilung pro Frage oder Freigabe, ohne Namen von Arbeitsbereichen. Keine, solange Agenten pausiert sind.";
 "dock_orca_awake_title" = "Nur wach bleiben, solange Agenten arbeiten";
-"dock_orca_awake_subtitle" = "Hält diesen Mac wach, solange Orca arbeitende Agenten meldet, und lässt ihn schlafen, sobald keiner mehr arbeitet, im Stromsparmodus oder bei unter 20 %% Batterie. Der Bildschirm darf sich ausschalten. „%1$@“ in den Einstellungen unter „%2$@“ bleibt aktiv, solange ein Agent geöffnet ist, auch wenn er nichts tut.";
+"dock_orca_awake_subtitle" = "Hält diesen Mac wach, solange Orca arbeitende Agenten meldet, und lässt ihn schlafen, sobald keiner mehr arbeitet, im Stromsparmodus oder bei unter 20 %% Batterie. Agenten, die auf einen Hintergrundjob warten, zählen bis zu 4 Stunden lang. Der Bildschirm darf sich ausschalten. „%1$@“ in den Einstellungen unter „%2$@“ bleibt aktiv, solange ein Agent geöffnet ist, auch wenn er nichts tut.";
 "dock_usage_side_dragged" = "Wohin du ihn gezogen hast";
 "dock_size_large" = "Groß";
 "dock_size_large_footer" = "„Groß“ vergrößert den Text und braucht mehr Platz neben dem Dock.";

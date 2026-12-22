@@ -41,11 +41,16 @@ final class TokenBarAgentsAwake {
     /// Without any news from the feed for this long, whether agents still work is unknown, and the Mac may sleep.
     static let maximumSilence: TimeInterval = 180
 
+    /// How long after any agent last worked an agent that only waits for a background job still counts as working.
+    static let monitoringLimit: TimeInterval = 4 * 3600
+
     private let environment: Environment
     private let refresh: @MainActor () -> Void
     private let now: @MainActor () -> Date
     private var agentsWork = false
     private var lastNews: Date?
+    /// When an agent was last seen working or, with none seen yet, when one was first seen waiting for its job.
+    private var lastWorked: Date?
     private var power: SystemPowerState?
     private var assertionID: UInt32?
     private var stopObservingPower: (@MainActor () -> Void)?
@@ -65,6 +70,20 @@ final class TokenBarAgentsAwake {
     /// The feed answered, whatever it said.
     func noteReading() {
         self.lastNews = self.now()
+    }
+
+    /// Working has no limit. Waiting for a background job has one: a server left running never ends. The limit does
+    /// not use Orca's own time, which can say when the work before the wait began.
+    func countsAsWork(_ agents: [OrcaAgent]) -> Bool {
+        let now = self.now()
+        if agents.contains(where: { $0.state == .working }) {
+            self.lastWorked = now
+            return true
+        }
+        guard agents.contains(where: { $0.state == .monitoring }) else { return false }
+        let lastWorked = self.lastWorked ?? now
+        self.lastWorked = lastWorked
+        return now.timeIntervalSince(lastWorked) < Self.monitoringLimit
     }
 
     /// `agentsWork` is false whenever the setting is off, agents are paused, or the feed is not running.

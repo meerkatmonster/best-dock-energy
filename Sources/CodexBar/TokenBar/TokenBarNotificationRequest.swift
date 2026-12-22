@@ -11,7 +11,7 @@ final class TokenBarNotificationRequest {
     private var isStarted = false
 
     /// Every alert the user can switch, by name.
-    static func alertsOn(in settings: SettingsStore) -> Set<String> {
+    static func alertsOn(in settings: SettingsStore, _ dockSettings: TokenBarDockSettings) -> Set<String> {
         let switches = [
             "credentialExpiry": settings.credentialExpiryNotificationsEnabled,
             "sessionQuota": settings.sessionQuotaNotificationsEnabled,
@@ -20,6 +20,7 @@ final class TokenBarNotificationRequest {
             "limitReset": settings.limitResetNotificationsEnabled,
             "codexResetCredit": settings.codexResetCreditExpiryNotificationsEnabled,
             "upcomingReset": settings.upcomingResetNotificationsEnabled,
+            "longOrcaWait": dockSettings.notifiesLongOrcaWaits,
         ]
         return Set(switches.filter(\.value).keys)
     }
@@ -27,21 +28,26 @@ final class TokenBarNotificationRequest {
     /// Asks through `request` each time an alert goes from off to on. The alerts on at launch ask for nothing.
     func follow(
         _ settings: SettingsStore,
+        dockSettings: TokenBarDockSettings = .shared,
         request: @escaping @MainActor () -> Void = { AppNotifications.shared.requestAuthorizationOnStartup() })
     {
         guard !self.isStarted else { return }
         self.isStarted = true
-        self.alertsOn = Self.alertsOn(in: settings)
-        self.observe(settings, request: request)
+        self.alertsOn = Self.alertsOn(in: settings, dockSettings)
+        self.observe(settings, dockSettings, request: request)
     }
 
-    private func observe(_ settings: SettingsStore, request: @escaping @MainActor () -> Void) {
+    private func observe(
+        _ settings: SettingsStore,
+        _ dockSettings: TokenBarDockSettings,
+        request: @escaping @MainActor () -> Void)
+    {
         let alertsOn = withObservationTracking {
-            Self.alertsOn(in: settings)
-        } onChange: { [weak self, weak settings] in
+            Self.alertsOn(in: settings, dockSettings)
+        } onChange: { [weak self, weak settings, weak dockSettings] in
             Task { @MainActor in
-                guard let self, let settings else { return }
-                self.observe(settings, request: request)
+                guard let self, let settings, let dockSettings else { return }
+                self.observe(settings, dockSettings, request: request)
             }
         }
         defer { self.alertsOn = alertsOn }

@@ -3202,7 +3202,7 @@
 "dock_orca_wait_alert_title" = "Avisa’m quan un agent hagi esperat 5 minuts";
 "dock_orca_wait_alert_subtitle" = "Una notificació per pregunta o aprovació, sense noms d’espais de treball. Cap mentre els agents estan en pausa.";
 "dock_orca_awake_title" = "Mantén despert només mentre els agents treballen";
-"dock_orca_awake_subtitle" = "Manté aquest Mac despert mentre Orca indica agents treballant, i el deixa reposar tan bon punt no en treballa cap, en mode de baix consum o amb la bateria per sota del 20%%. La pantalla es pot apagar. «%1$@», a la configuració de %2$@, es manté actiu mentre hi hagi un agent obert, encara que estigui inactiu.";
+"dock_orca_awake_subtitle" = "Manté aquest Mac despert mentre Orca indica agents treballant, i el deixa reposar tan bon punt no en treballa cap, en mode de baix consum o amb la bateria per sota del 20%%. Els agents que esperen una tasca en segon pla compten durant un màxim de 4 hores. La pantalla es pot apagar. «%1$@», a la configuració de %2$@, es manté actiu mentre hi hagi un agent obert, encara que estigui inactiu.";
 "dock_usage_side_dragged" = "On l’has arrossegat";
 "dock_size_large" = "Gran";
 "dock_size_large_footer" = "«Gran» fa el text més gros i necessita més espai al costat del Dock.";
