@@ -1,6 +1,6 @@
 # Best Dock Energy privacy statement
 
-Last updated: 16 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
+Last updated: 21 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
 [this repository's Releases](https://github.com/meerkatmonster/best-dock-energy/releases).
 
 Best Dock Energy is a free, open-source Mac app. This statement says, in plain language, what it reads, where it connects
@@ -18,7 +18,7 @@ and what it keeps. Its [source code](https://github.com/meerkatmonster/best-dock
 
 | Service | When | What is sent |
 | --- | --- | --- |
-| **The AI providers you turn on** (for example Anthropic, OpenAI, Google, GitHub, Cursor) | Each time it refreshes your usage, for each provider turned on | Your sign-in for that provider (token, cookie or API key) and a request for your usage. Your IP address is visible to the provider, as with any connection. |
+| **The AI providers you turn on** (for example Anthropic, OpenAI, Google, GitHub, Grok Build (formerly Cursor), Mistral, Perplexity, Morse) | Each time it refreshes your usage, for each provider turned on | Your sign-in for that provider (token, cookie or API key) and a request for your usage. Your IP address is visible to the provider, as with any connection. |
 | **Their public status pages** (for example `status.openai.com`, `status.claude.com`, Google's status feed) | Regularly, for each provider turned on, unless you turn off status checks in Settings → General | A plain request with no account data; the page sees your IP address. |
 | **open.er-api.com** (exchange rates) | Only if you choose a currency other than US dollars or Auto; at most once a day | A plain request with no account data. |
 | **models.dev** (public model price list) | Only with cost tracking turned on, when a price is missing | A plain request with no account data. |
@@ -34,12 +34,12 @@ every other provider stay off until you turn them on in Settings → Providers. 
 
 **Your own tools.** For Claude and Codex, Best Dock Energy by default runs your own `claude` and `codex` commands and reads
 what they print; those tools then talk to Anthropic and OpenAI themselves, under their own terms and privacy
-policies. The same applies to other tools you point it at, such as `cswap` or `tcr` for Claude accounts, and to hooks
+policies. If you turn on Antigravity, it does the same with your own `agy` command, which talks to Google. The same applies to other tools you point it at, such as `cswap` or `tcr` for Claude accounts, and to hooks
 you set up: a hook runs the command you chose and passes it your usage figures; what that command does with them is
 up to you.
 
 **Optional sign-in sources.** If you choose a source that reads a saved sign-in (Claude Code's or Codex's), or turn
-on a provider that does (Gemini, Antigravity), or use browser cookies, Best Dock Energy reads that sign-in on your Mac and
+on a provider that does (Gemini), or use browser cookies, Best Dock Energy reads that sign-in on your Mac and
 sends it only to the provider it belongs to. Codex's OAuth source and the Gemini provider can also renew that sign-in
 with OpenAI (`auth.openai.com`) or Google on the tool's behalf. macOS asks you before Best Dock Energy can read a Keychain
 item.
@@ -55,8 +55,9 @@ It reads these only to show them to you, and does not send them anywhere unless 
 - **Provider sign-in data you have enabled**: the output of `claude` and `codex`. By default it reads only your Codex
   account's email and plan from `~/.codex/auth.json`, on your Mac, to label the account; it never sends that file's
   tokens anywhere unless you choose Codex's OAuth source. Only for sources you choose: Claude Code's Keychain item,
-  the rest of Codex's sign-in, the Gemini CLI's and Antigravity's sign-in files, and browser cookies (or the Claude
-  desktop app's) for the provider's website.
+  the rest of Codex's sign-in, the Gemini CLI's sign-in file, and browser cookies (or the Claude
+  desktop app's) for the provider's website. With Antigravity turned on: what `agy` prints, the usage snapshot its status
+  line saved if you set that up, and its local conversation files, to count usage.
 - **Local usage logs** written by Claude Code, Codex and similar tools, to estimate token costs when cost tracking is
   on.
 - **Your calendar**, only if you allow Calendar access for the Calendar widget, and only while the widget is shown:
@@ -81,6 +82,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | Memory and swap history, temperature history, agent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
 | Diagnostic logs | `~/Library/Logs/Best Dock Energy/` and the macOS unified log |
 | Shared with CodexBar: provider settings, usage history, cost caches | `~/.config/codexbar/`, `~/Library/Application Support/CodexBar/`, `~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/` |
+| Google accounts an earlier version saved for Antigravity. No longer used, and not deleted | `~/.codexbar/antigravity/oauth_creds.json` and the config file in `~/.config/codexbar/` |
 | Saved cookies, tokens and API keys you entered | Your login Keychain (items `com.steipete.codexbar.cache` and `com.steipete.CodexBar`) |
 
 None of this is uploaded. iCloud sync, which CodexBar offers, does not work in Best Dock Energy builds.

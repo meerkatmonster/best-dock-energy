@@ -26,10 +26,10 @@ public enum TokenBarCredentialPolicy {
         return self.appDefaults?.object(forKey: legacySourceKey) == nil ? .cli : nil
     }
 
-    /// Providers that first-launch detection turns on in upstream builds although every source they have reads
-    /// another app's saved sign-in or a browser cookie: Gemini (the Gemini CLI's `oauth_creds.json`, renewed with
-    /// its client ID, or Google cookies) and Antigravity (its app's local session and Google sign-in). Token Bar
-    /// leaves them as they are; the user turns them on in Settings → Providers.
+    /// Providers that first-launch detection turns on in upstream builds and Token Bar leaves as they are, for the
+    /// user to turn on in Settings → Providers: Gemini (every source reads the Gemini CLI's `oauth_creds.json`,
+    /// renewed with its client ID, or Google cookies) and Antigravity (runs `agy`, which uses its own Google sign-in,
+    /// and reads its local conversations).
     public static let providersNotEnabledByDetection: Set<UsageProvider> = [.gemini, .antigravity]
 
     /// What first-launch detection writes into a provider's `enabled`, given whether it found the provider's tool and
@@ -51,7 +51,8 @@ public enum TokenBarCredentialPolicy {
         switch current?.source {
         case .cli, .api: return true
         // Auto (or no source) tries the saved sign-in first; OAuth and Web read it outright.
-        case .auto, .oauth, .web, nil: return current?.enabled == true ? nil : false
+        // Neither provider has a status line source.
+        case .auto, .oauth, .web, .statusline, nil: return current?.enabled == true ? nil : false
         }
     }
 
@@ -70,6 +71,13 @@ public enum TokenBarCredentialPolicy {
     /// for that purpose. Token Bar does neither: Claude Code renews its own token when the user runs it.
     public static var allowsClaudeTokenRenewal: Bool {
         !self.isActive
+    }
+
+    /// Whether the Antigravity sign-in and accounts saved by earlier versions stay on disk. Upstream 0.87.0 stopped
+    /// using them and deletes them at launch: `~/.codexbar/antigravity/oauth_creds.json`, and the accounts in
+    /// `token-accounts.json` and the config file. Token Bar no longer uses them either, but does not delete them.
+    public static var keepsRetiredAntigravityCredentials: Bool {
+        self.isActive
     }
 
     /// Whether the Claude CLI source may add details read with a browser session imported earlier. Token Bar uses

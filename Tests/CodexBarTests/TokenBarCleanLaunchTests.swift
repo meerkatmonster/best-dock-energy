@@ -96,16 +96,60 @@ struct TokenBarCleanLaunchTests {
     }
 
     @Test
-    func `the relaunch passes the guard exactly once after the original arguments`() {
-        #expect(TokenBarCleanLaunch.relaunchArguments(from: [Self.executable]) == [
-            TokenBarCleanLaunch.relaunchedArgument,
-        ])
-        #expect(TokenBarCleanLaunch.relaunchArguments(from: [Self.executable, "--verbose"]) == [
-            "--verbose", TokenBarCleanLaunch.relaunchedArgument,
-        ])
-        #expect(TokenBarCleanLaunch.relaunchArguments(from: [
-            Self.executable, TokenBarCleanLaunch.relaunchedArgument,
-        ]) == [TokenBarCleanLaunch.relaunchedArgument])
+    func `the relaunch passes the guard and its process ID exactly once after the original arguments`() {
+        let added = [TokenBarCleanLaunch.relaunchedArgument, "--tokenbar-relaunched-from=42"]
+        #expect(TokenBarCleanLaunch.relaunchArguments(from: [Self.executable], predecessor: 42) == added)
+        #expect(TokenBarCleanLaunch.relaunchArguments(from: [Self.executable, "--verbose"], predecessor: 42)
+            == ["--verbose"] + added)
+        #expect(TokenBarCleanLaunch.relaunchArguments(
+            from: [Self.executable, TokenBarCleanLaunch.relaunchedArgument, "--tokenbar-relaunched-from=7"],
+            predecessor: 42) == added)
+    }
+
+    // MARK: The single-instance check
+
+    @Test
+    func `only a relaunched copy names the copy that started it`() {
+        let arguments = [Self.executable] + TokenBarCleanLaunch.relaunchArguments(
+            from: [Self.executable],
+            predecessor: 42)
+        #expect(TokenBarCleanLaunch.predecessor(in: arguments) == 42)
+        #expect(TokenBarCleanLaunch.predecessor(in: [Self.executable]) == nil)
+        #expect(TokenBarCleanLaunch.predecessor(in: [Self.executable, "--tokenbar-relaunched-from=42"]) == nil)
+        for value in ["", "0", "-1", "x"] {
+            #expect(TokenBarCleanLaunch.predecessor(in: [
+                Self.executable, TokenBarCleanLaunch.relaunchedArgument, "--tokenbar-relaunched-from=\(value)",
+            ]) == nil)
+        }
+    }
+
+    @Test @MainActor
+    func `the clean copy starts at once while the copy that started it is still running`() {
+        let permitted = CodexBarSingleInstance.permitsExistingInstances(
+            bundleURL: Self.app,
+            relaunchedFrom: 42,
+            runningInstances: { [(Int32(42), Self.app)] },
+            waitForExit: { _ in
+                Issue.record("Both copies would wait for each other.")
+                return false
+            })
+        #expect(permitted)
+    }
+
+    @Test @MainActor
+    func `the clean copy gives way to an older copy, which is left running`() {
+        // For example one that holds paused agents: nothing but waiting is ever done to it.
+        var waitedFor: [pid_t] = []
+        let permitted = CodexBarSingleInstance.permitsExistingInstances(
+            bundleURL: Self.app,
+            relaunchedFrom: 42,
+            runningInstances: { [(Int32(42), Self.app), (Int32(7), Self.app)] },
+            waitForExit: { pid in
+                waitedFor.append(pid)
+                return false
+            })
+        #expect(!permitted)
+        #expect(waitedFor == [7])
     }
 
     // MARK: The clean environment

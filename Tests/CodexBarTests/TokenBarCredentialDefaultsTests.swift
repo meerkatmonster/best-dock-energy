@@ -407,6 +407,53 @@ struct TokenBarCredentialDefaultsTests {
         }
     }
 
+    // MARK: - Saved Antigravity sign-ins
+
+    private static let antigravityAccounts = ProviderTokenAccountData(
+        version: 1,
+        accounts: [ProviderTokenAccount(
+            id: UUID(), label: "synthetic", token: "synthetic-token", addedAt: 0, lastUsed: nil)],
+        activeIndex: 0)
+
+    @Test(arguments: [true, false])
+    func `retired Antigravity credentials are deleted by upstream builds only`(isTokenBar: Bool) throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let credentials = home.appendingPathComponent(".codexbar/antigravity/oauth_creds.json")
+        try FileManager.default.createDirectory(
+            at: credentials.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("synthetic-credentials".utf8).write(to: credentials)
+        let accounts = home.appendingPathComponent("token-accounts.json")
+        let saved = Data(#"{"version":1,"providers":{"antigravity":{"accounts":[]}}}"#.utf8)
+        try saved.write(to: accounts)
+
+        try TokenBarBuild.withOverrideForTesting(isTokenBar) {
+            try AntigravityCredentialRetirement.run(home: home, legacyAccountsURL: accounts)
+        }
+
+        #expect(FileManager.default.fileExists(atPath: credentials.path) == isTokenBar)
+        #expect(try (Data(contentsOf: accounts) == saved) == isTokenBar)
+    }
+
+    @Test(arguments: [true, false])
+    func `accounts in the config survive a load and save in Token Bar only`(isTokenBar: Bool) throws {
+        try TokenBarBuild.withOverrideForTesting(isTokenBar) {
+            var config = CodexBarConfig.makeDefault()
+            var entry = try #require(config.providerConfig(for: .antigravity))
+            entry.source = .oauth
+            entry.tokenAccounts = Self.antigravityAccounts
+            config.setProviderConfig(entry)
+
+            let reloaded = try CodexBarConfig.decode(from: config.normalized().encodedData()).normalized()
+
+            let kept = try #require(reloaded.providerConfig(for: .antigravity))
+            #expect(kept.tokenAccounts?.accounts.map(\.token) == (isTokenBar ? ["synthetic-token"] : nil))
+            // The retired source choice reads as Auto in both; the saved accounts are not offered or used.
+            #expect(kept.source == .auto)
+            #expect(Self.settings(config: reloaded).tokenAccounts(for: .antigravity).isEmpty)
+        }
+    }
+
     @Test
     func `Gemini and Antigravity carry a warning, in Token Bar only`() {
         TokenBarBuild.withOverrideForTesting(true) {

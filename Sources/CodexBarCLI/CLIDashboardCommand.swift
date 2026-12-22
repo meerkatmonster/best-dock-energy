@@ -113,7 +113,7 @@ struct DashboardSnapshotProducer: Sendable {
                     collectsDashboardAccounts: true)
             },
             collectCost: { providers, config in
-                let costFetcher = CostUsageFetcher()
+                let costFetcher = CostUsageFetcher(calendar: context.costCollection.calendar)
                 let piSessionProcessContexts = await CodexBarCLI.piSessionProcessContextsForCost(
                     providers: providers,
                     includePiSessions: true)
@@ -127,7 +127,10 @@ struct DashboardSnapshotProducer: Sendable {
                             provider: provider,
                             antigravityAdditionalProfileHomes:
                             config.providerConfig(for: provider.instanceID)?.antigravityAdditionalProfileHomes ?? [],
+                            now: context.costCollection.snapshotDate,
                             forceRefresh: false,
+                            historyDays: context.costCollection.period.days(
+                                now: context.costCollection.snapshotDate, calendar: context.costCollection.calendar),
                             cursorCookieHeaderOverride: cursorCookieHeaderOverride,
                             refreshPricingInBackground: context.costRefreshesPricingInBackground,
                             includePiSessions: CodexBarCLI.costIncludePiSessions(
@@ -136,8 +139,12 @@ struct DashboardSnapshotProducer: Sendable {
                                 groupBy: .none,
                                 format: .json,
                                 includePiSessions: true),
-                            piSessionProcessContexts: piSessionProcessContexts)
-                        return CodexBarCLI.makeCostPayload(provider: provider, snapshot: snapshot, error: nil)
+                            piSessionProcessContexts: piSessionProcessContexts).reporting(context.costCollection.period)
+                        return CodexBarCLI.makeCostPayload(
+                            provider: provider,
+                            snapshot: snapshot,
+                            error: nil,
+                            calendar: context.costCollection.calendar)
                     } catch {
                         return CodexBarCLI.makeCostPayload(provider: provider, snapshot: nil, error: error)
                     }
@@ -243,8 +250,7 @@ extension CodexBarCLI {
                     startedAt: startedAt,
                     requestTimeout: timeout),
                 providerOperations: providerOperations,
-                includeAllCodexAccounts: false,
-                persistCLISessions: false),
+                includeAllCodexAccounts: false),
             costCollection: ServeCostCollectionContext(
                 configFingerprint: configSnapshot.cacheToken,
                 providerTimeout: providerTimeout,
@@ -418,7 +424,6 @@ extension CodexBarCLI {
     {
         await providerOperations.shutdown()
         await costOperations.shutdown()
-        await ProviderCLISessionLifecycle.shutdownPersistentSessions()
         TTYCommandRunner.terminateActiveProcessesForAppShutdown()
     }
 }

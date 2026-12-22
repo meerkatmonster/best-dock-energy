@@ -29,6 +29,11 @@ enum CodexBarEntryPoint {
         if CodexBarCoreResourceSmoke.isRequested() {
             exit(CodexBarCoreResourceSmoke.run())
         }
+        // Keychain ACL inspection subprocess: answer one request and exit before any AppKit/UI setup.
+        if KeychainACLInspectionSubprocess.isRequested() {
+            KeychainAccessGate.isDisabled = SettingsStore.loadDebugDisableKeychainAccess(userDefaults: .standard)
+            exit(KeychainACLInspectionSubprocess.run())
+        }
         // A separate cold process exercises real maintenance, outside the test-process safety guard.
         if ProcessInfo.processInfo.environment["CODEXBAR_WEBKIT_SMOKE"] == "1" {
             Task { @MainActor in
@@ -47,10 +52,21 @@ enum CodexBarEntryPoint {
         guard CodexBarLaunchMode.resolve(arguments: CommandLine.arguments) == .application else {
             return
         }
-        // Token Bar: a copy started from an agent's shell hands over to a clean copy that Orca cannot end.
+        // Token Bar: a copy started from an agent's shell hands over to a clean copy that Orca cannot end. It goes
+        // before the single-instance check, so it never holds the lock the clean copy needs.
         if TokenBarCleanLaunch.relaunchIfNeeded() { exit(0) }
+        // A second copy (installed app plus a local build) otherwise draws another menu bar.
+        // Return before AppKit starts; terminating here would create the application just to quit it.
+        guard CodexBarSingleInstance.shouldContinueLaunch(
+            arguments: CommandLine.arguments,
+            relaunchedFrom: TokenBarCleanLaunch.predecessor(in: CommandLine.arguments))
+        else {
+            return
+        }
+        // Token Bar: only the copy that keeps running may move the old settings and histories.
         TokenBarRenameLaunch.migrateIfNeeded()
         TerminalLauncher().cleanUpAbandonedConfigs()
+        KeychainACLInspectionSubprocess.enableForCurrentExecutable()
         CodexBarApp.main()
     }
 
@@ -528,6 +544,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // KeyboardShortcuts dispatches both normal and menu-tracking hotkeys on the main event loop.
             MainActor.assumeIsolated {
                 self?.statusController?.openMenuFromShortcut()
+            }
+        }
+        KeyboardShortcuts.onKeyUp(for: .cycleProvider) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.statusController?.cycleProviderFromShortcut()
             }
         }
         if !self.hasInstalledLimitResetObservers {

@@ -16,9 +16,11 @@ import TokenBarPauseKit
 /// LaunchServices hands the new app the caller's *current* `environ` (`NSWorkspace.OpenConfiguration.environment`
 /// only adds to it), so the relaunch empties `environ` to ``cleanEnvironment(from:)`` first; launchd adds its usual
 /// variables (`SHELL`, `TMPDIR`, `SSH_AUTH_SOCK`, `XPC_*`) as for a Dock launch. The relaunched copy gets
-/// ``relaunchedArgument`` and never relaunches again.
+/// ``relaunchedArgument`` and never relaunches again. It also gets this copy's process ID, because it checks for
+/// other running copies (`CodexBarSingleInstance`) while this one may still be waiting for it to check in.
 enum TokenBarCleanLaunch {
     static let relaunchedArgument = "--tokenbar-clean-relaunch"
+    static let predecessorArgumentPrefix = "--tokenbar-relaunched-from="
     /// What `env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" PATH=… open` passes, plus Token Bar's own switch.
     static let preservedKeys = ["HOME", "USER", "LOGNAME", TokenBarFeatures.environmentKey]
     static let cleanPATH = "/usr/bin:/bin:/usr/sbin:/sbin"
@@ -69,9 +71,21 @@ enum TokenBarCleanLaunch {
         return clean
     }
 
-    /// This copy's arguments, without the executable path, followed by the loop guard once.
-    static func relaunchArguments(from arguments: [String]) -> [String] {
-        Array(arguments.dropFirst()).filter { $0 != self.relaunchedArgument } + [self.relaunchedArgument]
+    /// This copy's arguments, without the executable path, followed by the loop guard and this copy's process ID once.
+    static func relaunchArguments(from arguments: [String], predecessor: pid_t) -> [String] {
+        arguments.dropFirst().filter {
+            $0 != self.relaunchedArgument && !$0.hasPrefix(self.predecessorArgumentPrefix)
+        } + [self.relaunchedArgument, "\(self.predecessorArgumentPrefix)\(predecessor)"]
+    }
+
+    /// The process that started this clean copy, nil for any other launch.
+    static func predecessor(in arguments: [String]) -> pid_t? {
+        let arguments = arguments.dropFirst()
+        guard arguments.contains(self.relaunchedArgument),
+              let argument = arguments.last(where: { $0.hasPrefix(self.predecessorArgumentPrefix) }),
+              let pid = pid_t(argument.dropFirst(self.predecessorArgumentPrefix.count)), pid > 0
+        else { return nil }
+        return pid
     }
 
     /// One line for the log: how many markers, and whether Orca's tree marker is among them. Names only.
@@ -121,7 +135,7 @@ enum TokenBarCleanLaunch {
         configuration.createsNewApplicationInstance = true
         configuration.activates = false
         configuration.addsToRecentItems = false
-        configuration.arguments = self.relaunchArguments(from: CommandLine.arguments)
+        configuration.arguments = self.relaunchArguments(from: CommandLine.arguments, predecessor: getpid())
 
         let outcome = LaunchOutcome()
         let done = DispatchSemaphore(value: 0)

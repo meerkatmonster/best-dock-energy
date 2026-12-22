@@ -158,6 +158,7 @@ the companies or people below.
 - OpenAI, ChatGPT and Codex are trademarks of OpenAI. The OpenAI logo belongs to OpenAI.
 - Google, Gemini, Antigravity and Vertex AI are trademarks of Google LLC.
 - GitHub and GitHub Copilot are trademarks of GitHub, Inc.; Azure is a trademark of Microsoft Corporation.
+- Grok and Grok Build are product names of xAI. Grok Build was called Cursor before.
 - Orca is a product of Stably AI.
 - Apple, Mac and macOS are trademarks of Apple Inc.
 - CodexBar is Peter Steinberger's project.
