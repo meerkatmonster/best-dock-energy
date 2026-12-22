@@ -232,9 +232,10 @@ behaviour in full. A warning that is on only by default makes its sound with its
 notifications are not allowed. The switch is Settings → Notifications, and using it counts as a choice.
 
 **Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
-on, or when the first alert is due (`TokenBarNotificationRequest`; `AppNotifications.post` asks, then shows that alert
-once allowed). The cost: the first alert waits for the answer, and is lost if the answer is no. An install that has
-already answered macOS is not asked again.
+on (the one for a long Orca wait in Settings → Dock included), or when the first alert is due
+(`TokenBarNotificationRequest`; `AppNotifications.post` asks, then shows that alert once allowed). The cost: the first
+alert waits for the answer, and is lost if the answer is no. An install that has already answered macOS is not asked
+again.
 
 **Saved Antigravity sign-ins are kept.** Upstream 0.87.0 reads Antigravity through `agy usage --json` (v1.5.22 or
 later) and retired its own Google sign-in and account switching. It then deletes what it had saved. Best Dock Energy
@@ -1384,10 +1385,13 @@ send notifications of its own, so the two may overlap.
 ### Staying awake while agents work
 
 **Stay awake only while agents work** holds one `PreventUserIdleSystemSleep` assertion ("Best Dock Energy: Orca agents
-are working" in `pmset -g assertions`) while Orca reports an agent working or waiting on its own job. It lets go as soon
-as none is, when agents are paused, when Orca cannot be read, in Low Power Mode, on a battery below 20% (or one that
-cannot be read), when switched off, and when the app quits. The display still sleeps, and closing the lid still sleeps
-the Mac.
+are working" in `pmset -g assertions`) while Orca reports an agent working or waiting on its own job. Working has no
+time limit. Waiting on a job counts for at most four hours after any agent was last seen working
+(`TokenBarAgentsAwake.monitoringLimit`), so a server an agent left running cannot keep the Mac awake for good;
+if none has been seen working since launch, the four hours start at the first reading that shows the wait. It lets go
+as soon as neither holds, when agents are paused, when Orca cannot be read, in Low Power Mode, on a battery below 20%
+(or one that cannot be read), when switched off, and when the app quits. The display still sleeps, and closing the lid
+still sleeps the Mac.
 
 It differs from upstream's **Stay Awake** (Settings → Menu), which holds for as long as a local agent process exists,
 even an idle one, and at any battery level. The two are independent; with both on, the Mac stays awake if either says so.
@@ -1436,10 +1440,11 @@ What pausing does and does not free:
   and Quit, or Cancel.
   - Resume and Quit resumes, then quits through the normal path. If some agents did not resume, or resuming takes
     more than 10 seconds, it asks again: Quit Anyway (the crash helper then resumes them about a minute later) or
-    Don't Quit.
+    Don't Quit. After Don't Quit the panel shows what the engine reports, and the slow resume's result when it comes.
   - Keep Paused and Quit tells the crash helper to stand down, so the agents stay frozen until Best Dock Energy is opened
     again, which restores PAUSED at launch (a timed pause still ends at its time). If that cannot be recorded, it
-    asks before quitting, because the helper would resume the agents.
+    asks before quitting, because the helper would resume the agents. If the pause ended while the question was open,
+    nothing is left to keep, and it quits.
   - A restart, shutdown or logout goes on by itself after either choice: Best Dock Energy holds that same quit open
     while it works, instead of cancelling it and quitting again. Only Cancel and Don't Quit stop it.
   - A second ⌘Q while either is being carried out waits for it. Quitting while agents are resuming waits for the
@@ -1622,7 +1627,9 @@ and keep upstream's behaviour. Reports are the same either way.
   screen is locked, the user session is switched away, or the strip is hidden (full-screen Spaces). A strip of
   clocks and the calendar reads no sensor. The widget menu takes a full reading and runs `ps` in the background
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
-  and the lock and session again after every wake.
+  and the lock and session again after every wake. An unlock or a return to the session that macOS never reported is
+  found when a panel is shown, comes into view or is clicked, or the Space changes: the lock and session are read again
+  then, only to clear them (`SystemActivityMonitor.noteUserPresence`).
   The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
   colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
   (`DockWidgetsContentView`).
@@ -1706,8 +1713,9 @@ and keep upstream's behaviour. Reports are the same either way.
   - **Panels something else moved.** After each read of a Dock that has not changed, a panel more than half a point
     from where it was last laid out is put back at once (`DockPanelController.restorePlace`), so macOS rearranging
     windows for a display cannot leave one over the Dock. Never during a drag or the panel's own animation, and only
-    once for a spot macOS will not let it leave. New targets are compared with the last one requested, not with the
-    window's frame, which is in between during an animation.
+    once for a spot macOS will not let it leave. A drag whose mouse-up never came ends where the panel is, when reading
+    the Dock is suspended or at the next press, so it cannot block layout. New targets are compared with the last one
+    requested, not with the window's frame, which is in between during an animation.
   - **The Dock's process.** macOS's list of running apps sometimes leaves the Dock out for a moment. The process found
     last is then kept, as long as it still runs the Dock's own executable (`DockProcessLookup`).
   - **Odd frames.** Frames no Dock can have (thinner than 8pt, thicker than 600pt, or longer than the screens)
