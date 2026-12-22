@@ -271,8 +271,6 @@ public final class DockCalendarMonitor {
     /// Time-zone, clock and day changes move "today" and "tomorrow" under the events.
     private var timeObservers: [NSObjectProtocol] = []
     private var timer: Timer?
-    /// Bumped by every start and stop, so a permission reply from an earlier run is ignored.
-    private var generation = 0
 
     /// macOS terminates an app that asks for calendar access without declaring why.
     private static let usageDescriptionKey = "NSCalendarsFullAccessUsageDescription"
@@ -300,7 +298,6 @@ public final class DockCalendarMonitor {
 
     public func start() {
         guard self.timer == nil else { return }
-        self.generation &+= 1
         self.changeObserver = self.notificationCenter.addObserver(
             forName: .EKEventStoreChanged,
             object: self.source.changeNotificationObject,
@@ -335,7 +332,6 @@ public final class DockCalendarMonitor {
 
     /// Stops watching and drops the events, publishing the cleared snapshot.
     public func stop() {
-        self.generation &+= 1
         self.timer?.invalidate()
         self.timer = nil
         for observer in [self.changeObserver].compactMap(\.self) + self.timeObservers {
@@ -352,12 +348,11 @@ public final class DockCalendarMonitor {
             self.refresh()
             return
         }
-        let generation = self.generation
         self.source.requestAccess { [weak self] in
             Task { @MainActor [weak self] in
-                // A reply that lands after stop() (or a later restart) must not bring events back.
-                guard let self, self.isRunning, self.generation == generation else { return }
-                self.refresh()
+                // Does nothing after stop(), so a late reply cannot bring events back. After a restart it reads what
+                // is allowed now: the strip often comes into view, and starts this, while the prompt is up.
+                self?.refresh()
             }
         }
     }

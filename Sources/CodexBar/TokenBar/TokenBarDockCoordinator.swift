@@ -29,6 +29,8 @@ final class TokenBarDockCoordinator {
     /// Pauses widget sampling and reading the Dock while the displays sleep, the screen is locked, or the session is
     /// switched away.
     private let activity = SystemActivityMonitor()
+    /// Samples for the widgets only while the strip can be seen.
+    private let widgetSampler: DockWidgetSampler
     /// The widget menu while it is open, so late readings and calendar changes can reach it.
     private var widgetsMenu: NSMenu?
     /// Whether the calendar widget was on at the last preferences pass; nil before the first.
@@ -39,7 +41,6 @@ final class TokenBarDockCoordinator {
     /// Keeps each day's peak temperature from the readings the widgets already take, unless the user has switched
     /// recording off.
     private let temperatureRecorder = TemperatureRecorder(trace: TokenBarDockCoordinator.logTemperatureEvent)
-    private var widgetVisibilityTimer: Timer?
     /// Orca agent activity and Pause All Agents, shown in the usage panel's AGENTS section.
     private lazy var agents = self.makeAgentsController()
     /// The optional keyboard shortcuts that open the widget menu and the agents menu.
@@ -76,6 +77,11 @@ final class TokenBarDockCoordinator {
         let preferences = dockSettings.preferences
         self.usagePanel = DockPanelController(content: .usage, configuration: preferences.usageConfiguration)
         self.statsPanel = DockPanelController(content: .widgets, configuration: preferences.widgetConfiguration)
+        self.widgetSampler = DockWidgetSampler(
+            panel: self.statsPanel,
+            stats: self.statsMonitor,
+            calendar: self.calendarMonitor,
+            activity: self.activity)
     }
 
     func start() {
@@ -116,8 +122,10 @@ final class TokenBarDockCoordinator {
             self.statsPanel.systemStatsHistory = self.statsMonitor.history
             self.recordTemperature(snapshot)
             self.statsPanel.systemStats = snapshot
-            self.updateWidgetSampling()
+            self.widgetSampler.update()
         }
+
+        self.widgetSampler.onUpdate = { [weak self] in self?.widgetSamplingUpdated() }
 
         self.calendarMonitor.onUpdate = { [weak self] snapshot in
             guard let self else { return }
@@ -136,8 +144,8 @@ final class TokenBarDockCoordinator {
         self.activity.onChange = { [weak self] isActive in
             guard let self else { return }
             DockGeometryMonitor.shared.isSuspended = !isActive
-            self.trackWidgetVisibility(self.showsWidgets && self.activity.isActive)
-            self.updateWidgetSampling()
+            self.widgetSampler.isFollowing = self.showsWidgets && self.activity.isActive
+            self.widgetSampler.update()
             self.usagePanelWatchChanged()
         }
         self.activity.onSignOfUser = { [weak self] in self?.agents.noteUserPresence() }
@@ -177,7 +185,7 @@ final class TokenBarDockCoordinator {
         self.activity.onSignOfUser = nil
         DockGeometryMonitor.shared.isSuspended = false
         self.stopWatchingUsagePanel()
-        self.trackWidgetVisibility(false)
+        self.widgetSampler.isFollowing = false
         self.statsMonitor.stop()
         self.calendarMonitor.stop()
         self.dockSettings.clearCapacityHistoryHandler = nil
@@ -223,50 +231,20 @@ final class TokenBarDockCoordinator {
         self.applyPreferences()
     }
 
-    /// Reads only what the widgets on screen need, and nothing while nobody can see them: the panel is hidden,
-    /// kept off a full-screen Space, or the displays sleep or are locked. The widget menu takes its own readings
-    /// when it opens.
-    private func updateWidgetSampling() {
+    /// Runs whenever sampling was matched to what can be seen: tells Settings which widgets have a place.
+    private func widgetSamplingUpdated() {
         let visible = self.statsPanel.isVisible ? self.statsPanel.visibleWidgetKinds : []
         if self.dockSettings.visibleWidgets != visible {
             self.dockSettings.visibleWidgets = visible
         }
-
-        let isSeen = self.statsPanel.isVisible && self.activity.isActive && !self.statsPanel.isOccluded
-        let sources = isSeen
-            ? SystemStatsSources.needed(enabled: self.statsPanel.configuration.widgetKinds, visible: visible)
-            : []
-        self.statsMonitor.sources = sources
-        if sources.isEmpty {
-            self.statsMonitor.stop()
-        } else {
-            self.statsMonitor.start()
-        }
         // The temperature widget is off screen, or nobody can see it: what comes next starts a new run.
-        if !sources.contains(.temperature) {
+        if !self.statsMonitor.sources.contains(.temperature) {
             self.temperatureRecorder.markGap()
         }
-        self.updateCalendarMonitor(reads: isSeen && visible.contains(.calendar))
     }
 
     private var showsWidgets: Bool {
         self.preferences.showsSystemStatsPanel && !self.statsPanel.configuration.widgetKinds.isEmpty
-    }
-
-    /// Checks the panel's cached layout even while sensor sampling is paused, so it can resume when the Dock shrinks.
-    private func trackWidgetVisibility(_ enabled: Bool) {
-        guard enabled != (self.widgetVisibilityTimer != nil) else { return }
-        self.widgetVisibilityTimer?.invalidate()
-        self.widgetVisibilityTimer = nil
-        guard enabled else { return }
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.updateWidgetSampling()
-            }
-        }
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
-        self.widgetVisibilityTimer = timer
     }
 
     private func applyPreferences() {
@@ -292,8 +270,8 @@ final class TokenBarDockCoordinator {
             self.statsPanel.hide()
         }
         self.accessibility.panelsShowing = self.usagePanel.isVisible || self.statsPanel.isVisible
-        self.trackWidgetVisibility(self.showsWidgets && self.activity.isActive)
-        self.updateWidgetSampling()
+        self.widgetSampler.isFollowing = self.showsWidgets && self.activity.isActive
+        self.widgetSampler.update()
         self.askForCalendarAccessWhenTurnedOn()
         self.updateCapacityRecording()
         self.updateTemperatureRecording()
@@ -358,17 +336,6 @@ final class TokenBarDockCoordinator {
         let cleared = self.temperatureRecorder.clear()
         self.publishTemperatureHistory()
         return cleared
-    }
-
-    /// The calendar is read only while its widget is on screen.
-    private func updateCalendarMonitor(reads: Bool) {
-        guard reads else {
-            self.calendarMonitor.stop()
-            return
-        }
-        guard !self.calendarMonitor.isRunning else { return }
-        self.calendarMonitor.start()
-        self.statsPanel.calendar = self.calendarMonitor.snapshot
     }
 
     /// Asks for calendar access when the user turns the calendar widget on. A fresh install has it on by default,
