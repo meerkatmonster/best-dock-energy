@@ -63,9 +63,10 @@ By default Best Dock Energy asks the tools you already use:
 - **Claude**: it runs your own `claude` command and reads its `/usage` screen.
 - **Codex**: it asks your own `codex` command.
 
-**No saved sign-in is used to reach a provider until you turn it on.** By default it reads only your Codex account's
-email and plan from `~/.codex/auth.json`, on your Mac, to label the account; it never sends that file's tokens anywhere
-unless you choose Codex's OAuth source. It does not read Claude Code's saved sign-in unless you choose such a source,
+**No saved sign-in is used to reach a provider until you choose something that needs it.** By default it reads only your Codex account's
+email and plan from `~/.codex/auth.json`, on your Mac, to label the account. It sends a Codex sign-in token only to
+OpenAI, and only if you choose Codex's OAuth source, or add or switch a Codex account, when it asks OpenAI for that
+account's workspaces. It does not read Claude Code's saved sign-in unless you choose such a source,
 never renews Claude Code's sign-in token, and does not turn on by itself any provider that would read one. Other sources are still there, off until you pick them in
 Settings → Providers:
 
@@ -88,6 +89,7 @@ Settings → Providers:
   with your own sign-in, to fetch your usage. Their privacy policies apply to those requests.
 - By default it also checks the public **status pages** of the providers you use (for example
   `status.openai.com`); turn that off in Settings → General.
+- With cost tracking on (it is off by default) it also downloads a public model price list from models.dev.
 - Everything else stays on your Mac: settings, usage history, temperature history, calendar events and the Orca
   agent list.
 
@@ -100,8 +102,9 @@ failed) by reading Orca's local runtime on your Mac, using the local access toke
 states, times and workspace names, never your prompts or replies. Choose an agent to open it in Orca.
 
 **Pause All Agents** freezes the processes of Orca's Claude Code and Codex agents (so they stop using CPU) until you
-resume them. It only ever runs when you choose it, shows what it will freeze first, and resumes them if Best Dock Energy
-quits or crashes. Pausing can interrupt work: a reply that was streaming may fail, command timeouts can fire right
+resume them. It only ever runs when you choose it, and shows what it will freeze first. If Best Dock Energy crashes, a
+small helper resumes them about a minute later; if you quit while agents are paused, it asks whether to resume them or
+keep them paused. Pausing can interrupt work: a reply that was streaming may fail, command timeouts can fire right
 after resuming, and a frozen `git` command keeps its lock until resumed. See
 [docs/token-bar.md](/docs/token-bar.md#pause-all-agents) for the details.
 
@@ -112,24 +115,28 @@ Best Dock Energy is not affiliated with Orca or Stably AI, and Orca may change h
 1. If agents are paused, resume them first (right-click a panel → **Resume All Agents**).
 2. Quit Best Dock Energy (menu bar icon → **Quit**), and remove it from **System Settings → General → Login Items** if
    you added it there.
-3. Delete `/Applications/Best Dock Energy.app`.
-4. Remove its settings and data in Terminal:
+3. Remove its shared app-group folder. Its name starts with the Team ID that signed the app, which only the app can
+   tell you, so do this **before** deleting the app. In Finder choose **Go → Go to Folder…**, open
+   `~/Library/Group Containers/`, and delete the folder named `<Team ID>.com.steipete.codexbar`. The Team ID is
+   `QL335LQ4J8` for downloads from this page; for any other build, this shows it:
+   `codesign -dv "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier`.
+4. Delete `/Applications/Best Dock Energy.app`.
+5. Remove its settings and data in Terminal:
 
    ```bash
    defaults delete io.github.meerkatmonster.BestDockEnergy
    rm -rf ~/Library/Application\ Support/Best\ Dock\ Energy ~/Library/Logs/Best\ Dock\ Energy
+   rm -rf ~/Library/{Caches,HTTPStorages,WebKit}/io.github.meerkatmonster.BestDockEnergy
    tccutil reset All io.github.meerkatmonster.BestDockEnergy   # forgets the permissions you granted
    ```
 
-5. Its shared app-group folder is in `~/Library/Group Containers/`, named `<Team ID>.com.steipete.codexbar`, where
-   the Team ID is the one shown by `codesign -dv "/Applications/Best Dock Energy.app"` before you delete the app. Delete that
-   folder.
 6. **Only if CodexBar is not installed either** (these are shared with it, because Best Dock Energy runs CodexBar's code):
-   `~/.config/codexbar/`, `~/Library/Application Support/CodexBar/`, `~/Library/Caches/CodexBar/`,
+   `~/.config/codexbar/`, `~/.codexbar/`, `~/Library/Application Support/CodexBar/`,
+   `~/Library/Application Support/com.steipete.codexbar/` (usage history), `~/Library/Caches/CodexBar/`,
    `~/Library/Logs/CodexBar/`, and the Keychain items named `com.steipete.codexbar.cache` and `com.steipete.CodexBar`
    (in Keychain Access).
 
-Best Dock Energy installs nothing outside these places: its helpers live inside the app.
+Best Dock Energy keeps nothing outside these places: its helpers live inside the app.
 
 ## Support
 

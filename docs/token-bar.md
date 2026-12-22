@@ -768,7 +768,9 @@ the verification tool.
 
 ### Uninstall and where Best Dock Energy keeps data
 
-Quit Best Dock Energy (as above), then remove what you no longer want:
+Quit Best Dock Energy (as above), then remove what you no longer want. If you built it yourself, note its Team ID
+before deleting the app (`codesign -dv "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier`): it names the app
+group container.
 
 | What | Where |
 | --- | --- |
@@ -777,12 +779,15 @@ Quit Best Dock Energy (as above), then remove what you no longer want:
 | Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
+| Web cache and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
 | Permissions | `tccutil reset Accessibility io.github.meerkatmonster.BestDockEnergy` and `tccutil reset Calendar io.github.meerkatmonster.BestDockEnergy` |
 
 These are shared with CodexBar, because Best Dock Energy runs CodexBar's own code; delete them only if CodexBar is not
-installed either: `~/.config/codexbar/` (provider config), `~/Library/Application Support/CodexBar/`,
-`~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/`, and Keychain items whose service is
-`com.steipete.CodexBar`. If you packaged with a custom `TOKENBAR_BUNDLE_ID`, use it in place of
+installed either: `~/.config/codexbar/` (provider config), `~/.codexbar/` (an older config, and Antigravity's session
+and sign-in), `~/Library/Application Support/CodexBar/` (account snapshots, with email addresses, and managed Codex
+homes), `~/Library/Application Support/com.steipete.codexbar/` (usage history), `~/Library/Caches/CodexBar/`,
+`~/Library/Logs/CodexBar/`, and Keychain items whose service is `com.steipete.CodexBar` or
+`com.steipete.codexbar.cache`. If you packaged with a custom `TOKENBAR_BUNDLE_ID`, use it in place of
 `io.github.meerkatmonster.BestDockEnergy` above.
 
 ## Share a build
