@@ -1526,6 +1526,8 @@ never by name:
    leaders, code signature right before the signal), then marks only the stops that took as stopped. It
    re-enumerates until no new process appears.
 
+Resume chosen while step 2 still waits cancels the pause: nothing is stopped.
+
 **Resuming** walks the journal deepest first, so a shared shell resumes after its children, and sends SIGCONT only
 to processes it stopped (or, after a crash mid-batch, pending ones that are stopped now). A process whose lookup
 fails is kept for a retry rather than forgotten. From a copy in memory (`PauseRecovery.resumeMissing`) the rule is
@@ -1538,7 +1540,8 @@ children and resume after them. The remaining window is the first process of eac
 else, reaped and its pid reissued within microseconds.
 
 **Time.** Timed pauses and the helper's one-minute grace run on the boot clock, which counts sleep and ignores
-wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch.
+wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch. A resume that could not finish
+keeps the deadline, and one that is already past is tried again every 15 seconds.
 
 **Whom the helper trusts.** It keeps trusting the Best Dock Energy process it was started for by pid and start time, so
 moving or renaming the app while agents are paused does not look like a crash. A new process that takes the pause

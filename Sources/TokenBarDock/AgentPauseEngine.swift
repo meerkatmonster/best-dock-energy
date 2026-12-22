@@ -159,6 +159,17 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     /// True when the current `.failed` state is about a journal that may still exist.
     private var failureHasJournal = false
     private var deadlineTask: Task<Void, Never>?
+    /// What holds the transaction lock while this actor waits for the crash helper. Anything else that needs the lock
+    /// must wait for it with `waitForTransaction()`: blocking on the lock would keep the helper's answer out.
+    private var transaction: Transaction?
+    private var transactionWaiters: [CheckedContinuation<Void, Never>] = []
+
+    private enum Transaction {
+        /// A pause that has not stopped anything yet, and whether Resume was chosen meanwhile.
+        case pausing(isCancelled: Bool)
+        case takingOver
+    }
+
     private var wakeObserver: (any NSObjectProtocol)?
     private var stateObserver: (@Sendable (AgentPauseState) -> Void)?
 
@@ -274,6 +285,7 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     public func pause(_ plan: AgentPausePlan, duration: AgentPauseDuration) async throws -> AgentPauseState {
         // Settles a pause that ended, or lost its journal, behind the engine's back.
         _ = await self.currentState()
+        guard self.transaction == nil else { throw AgentPauseError.busy }
         guard self.remembered == nil else { throw AgentPauseError.alreadyPaused }
         guard let owner = self.ownIdentity, case let .id(bootID) = self.boot() else {
             throw AgentPauseError.journalUnavailable
@@ -284,6 +296,9 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         case .busy: throw AgentPauseError.busy
         case .unavailable: throw AgentPauseError.journalUnavailable
         }
+        self.transaction = .pausing(isCancelled: false)
+        // Those waiting go on once the lock is free.
+        defer { self.endTransaction() }
         defer { lock.release() }
         switch self.store.readJournal() {
         case .absent: break
@@ -323,9 +338,13 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
             throw AgentPauseError.journalUnavailable
         }
         // 2. A crash helper armed for exactly this generation, or nothing is stopped.
-        guard let helper = self.helper,
-              await helper.arm(store: self.store, owner: owner, generation: generation)
-        else {
+        let isArmed = await self.helper?.arm(store: self.store, owner: owner, generation: generation) ?? false
+        if case .pausing(isCancelled: true) = self.transaction {
+            self.store.clear()
+            self.logger.info("Pause cancelled by Resume before anything was stopped")
+            return self.state
+        }
+        guard isArmed else {
             self.store.clear()
             self.logger.error("Pause aborted: the crash helper did not acknowledge")
             throw AgentPauseError.recoveryUnavailable
@@ -356,9 +375,12 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         return self.state
     }
 
+    /// Resumes everything. Chosen while a pause still waits for its crash helper, it cancels that pause. When it cannot
+    /// finish, a timed pause keeps its deadline.
     public func resume() async -> AgentPauseState {
+        if case .pausing = self.transaction { self.transaction = .pausing(isCancelled: true) }
+        await self.waitForTransaction()
         await self.restoreIfNeeded()
-        self.scheduleDeadline(nil)
         self.setState(.resuming)
         let result = PauseRecovery.resume(
             store: self.store,
@@ -388,7 +410,29 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         case .superseded, .unavailable:
             self.setFailed(.unsafe, journal: true)
         }
+        // This may run inside the deadline's own task, which ends with it: an unfinished resume needs a new one.
+        self.scheduleDeadline(self.isFailed ? self.currentJournal() : nil)
         return self.state
+    }
+
+    /// How many callers wait for the pause or takeover in progress.
+    var waitingCount: Int {
+        self.transactionWaiters.count
+    }
+
+    private func waitForTransaction() async {
+        while self.transaction != nil {
+            await withCheckedContinuation { self.transactionWaiters.append($0) }
+        }
+    }
+
+    private func endTransaction() {
+        self.transaction = nil
+        let waiters = self.transactionWaiters
+        self.transactionWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     public func currentState() async -> AgentPauseState {
@@ -479,7 +523,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     /// Like `keepPausedAfterQuit()`, reporting whether the helper was told to stand down. On false, the helper will
     /// resume the agents about a minute after Token Bar quits.
     public func keepPausedForQuit() async -> Bool {
-        self.prepareForQuit(keepPaused: true)
+        await self.waitForTransaction()
+        return self.prepareForQuit(keepPaused: true)
     }
 
     /// Call before a deliberate quit. With `keepPaused`, marks this Token Bar's pause generation as kept, so the crash
@@ -773,6 +818,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     /// next call when the boot, the lock or a process could not be checked.
     private func restoreIfNeeded() async {
         guard !self.restored else { return }
+        await self.waitForTransaction()
+        guard !self.restored else { return }
         switch self.store.readJournal() {
         case .absent:
             self.restored = true
@@ -844,6 +891,8 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     private func takeOver(_ journal: PauseJournal) async -> Bool {
         guard let owner = self.ownIdentity else { return true }
         guard let lock = self.store.lockTransaction(timeout: 2).lock else { return false }
+        self.transaction = .takingOver
+        defer { self.endTransaction() }
         defer { lock.release() }
         guard case let .journal(current) = self.store.readJournal(), current.generation == journal.generation else {
             return false
@@ -910,7 +959,10 @@ public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
         guard let journal, let deadline = journal.deadlineBootSeconds else { return }
         let generation = journal.generation
         let clock = self.clock
+        // Already past when a resume could not finish: try again in a while, not at once.
+        let isRetry = self.isFailed && deadline <= clock.bootSeconds()
         self.deadlineTask = Task { [weak self] in
+            if isRetry { await clock.sleep(seconds: Self.deadlineCheckInterval) }
             while !Task.isCancelled {
                 let remaining = deadline - clock.bootSeconds()
                 if remaining <= 0 {

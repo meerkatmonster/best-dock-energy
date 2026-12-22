@@ -975,6 +975,160 @@ extension AgentPauseEngineTests {
     }
 }
 
+// MARK: - Resume during and after other changes
+
+/// Answers only when the test says so, as a helper that takes a while to start.
+final class HeldHelperLauncher: AgentPauseHelperLaunching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: CheckedContinuation<Bool, Never>?
+
+    var isArming: Bool {
+        self.lock.withLock { self.waiting != nil }
+    }
+
+    func answer(_ acknowledged: Bool) {
+        self.lock.withLock {
+            self.waiting?.resume(returning: acknowledged)
+            self.waiting = nil
+        }
+    }
+
+    func arm(store: PauseJournalStore, owner: ProcessIdentity, generation: String) async -> Bool {
+        await withCheckedContinuation { continuation in
+            self.lock.withLock { self.waiting = continuation }
+        }
+    }
+}
+
+struct AgentPauseResumeTimingTests {
+    private static func engine(
+        _ store: PauseJournalStore,
+        _ fixture: OrcaFixture,
+        _ signals: RecordingSignals,
+        helper: any AgentPauseHelperLaunching,
+        clock: any AgentPauseClock = FakeClock(),
+        selfPID: Int32 = 99999) -> AgentPauseEngine
+    {
+        AgentPauseEngine(
+            store: store,
+            inspector: fixture.table,
+            finder: fixture.finder(),
+            signals: signals,
+            clock: clock,
+            helper: helper,
+            boot: { .id(OrcaFixture.bootID) },
+            measureInterval: 0,
+            ownIdentity: ProcessIdentity(pid: selfPID, startTime: 42),
+            selfPID: selfPID)
+    }
+
+    /// Resumes while the helper is held back, and lets it answer only once the resume waits.
+    private static func resumeWhileArming(
+        _ engine: AgentPauseEngine,
+        _ helper: HeldHelperLauncher,
+        acknowledged: Bool) async throws -> AgentPauseState
+    {
+        try await waitUntil { helper.isArming }
+        let resume = Task { await engine.resume() }
+        let deadline = Date().addingTimeInterval(5)
+        while await engine.waitingCount == 0, Date() < deadline {
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+        #expect(await engine.waitingCount == 1)
+        helper.answer(acknowledged)
+        return await resume.value
+    }
+
+    @Test(arguments: [true, false])
+    func `resume before anything is stopped cancels the pause`(_ acknowledged: Bool) async throws {
+        try await AgentPauseEngineTests.withStore("resume-arming") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let helper = HeldHelperLauncher()
+            let engine = Self.engine(store, fixture, signals, helper: helper)
+            let plan = await engine.plan()
+            let pause = Task { try await engine.pause(plan, duration: .minutes(15)) }
+            #expect(try await Self.resumeWhileArming(engine, helper, acknowledged: acknowledged) == .running)
+            #expect(try await pause.value == .running)
+            #expect(await engine.currentState() == .running)
+            #expect(signals.sent.isEmpty)
+            #expect(store.readJournal() == .absent)
+
+            // It cancelled that pause only.
+            let again = Task { try await engine.pause(plan, duration: .untilResumed) }
+            try await waitUntil { helper.isArming }
+            await #expect(throws: AgentPauseError.busy) {
+                try await engine.pause(plan, duration: .untilResumed)
+            }
+            helper.answer(true)
+            #expect(try await again.value.isPaused)
+        }
+    }
+
+    @Test
+    func `resume while a restored pause waits for its helper resumes it`() async throws {
+        try await AgentPauseEngineTests.withStore("resume-takeover") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let first = fixture.engine(store: store, signals: signals)
+            _ = try await first.pause(first.plan(), duration: .untilResumed)
+
+            let helper = HeldHelperLauncher()
+            let relaunched = Self.engine(store, fixture, signals, helper: helper, selfPID: 88888)
+            let restore = Task { await relaunched.currentState() }
+            #expect(try await Self.resumeWhileArming(relaunched, helper, acknowledged: true) == .running)
+            _ = await restore.value
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            #expect(store.readJournal() == .absent)
+        }
+    }
+
+    @Test
+    func `a resume that finds the pause busy keeps the deadline`() async throws {
+        try await AgentPauseEngineTests.withStore("busy-deadline") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            let clock = SleepingClock()
+            let engine = Self.engine(store, fixture, signals, helper: RecordingHelperLauncher(), clock: clock)
+            _ = try await engine.pause(engine.plan(), duration: .minutes(15))
+
+            let held = try #require(store.lockTransaction(timeout: 0).lock)
+            guard case .failed = await engine.resume() else {
+                Issue.record("Expected a failure while the lock is held")
+                return
+            }
+            held.release()
+            #expect(signals.resumes.isEmpty)
+            clock.base.sleepSystem(15 * 60)
+            try await waitUntil { store.readJournal() == .absent }
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+        }
+    }
+
+    @Test
+    func `a deadline that could not resume everyone tries again, a while later`() async throws {
+        try await AgentPauseEngineTests.withStore("retry-deadline") { store in
+            let fixture = OrcaFixture.make()
+            let signals = RecordingSignals(table: fixture.table)
+            signals.afterStop = { [weak signals] pid in if pid == 205 { signals?.failures[205] = EPERM } }
+            let clock = FakeClock()
+            let end = clock.bootSeconds() + 15 * 60
+            clock.duringSleep = { [weak signals] _ in
+                // The fault passes a minute after the end.
+                if clock.bootSeconds() >= end + 60 { signals?.failures = [:] }
+            }
+            let engine = Self.engine(store, fixture, signals, helper: RecordingHelperLauncher(), clock: clock)
+            #expect(try await engine.pause(engine.plan(), duration: .minutes(15)).isPaused)
+            try await waitUntil { store.readJournal() == .absent }
+            #expect(await engine.currentState() == .running)
+            #expect(fixture.table.stoppedPIDs.isEmpty)
+            // Every 15 seconds for a minute or so, not in a tight loop.
+            #expect((2...7).contains(signals.resumes.count { $0 == 205 }))
+        }
+    }
+}
+
 // MARK: - A pause whose journal disappears
 
 /// Someone deletes the pause folder, or its files are damaged, while agents are frozen.
