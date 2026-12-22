@@ -105,6 +105,7 @@ enum TokenBarUpstreamPointers {
         "reinstall or update CodexBar",
         "than CodexBar can safely process",
         "Open the CodexBar menu and click Refresh",
+        "Allow access in CodexBar Settings",
         "re-grant CodexBar access",
         "currently unavailable to CodexBar.",
         "access was denied. CodexBar will back off",
