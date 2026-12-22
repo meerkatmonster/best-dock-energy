@@ -492,7 +492,8 @@ final class SystemStatsReader: @unchecked Sendable {
         guard let space = disk.space, let before = disk.free, let free = self.sensors.freeDisk() else { return true }
         if max(free, before) - min(free, before) >= Self.diskChange { return true }
         /// The space macOS could reclaim can shrink without the free blocks moving. While they alone would give
-        /// another warning colour, or nearly, only the full figure can tell, so the colour never comes late.
+        /// another warning colour, or nearly, only the full figure can tell, so a warning never appears late. One that
+        /// shows can stay until the next full figure when only the reclaimable space grew.
         func level(_ available: UInt64) -> DockUsageLevel {
             SystemStatsSnapshot(diskTotalBytes: space.total, diskAvailableBytes: available).diskLevel
         }
