@@ -3313,3 +3313,6 @@
 "dock_widget_menu_battery_health" = "Batterijconditie";
 "dock_widget_menu_battery_capacity" = "%@ van oorspronkelijke capaciteit";
 "dock_widget_menu_battery_cycles" = "Batterijcycli";
+"dock_widget_menu_programs" = "Geheugen per programma";
+"dock_widget_menu_program_memory" = "ongeveer %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "Tussen haakjes: hoeveel processen onder die naam draaien. Geheugen dat ze delen wordt meer dan eens geteld.";

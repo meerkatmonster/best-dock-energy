@@ -15,6 +15,7 @@ public enum SystemStatsMenu {
         case topMemory = 0x7B04
         case moreReadings = 0x7B05
         case temperatureHistory = 0x7B06
+        case topPrograms = 0x7B07
     }
 
     /// How long the process lists may take before the menu says they are unavailable.
@@ -102,6 +103,7 @@ public enum SystemStatsMenu {
         menu.addItem(.separator())
         menu.addItem(self.sectionSubmenu(self.text("dock_widget_menu_top_cpu"), section: .topCPU))
         menu.addItem(self.sectionSubmenu(self.text("dock_widget_menu_top_memory"), section: .topMemory))
+        menu.addItem(self.sectionSubmenu(self.text("dock_widget_menu_programs"), section: .topPrograms))
         if let temperatureContext, temperatureContext.overview.isRecording
             || !temperatureContext.overview.history.days.isEmpty
         {
@@ -179,8 +181,8 @@ public enum SystemStatsMenu {
     /// What the process submenus show.
     enum ProcessList: Equatable, Sendable {
         case loading
-        /// The busiest processes by CPU and by memory, already named.
-        case top(cpu: [SystemProcessUsage], memory: [SystemProcessUsage])
+        /// The busiest processes by CPU and by memory, and the programs using the most memory, already named.
+        case top(cpu: [SystemProcessUsage], memory: [SystemProcessUsage], programs: [SystemProgramUsage])
         /// `ps` failed or took too long.
         case unavailable
 
@@ -188,7 +190,10 @@ public enum SystemStatsMenu {
         /// the background loader calls this off the main thread.
         nonisolated init(processes: [SystemProcessUsage]) {
             let top = SystemProcessSampler.topLists(processes, limit: 8, minimumCPU: 0.1)
-            self = .top(cpu: top.cpu, memory: top.memory)
+            self = .top(
+                cpu: top.cpu,
+                memory: top.memory,
+                programs: SystemProcessSampler.programsByMemory(processes, limit: 8))
         }
     }
 
@@ -449,10 +454,10 @@ public enum SystemStatsMenu {
     }
 
     private static func fillProcessLists(of menu: NSMenu, with processes: ProcessList) {
-        guard case let .top(cpu, memory) = processes else {
+        guard case let .top(cpu, memory, programs) = processes else {
             let text = self.text(
                 processes == .loading ? "dock_widget_menu_loading" : "dock_widget_menu_list_unavailable")
-            for section in [Section.topCPU, .topMemory] {
+            for section in [Section.topCPU, .topMemory, .topPrograms] {
                 self.fill(section, of: menu) { $0.addItem(self.row(text, "", isDetail: true)) }
             }
             return
@@ -466,6 +471,18 @@ public enum SystemStatsMenu {
             for process in memory {
                 submenu.addItem(self.row(process.name, self.memoryText(process.memoryBytes)))
             }
+        }
+        self.fill(.topPrograms, of: menu) { submenu in
+            for program in programs {
+                let memory = self.memoryText(program.memoryBytes)
+                submenu.addItem(self.row(
+                    program.name,
+                    program.processCount > 1
+                        ? DockWidgetText.format("dock_widget_menu_program_memory", memory, program.processCount)
+                        : memory))
+            }
+            submenu.addItem(.separator())
+            submenu.addItem(self.note(self.text("dock_widget_menu_programs_note"), isDetail: true))
         }
     }
 

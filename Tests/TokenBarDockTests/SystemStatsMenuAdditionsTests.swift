@@ -191,4 +191,53 @@ struct SystemStatsMenuAdditionsTests {
         #expect(SystemToolOutput.read("/usr/bin/false", arguments: [], timeout: 5) == nil)
         #expect(SystemToolOutput.read("/bin/echo", arguments: ["hi"], timeout: 5) == Data("hi\n".utf8))
     }
+
+    // MARK: Memory by program
+
+    private static func process(_ name: String, _ megabytes: UInt64, pid: Int32) -> SystemProcessUsage {
+        SystemProcessUsage(name: name, cpuPercent: 0, memoryBytes: megabytes * 1_048_576, pid: pid)
+    }
+
+    @Test
+    func `processes with one name are added up and the largest sum comes first`() {
+        let processes = (1...28).map { Self.process("worker", 100, pid: $0) }
+            + [Self.process("Editor", 900, pid: 50), Self.process("tiny", 1, pid: 51)]
+        let programs = SystemProcessSampler.programsByMemory(processes, limit: 2) { _ in nil }
+        #expect(programs == [
+            SystemProgramUsage(name: "worker", memoryBytes: 2800 * 1_048_576, processCount: 28),
+            SystemProgramUsage(name: "Editor", memoryBytes: 900 * 1_048_576, processCount: 1),
+        ])
+    }
+
+    @Test
+    func `a name the kernel cut is completed as far as its processes agree`() {
+        func name(_ short: String, _ full: [String?]) -> String? {
+            let processes = full.indices.map { Self.process(short, 10, pid: Int32($0 + 1)) }
+            return SystemProcessSampler.programsByMemory(processes, limit: 1) { full[Int($0) - 1] }.first?.name
+        }
+        #expect(name("Fixture Browser ", ["Fixture Browser Helper (GPU)", "Fixture Browser Helper (Renderer)"])
+            == "Fixture Browser Helper")
+        #expect(name("Fixture Browser ", ["Fixture Browser Helper (Plugin)", "Fixture Browser Helper (Preview)"])
+            == "Fixture Browser Helper")
+        #expect(name("Fixture Browser ", ["Fixture Browser Helper (GPU)", nil]) == "Fixture Browser Helper (GPU)")
+        #expect(name("com.fixture.web1", ["com.fixture.web1.Content", "com.fixture.web1.Network"])
+            == "com.fixture.web1")
+        // A process that ended and whose number was given to another program.
+        #expect(name("Fixture Browser1", ["Other"]) == "Fixture Browser1")
+        #expect(name("node", ["node-wrapper"]) == "node")
+    }
+
+    @Test
+    func `the submenu says how many processes a sum covers`() {
+        let processes = (1...3).map { Self.process("worker", 1024, pid: -$0) } + [Self.process("Editor", 512, pid: -9)]
+        let menu = SystemStatsMenu.make(snapshot: SystemStatsSnapshot(), processes: processes)
+        #expect(Self.submenu("Memory by Program", of: menu).prefix(2) == ["worker\tabout 3.0 GB (3)", "Editor\t512 MB"])
+        // The note is wrapped to the menu's width.
+        let note = Self.submenu("Memory by Program", of: menu).last?.replacingOccurrences(of: "\n", with: " ")
+        #expect(note?.hasSuffix("Memory they share is counted more than once.") == true)
+        SystemStatsMenu.update(menu, processes: .unavailable)
+        #expect(Self.submenu("Memory by Program", of: menu) == ["Unavailable"])
+        SystemStatsMenu.update(menu, processes: .loading)
+        #expect(Self.submenu("Memory by Program", of: menu) == ["Loading…"])
+    }
 }

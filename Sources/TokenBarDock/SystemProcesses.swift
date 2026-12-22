@@ -18,6 +18,14 @@ public struct SystemProcessUsage: Equatable, Sendable {
     }
 }
 
+/// The memory of every process that runs under one name, for the "Memory by Program" list.
+public struct SystemProgramUsage: Equatable, Sendable {
+    public var name: String
+    /// The processes' resident memory added up. Memory they share is counted once for each of them.
+    public var memoryBytes: UInt64
+    public var processCount: Int
+}
+
 /// Lists the busiest processes, read on demand when the system stats menu opens.
 public enum SystemProcessSampler {
     /// Runs `ps` once (tens of milliseconds) and returns every process it lists, named by `ucomm`.
@@ -109,6 +117,62 @@ public enum SystemProcessSampler {
             return copy
         }
         return (cpu.map(named), memory.map(named))
+    }
+
+    /// The programs using the most memory: processes with the same `ucomm` name added together, so many small ones
+    /// show up as one large one.
+    static func programsByMemory(
+        _ processes: [SystemProcessUsage],
+        limit: Int,
+        executableName: (Int32) -> String? = SystemProcessSampler.executableName(pid:))
+        -> [SystemProgramUsage]
+    {
+        let groups = Dictionary(grouping: processes, by: \.name).map { name, members in
+            // Saturating, though no Mac has the memory for it to matter.
+            let bytes = members.reduce(UInt64(0)) { sum, member in
+                let (total, overflow) = sum.addingReportingOverflow(member.memoryBytes)
+                return overflow ? .max : total
+            }
+            return (name: name, members: members, bytes: bytes)
+        }
+        return groups
+            .sorted { ($1.bytes, $0.name) < ($0.bytes, $1.name) }
+            .prefix(limit)
+            .map { group in
+                SystemProgramUsage(
+                    name: self.programName(of: group.members, sharedName: group.name, executableName: executableName),
+                    memoryBytes: group.bytes,
+                    processCount: group.members.count)
+            }
+    }
+
+    /// The kernel keeps this many bytes of a process's name; only a name this long can have been cut.
+    private static let nameLimit = 16
+
+    /// A cut name completed from the executables behind it, as far as they agree: "Google Chrome He" becomes
+    /// "Google Chrome Helper" for "Google Chrome Helper (GPU)" and "Google Chrome Helper (Renderer)".
+    private static func programName(
+        of members: [SystemProcessUsage],
+        sharedName: String,
+        executableName: (Int32) -> String?) -> String
+    {
+        guard sharedName.utf8.count >= self.nameLimit else { return sharedName }
+        let names = Set(members.compactMap { member in
+            executableName(member.pid).flatMap { $0.hasPrefix(sharedName) ? $0 : nil }
+        })
+        guard var common = names.first else { return sharedName }
+        for name in names.dropFirst() {
+            common = common.commonPrefix(with: name)
+        }
+        if names.count > 1 {
+            if let open = common.lastIndex(of: "("), !common[open...].contains(")") {
+                common = String(common[..<open])
+            }
+            common = common.trimmingCharacters(in: CharacterSet(charactersIn: " .-_"))
+        }
+        return common.count >= sharedName.trimmingCharacters(in: CharacterSet(charactersIn: " .-_(")).count
+            ? common
+            : sharedName
     }
 
     /// The process's full executable name, or its `ucomm` name when the path is unavailable.

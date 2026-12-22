@@ -3317,3 +3317,6 @@
 "dock_widget_menu_battery_health" = "Tình trạng pin";
 "dock_widget_menu_battery_capacity" = "%@ dung lượng ban đầu";
 "dock_widget_menu_battery_cycles" = "Số chu kỳ pin";
+"dock_widget_menu_programs" = "Bộ nhớ theo chương trình";
+"dock_widget_menu_program_memory" = "khoảng %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "Trong ngoặc: số tiến trình chạy dưới tên đó. Bộ nhớ dùng chung được tính nhiều lần.";

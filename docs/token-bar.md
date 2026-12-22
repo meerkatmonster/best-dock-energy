@@ -105,6 +105,8 @@ The widget menu also shows:
 - **Battery health** and **Battery cycles** under More Readings, on Macs with a battery. They come from
   `system_profiler -json SPPowerDataType`, run in the background when the menu opens, stopped after three seconds, at
   most once a day. Only those two figures are decoded; the rest of the report, serial number included, is dropped.
+- **Memory by Program**: processes with the same kernel name added together, with how many there are. It uses the `ps`
+  list the menu already reads. Shared memory is counted once per process, so a sum says "about".
 
 These features run only in a bundle `Scripts/package_tokenbar.sh` produced: it marks the bundle with
 `TokenBarFeatures` in Info.plist. Any other build of this source, such as upstream's `package_app.sh`,

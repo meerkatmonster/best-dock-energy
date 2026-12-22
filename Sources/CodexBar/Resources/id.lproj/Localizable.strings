@@ -3318,3 +3318,6 @@
 "dock_widget_menu_battery_health" = "Kesehatan baterai";
 "dock_widget_menu_battery_capacity" = "%@ dari kapasitas awal";
 "dock_widget_menu_battery_cycles" = "Siklus baterai";
+"dock_widget_menu_programs" = "Memori menurut Program";
+"dock_widget_menu_program_memory" = "sekitar %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "Dalam tanda kurung: jumlah proses yang berjalan dengan nama itu. Memori yang dipakai bersama dihitung lebih dari sekali.";

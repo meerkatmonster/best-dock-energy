@@ -3317,3 +3317,6 @@
 "dock_widget_menu_battery_health" = "Стан батареї";
 "dock_widget_menu_battery_capacity" = "%@ початкової ємності";
 "dock_widget_menu_battery_cycles" = "Цикли батареї";
+"dock_widget_menu_programs" = "Пам’ять за програмами";
+"dock_widget_menu_program_memory" = "близько %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "У дужках: скільки процесів працює під цим іменем. Спільна для них пам’ять враховується кілька разів.";

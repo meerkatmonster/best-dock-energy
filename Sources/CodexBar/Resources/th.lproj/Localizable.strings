@@ -3318,3 +3318,6 @@
 "dock_widget_menu_battery_health" = "สุขภาพแบตเตอรี่";
 "dock_widget_menu_battery_capacity" = "%@ ของความจุเดิม";
 "dock_widget_menu_battery_cycles" = "รอบการชาร์จแบตเตอรี่";
+"dock_widget_menu_programs" = "หน่วยความจำตามโปรแกรม";
+"dock_widget_menu_program_memory" = "ประมาณ %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "ในวงเล็บ: จำนวนโปรเซสที่ทำงานในชื่อนั้น หน่วยความจำที่ใช้ร่วมกันจะถูกนับมากกว่าหนึ่งครั้ง";

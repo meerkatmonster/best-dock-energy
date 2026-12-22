@@ -3317,3 +3317,6 @@
 "dock_widget_menu_battery_health" = "Состояние батареи";
 "dock_widget_menu_battery_capacity" = "%@ исходной ёмкости";
 "dock_widget_menu_battery_cycles" = "Циклы батареи";
+"dock_widget_menu_programs" = "Память по программам";
+"dock_widget_menu_program_memory" = "около %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "В скобках: сколько процессов работает под этим именем. Общая для них память учитывается несколько раз.";

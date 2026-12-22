@@ -102,6 +102,10 @@ public enum DockWidgetText {
         "dock_widget_menu_pressure_critical": "Critical",
         "dock_widget_menu_top_cpu": "Top Processes by CPU",
         "dock_widget_menu_top_memory": "Top Processes by Memory",
+        "dock_widget_menu_programs": "Memory by Program",
+        "dock_widget_menu_program_memory": "about %1$@ (%2$d)",
+        "dock_widget_menu_programs_note": "In parentheses: how many processes run under that name. Memory they share "
+            + "is counted more than once.",
         "dock_widget_menu_more_readings": "More Readings",
         "dock_widget_menu_loading": "Loading…",
         "dock_widget_menu_list_unavailable": "Unavailable",

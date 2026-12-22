@@ -3319,3 +3319,6 @@
 "dock_widget_menu_battery_health" = "Pil sağlığı";
 "dock_widget_menu_battery_capacity" = "Özgün kapasitenin %@ kadarı";
 "dock_widget_menu_battery_cycles" = "Pil döngüleri";
+"dock_widget_menu_programs" = "Programa göre bellek";
+"dock_widget_menu_program_memory" = "yaklaşık %1$@ (%2$d)";
+"dock_widget_menu_programs_note" = "Parantez içinde: bu adla kaç işlemin çalıştığı. Paylaştıkları bellek birden fazla kez sayılır.";
