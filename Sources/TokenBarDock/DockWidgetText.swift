@@ -74,6 +74,8 @@ public enum DockWidgetText {
         "dock_widget_strip_disk_free": "Disk: %@ free",
         "dock_widget_strip_volume_line": "Volume: %@",
         "dock_widget_strip_volume_muted": "Volume: muted",
+        "dock_widget_strip_heat_high": "Heat: high, macOS may be slowing this Mac",
+        "dock_widget_strip_heat_critical": "Heat: critical, macOS is slowing this Mac",
         // The widget menu
         "dock_widget_menu_capacity": "Is this Mac enough?",
         "dock_widget_menu_capacity_memory": "Memory: %@",
@@ -86,6 +88,9 @@ public enum DockWidgetText {
         "dock_widget_menu_memory": "Memory",
         "dock_widget_menu_memory_pressure": "Memory pressure",
         "dock_widget_menu_temperature": "Temperature",
+        "dock_widget_menu_heat": "Heat",
+        "dock_widget_menu_heat_high": "High: macOS may be slowing this Mac",
+        "dock_widget_menu_heat_critical": "Critical: macOS is slowing this Mac",
         "dock_widget_menu_network": "Network",
         "dock_widget_menu_network_peak": "Peak (last 60 s)",
         "dock_widget_menu_battery": "Battery",

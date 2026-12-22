@@ -3308,3 +3308,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI がインストールされていません。https://github.com/openai/codex からインストールし、codex を一度実行してサインインしてから、再読み込みしてください。";
 "dock_temp_show_title" = "CPU 温度を表示（非公開の macOS インターフェイスを使用）";
 "dock_temp_show_subtitle" = "オフの間は温度センサーを読み取りません。";
+"dock_widget_strip_heat_high" = "発熱: 高、macOSがこのMacの速度を下げている可能性があります";
+"dock_widget_strip_heat_critical" = "発熱: 危険、macOSがこのMacの速度を下げています";
+"dock_widget_menu_heat" = "発熱";
+"dock_widget_menu_heat_high" = "高: 速度が下がっている可能性あり";
+"dock_widget_menu_heat_critical" = "危険: macOSが速度を下げています";

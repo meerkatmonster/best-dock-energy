@@ -3309,3 +3309,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI не установлен. Установите его с https://github.com/openai/codex, запустите codex один раз для входа, затем обновите.";
 "dock_temp_show_title" = "Показывать температуру процессора (используется недокументированный интерфейс macOS)";
 "dock_temp_show_subtitle" = "Пока выключено, датчики температуры не опрашиваются.";
+"dock_widget_strip_heat_high" = "Нагрев: высокий, macOS может замедлять этот Mac";
+"dock_widget_strip_heat_critical" = "Нагрев: критический, macOS замедляет этот Mac";
+"dock_widget_menu_heat" = "Нагрев";
+"dock_widget_menu_heat_high" = "Высокий: macOS может замедлять Mac";
+"dock_widget_menu_heat_critical" = "Критический: macOS замедляет Mac";

@@ -97,6 +97,12 @@ saved sign-ins (see "Credential and sensor defaults" below).
 It also records memory and disk history and, once it holds at least seven days and 24 hours of readings, says
 whether more memory or storage would help ("Is this Mac enough?").
 
+The widget menu also shows:
+- **Heat**, only while macOS reports a serious or critical thermal state: "High: macOS may be slowing this Mac" or
+  "Critical: macOS is slowing this Mac". It is macOS's own verdict (`ProcessInfo.thermalState`), not a sensor reading,
+  so it shows with the temperature switched off too. The strip's hover text and accessibility value then end with the
+  same news.
+
 These features run only in a bundle `Scripts/package_tokenbar.sh` produced: it marks the bundle with
 `TokenBarFeatures` in Info.plist. Any other build of this source, such as upstream's `package_app.sh`,
 `compile_and_run.sh` or a bare `swift run CodexBar`, behaves like CodexBar: no panels, no Settings → Dock, no

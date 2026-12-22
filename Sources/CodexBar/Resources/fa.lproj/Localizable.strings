@@ -3312,3 +3312,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI نصب نشده است. آن را از https://github.com/openai/codex نصب کنید، برای ورود codex را یک بار اجرا کنید و سپس تازه‌سازی کنید.";
 "dock_temp_show_title" = "نمایش دمای CPU (از یک رابط مستندنشدهٔ macOS استفاده می‌کند)";
 "dock_temp_show_subtitle" = "تا وقتی خاموش است، حسگرهای دما خوانده نمی‌شوند.";
+"dock_widget_strip_heat_high" = "گرما: زیاد، ممکن است macOS این Mac را کند کند";
+"dock_widget_strip_heat_critical" = "گرما: بحرانی، macOS این Mac را کند می‌کند";
+"dock_widget_menu_heat" = "گرما";
+"dock_widget_menu_heat_high" = "زیاد: شاید macOS این Mac را کند کند";
+"dock_widget_menu_heat_critical" = "بحرانی: macOS این Mac را کند می‌کند";

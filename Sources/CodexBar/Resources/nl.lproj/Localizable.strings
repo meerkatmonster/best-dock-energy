@@ -3305,3 +3305,8 @@
 "tokenbar_codex_install_detail" = "De Codex CLI is niet geïnstalleerd. Installeer die via https://github.com/openai/codex, voer codex eenmaal uit om in te loggen en ververs daarna.";
 "dock_temp_show_title" = "CPU-temperatuur tonen (gebruikt een niet-gedocumenteerde macOS-interface)";
 "dock_temp_show_subtitle" = "Zolang dit uit staat, worden de temperatuursensoren niet gelezen.";
+"dock_widget_strip_heat_high" = "Hitte: hoog, macOS vertraagt deze Mac mogelijk";
+"dock_widget_strip_heat_critical" = "Hitte: kritiek, macOS vertraagt deze Mac";
+"dock_widget_menu_heat" = "Hitte";
+"dock_widget_menu_heat_high" = "Hoog: macOS vertraagt mogelijk";
+"dock_widget_menu_heat_critical" = "Kritiek: macOS vertraagt deze Mac";

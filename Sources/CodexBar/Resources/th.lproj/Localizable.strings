@@ -3310,3 +3310,8 @@
 "tokenbar_codex_install_detail" = "ยังไม่ได้ติดตั้ง Codex CLI ติดตั้งจาก https://github.com/openai/codex เรียกใช้ codex หนึ่งครั้งเพื่อลงชื่อเข้าใช้ แล้วรีเฟรช";
 "dock_temp_show_title" = "แสดงอุณหภูมิ CPU (ใช้อินเทอร์เฟซของ macOS ที่ไม่มีเอกสารเผยแพร่)";
 "dock_temp_show_subtitle" = "เมื่อปิดอยู่ จะไม่มีการอ่านเซ็นเซอร์อุณหภูมิ";
+"dock_widget_strip_heat_high" = "ความร้อน: สูง macOS อาจกำลังทำให้ Mac เครื่องนี้ช้าลง";
+"dock_widget_strip_heat_critical" = "ความร้อน: วิกฤต macOS กำลังทำให้ Mac เครื่องนี้ช้าลง";
+"dock_widget_menu_heat" = "ความร้อน";
+"dock_widget_menu_heat_high" = "สูง: macOS อาจลดความเร็ว";
+"dock_widget_menu_heat_critical" = "วิกฤต: macOS กำลังลดความเร็ว";

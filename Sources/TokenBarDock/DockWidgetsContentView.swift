@@ -104,14 +104,25 @@ class DockWidgetsContentView: DockPanelContentView {
     /// One line per widget on screen, in screen order, read by VoiceOver.
     override var contentDescription: String {
         let now = self.now()
-        return self.kinds.map { self.spokenDescription(of: $0, now: now) }.joined(separator: "\n")
+        return (self.kinds.map { self.spokenDescription(of: $0, now: now) } + self.heatLines).joined(separator: "\n")
     }
 
     /// The tooltip: a short line per widget on screen. The accessibility help stays a hint, so VoiceOver does
     /// not read the readings twice.
     var shortDescription: String {
         let now = self.now()
-        return self.kinds.compactMap { self.shortDescription(of: $0, now: now) }.joined(separator: "\n")
+        return (self.kinds.compactMap { self.shortDescription(of: $0, now: now) } + self.heatLines)
+            .joined(separator: "\n")
+    }
+
+    /// A last line while heat is limiting the Mac. Only beside a widget that is sampled: without one the last reading
+    /// may be old.
+    private var heatLines: [String] {
+        guard let limit = self.snapshot.heatLimit,
+              self.kinds.contains(where: { !SystemStatsSources(for: $0).isEmpty })
+        else { return [] }
+        return [DockWidgetText.string(
+            limit == .critical ? "dock_widget_strip_heat_critical" : "dock_widget_strip_heat_high")]
     }
 
     // The hover text and the accessibility texts are built when someone asks for them, not on every reading.

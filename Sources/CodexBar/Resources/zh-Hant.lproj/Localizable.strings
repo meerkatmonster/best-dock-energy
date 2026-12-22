@@ -3286,3 +3286,8 @@
 "tokenbar_codex_install_detail" = "尚未安裝 Codex CLI。請從 https://github.com/openai/codex 安裝，執行一次 codex 登入，然後重新整理。";
 "dock_temp_show_title" = "顯示 CPU 溫度（使用未公開的 macOS 介面）";
 "dock_temp_show_subtitle" = "關閉時不會讀取溫度感測器。";
+"dock_widget_strip_heat_high" = "發熱：高，macOS 可能正在降低這台 Mac 的速度";
+"dock_widget_strip_heat_critical" = "發熱：危急，macOS 正在降低這台 Mac 的速度";
+"dock_widget_menu_heat" = "發熱";
+"dock_widget_menu_heat_high" = "高：macOS 可能正在降速";
+"dock_widget_menu_heat_critical" = "危急：macOS 正在降速";

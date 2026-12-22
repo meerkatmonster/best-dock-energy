@@ -3308,3 +3308,8 @@
 "tokenbar_codex_install_detail" = "A CLI do Codex não está instalada. Instale-a em https://github.com/openai/codex, execute codex uma vez para entrar e depois atualize.";
 "dock_temp_show_title" = "Mostrar a temperatura da CPU (usa uma interface não documentada do macOS)";
 "dock_temp_show_subtitle" = "Enquanto estiver desativado, os sensores de temperatura não são lidos.";
+"dock_widget_strip_heat_high" = "Calor: alto, o macOS pode estar deixando este Mac mais lento";
+"dock_widget_strip_heat_critical" = "Calor: crítico, o macOS está deixando este Mac mais lento";
+"dock_widget_menu_heat" = "Calor";
+"dock_widget_menu_heat_high" = "Alto: o macOS pode reduzir o ritmo";
+"dock_widget_menu_heat_critical" = "Crítico: o macOS reduz o ritmo";

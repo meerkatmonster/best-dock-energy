@@ -3276,3 +3276,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI가 설치되어 있지 않습니다. https://github.com/openai/codex에서 설치하고 codex를 한 번 실행해 로그인한 다음 새로 고치세요.";
 "dock_temp_show_title" = "CPU 온도 표시(문서화되지 않은 macOS 인터페이스 사용)";
 "dock_temp_show_subtitle" = "꺼져 있는 동안에는 온도 센서를 읽지 않습니다.";
+"dock_widget_strip_heat_high" = "발열: 높음, macOS가 이 Mac의 속도를 낮추고 있을 수 있음";
+"dock_widget_strip_heat_critical" = "발열: 위험, macOS가 이 Mac의 속도를 낮추는 중";
+"dock_widget_menu_heat" = "발열";
+"dock_widget_menu_heat_high" = "높음: 속도가 느려질 수 있음";
+"dock_widget_menu_heat_critical" = "위험: macOS가 속도를 낮추는 중";

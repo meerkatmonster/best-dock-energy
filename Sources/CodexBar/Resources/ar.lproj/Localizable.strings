@@ -3312,3 +3312,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI غير مثبّت. ثبّته من https://github.com/openai/codex، وشغّل codex مرة واحدة لتسجيل الدخول، ثم حدّث.";
 "dock_temp_show_title" = "إظهار حرارة المعالج (يستخدم واجهة macOS غير موثّقة)";
 "dock_temp_show_subtitle" = "عند إيقاف هذا الخيار لا تُقرأ حساسات الحرارة.";
+"dock_widget_strip_heat_high" = "السخونة: مرتفعة، قد يبطئ macOS جهاز Mac هذا";
+"dock_widget_strip_heat_critical" = "السخونة: حرجة، يبطئ macOS جهاز Mac هذا";
+"dock_widget_menu_heat" = "السخونة";
+"dock_widget_menu_heat_high" = "مرتفعة: قد يبطئ macOS هذا الجهاز";
+"dock_widget_menu_heat_critical" = "حرجة: يبطئ macOS هذا الجهاز";

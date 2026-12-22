@@ -3310,3 +3310,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI belum terpasang. Pasang dari https://github.com/openai/codex, jalankan codex sekali untuk masuk, lalu segarkan.";
 "dock_temp_show_title" = "Tampilkan suhu CPU (memakai antarmuka macOS yang tidak terdokumentasi)";
 "dock_temp_show_subtitle" = "Selama ini nonaktif, sensor suhu tidak dibaca.";
+"dock_widget_strip_heat_high" = "Panas: tinggi, macOS mungkin memperlambat Mac ini";
+"dock_widget_strip_heat_critical" = "Panas: kritis, macOS memperlambat Mac ini";
+"dock_widget_menu_heat" = "Panas";
+"dock_widget_menu_heat_high" = "Tinggi: macOS mungkin melambat";
+"dock_widget_menu_heat_critical" = "Kritis: macOS memperlambat Mac ini";

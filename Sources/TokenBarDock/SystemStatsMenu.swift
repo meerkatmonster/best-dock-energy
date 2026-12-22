@@ -248,6 +248,12 @@ public enum SystemStatsMenu {
                 items += self.todayTemperatureRows(temperature)
             }
         }
+        // macOS's own verdict, not a sensor reading, so it shows with the temperature switched off too.
+        if let limit = snapshot.heatLimit {
+            items.append(self.row(
+                self.text("dock_widget_menu_heat"),
+                self.text(limit == .critical ? "dock_widget_menu_heat_critical" : "dock_widget_menu_heat_high")))
+        }
         func rates(_ down: Double?, _ up: Double?) -> String {
             let download = SystemStatsFormatting.networkRate(
                 down,
@@ -609,7 +615,8 @@ struct SystemStatsMenuRow: Equatable {
 /// ellipsis, so a label never runs into its value.
 struct SystemStatsRowLayout: Equatable {
     static let maximumLabelWidth: CGFloat = 180
-    static let maximumValueWidth: CGFloat = 200
+    /// Wide enough for the heat warning in every language.
+    static let maximumValueWidth: CGFloat = 270
     /// The widest any row gets; a row without a value may use all of it.
     static var maximumRowWidth: CGFloat {
         self.maximumLabelWidth + self.gap + self.maximumValueWidth

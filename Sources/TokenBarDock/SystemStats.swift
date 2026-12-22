@@ -231,6 +231,21 @@ public struct SystemStatsSnapshot: Equatable, Sendable {
         return .normal
     }
 
+    /// macOS says heat is limiting this Mac, and how badly. Nil below that, "fair" included: fans or a slightly slower
+    /// background are all it means.
+    enum HeatLimit: Equatable {
+        case high
+        case critical
+    }
+
+    var heatLimit: HeatLimit? {
+        switch self.thermalState {
+        case .serious: .high
+        case .critical: .critical
+        default: nil
+        }
+    }
+
     /// Die temperature at which Apple silicon in a fanless MacBook Air begins to throttle.
     ///
     /// Apple publishes no figure. Stress tests of fanless M-series Airs show the chip climbing past

@@ -3309,3 +3309,8 @@
 "tokenbar_codex_install_detail" = "Chưa cài Codex CLI. Cài từ https://github.com/openai/codex, chạy codex một lần để đăng nhập, rồi làm mới.";
 "dock_temp_show_title" = "Hiện nhiệt độ CPU (dùng giao diện macOS không được công bố)";
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
+"dock_widget_strip_heat_high" = "Nhiệt: cao, macOS có thể đang làm chậm máy Mac này";
+"dock_widget_strip_heat_critical" = "Nhiệt: nguy cấp, macOS đang làm chậm máy Mac này";
+"dock_widget_menu_heat" = "Nhiệt";
+"dock_widget_menu_heat_high" = "Cao: macOS có thể đang giảm tốc";
+"dock_widget_menu_heat_critical" = "Nguy cấp: macOS đang giảm tốc";
