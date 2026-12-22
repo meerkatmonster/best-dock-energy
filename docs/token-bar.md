@@ -298,6 +298,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDockDemo` | Runs the panels with sample usage data, for checking layout without the full app. `ReadmeImage.swift` draws the README's picture, with `Sources/TokenBarDock/DockPanelStillImage.swift`. |
 | `Sources/CodexBar/TokenBar` | The app-side glue: coordinator, shared settings object, Settings pane, app name, feature gate, usage-menu lookup, `TokenBarAgentsController` (Orca agents and Pause All Agents), and `TokenBarCleanLaunch` (relaunches a copy an agent started; see "Things that will surprise you"). |
 | `Sources/CodexBarCore/TokenBar` | `AgentSessionEnvironment`: which environment variables an Orca or Claude Code agent session sets. `TokenBarBuild` and `TokenBarCredentialPolicy`: whether this is a Best Dock Energy build (the `TokenBarFeatures` gate, including bundled helpers), and its credential defaults. `ProjectLinks.swift`: the web addresses the app shows. |
+| `Sources/CodexBarCore/CostUsageRefreshPolicy.swift` | How the app trades a short-lived copy in memory for less work per cost refresh. Off until the app installs it. See "Cost refreshes". |
 | `Sources/CodexBar/TokenBar/TokenBarAbout.swift` | Settings → About's links and footer, the notices it lists, and what a Best Dock Energy build does where upstream points at CodexBar. See "About, notices and upstream pointers". |
 | `Sources/CodexBar/TokenBar/TokenBarUpdates.swift` | What a build with an update feed of our own does with Sparkle: which feed counts, and that nothing is checked or installed before the user agrees. See "Signed updates". |
 | `Sources/CodexBar/TokenBar/TokenBarResponseCache.swift` | Deletes, once, the provider replies earlier versions cached on disk. |
@@ -317,6 +318,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
 | `Tests/CodexBarTests/TokenBarAppGlueTests.swift` | The feature gate, the update-feed check, the usage-menu choice and the app name. |
+| `Tests/CodexBarTests/TokenBarCostRefreshTests.swift` | Cost refreshes: the device number, half-hourly report saves, one folder walk and one decode, one price catalog. |
 | `Tests/CodexBarTests/TokenBarAboutTests.swift` | About's links and strings, the notices, documentation links, and the Homebrew and CLI gates. |
 | `Tests/CodexBarTests/TokenBarUpdatesTests.swift` | The feed check, the unanswered question and the hidden beta channel. |
 | `Tests/CodexBarTests/TokenBarDockUsageRowTests.swift` | The usage panel's rows, the stand-in week and the halves' titles. |
@@ -380,6 +382,17 @@ Hooks in upstream files, to re-check after every upstream merge:
   left in `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy` are deleted once by `TokenBarResponseCache`, which
   touches only `URLCache`'s own files in that one folder. `URLSession.shared` (currency rates and model prices, which
   are public) still uses the system's shared cache and may make a new file there.
+- Cost tracking (`Sources/CodexBarCore/Vendored/CostUsage`), explained in "Cost refreshes":
+  - `CostUsageClaudeCache.swift`: `CostUsageClaudeFileStamp.sameFile` and `==` ignore the device number; the report memo
+    can hold its write (`isWriteHeld`, `writeHeldEntries`) and leaves a `.certificate` file meanwhile.
+  - `CostUsageScanner+Claude.swift`: `sameFile` in two comparisons, the shared folder listing in
+    `inventoryClaudeRoots`, and `isCertificateOnly` in two conditions.
+  - `CostUsageStore+ReadView.swift` and `CostUsageStore.swift`: `sharedCodexReport`, dropped soon after its last use.
+  - `CostUsageStore+TestHooks.swift`: `refreshPolicy`, so tests can set a policy without changing the process's.
+  - `ModelsDevPricing.swift`: `ModelsDevCacheMemo.store` reuses an equal catalog it already holds.
+  - `CodexbarApp.swift`: the last line of `applicationWillTerminate` writes the held memos.
+  - Upstream's 347fc425c (lower peak memory for Claude cost refreshes) is cherry-picked ahead of the merge that will
+    bring it. Take upstream's version of those lines then.
 - `CodexBarSingleInstance.swift`: `relaunchedFrom`, the process ID a clean copy gets from the copy that started it. That
   copy waits for the clean one to check in with LaunchServices, so the clean one must not wait for it to exit.
 - `Scripts/package_app.sh`: one line; `CODEXBAR_SKIP_WIDGET_EXTENSION=1` skips building the widget extension.
@@ -1457,6 +1470,24 @@ mouse down and up (with how long each event waited), the click callback, the men
 and how many menus CodexBar believed were open), `menu.update()`, the measured menu size, and the `popUp` call and
 its result. The file keeps its last 300 lines and holds no usage figures, account names, or calendar text. The setting
 lives in the app's own defaults domain, so a build with another bundle identifier needs that identifier instead.
+
+## Cost refreshes
+
+`TokenBarDockCoordinator.start` installs `CostUsageRefreshPolicy.app`. The CLI and upstream's own tests install nothing
+and keep upstream's behaviour. Reports are the same either way.
+
+- **Claude report memos** (`claude-v6.report-memo.json` and `claude-history-v6.report-memo.json`, about 15 MB each) are
+  written at most every 30 minutes, and once on a normal quit. In between, the report is held in memory and a file of a
+  few kilobytes, `<memo>.certificate`, records which transcript cache the held report belongs to. After a crash, or
+  `pkill`, which is not a normal quit, the old memo is rejected and the certificate lets the next launch rebuild the
+  report from the cached rows. Without it upstream's window check would parse every transcript again. Official CodexBar,
+  which shares the folder, ignores the file.
+- **One decoded Codex history and one Claude folder listing** serve all reports of a refresh, and are dropped 20 seconds
+  after their last use. The history is reused only while the database stamp is unchanged. The listing is reused only
+  while every folder in it is unchanged, and each transcript's size and time is still read each time.
+- **The device number** in a stored file identity (`device:inode`) is ignored when comparing, because macOS can give the
+  same volume another one after a restart. It is still written, so old caches and official CodexBar keep working.
+- **Equal price catalogs** in several cost caches share one decoded copy.
 
 ## Things that will surprise you
 
