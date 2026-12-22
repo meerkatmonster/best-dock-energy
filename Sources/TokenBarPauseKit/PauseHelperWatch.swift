@@ -25,6 +25,48 @@ import Foundation
 //   lock, so a takeover or a new pause that lands in between is never resumed by mistake.
 // - Once the journal is gone the helper exits. An unreadable journal is retried; it is never deleted.
 
+/// Whether an owner record names a running Token Bar, as the crash helper judges it.
+///
+/// A process once recognised as Token Bar stays recognised by its pid and start time for as long as it runs: moving or
+/// renaming the app changes the path of its executable, not what it is. A process not seen before (a relaunch taking
+/// the pause over) must run the original owner's executable, or carry its signing identity.
+public final class PauseOwnerTrust {
+    private var recognised: Set<ProcessIdentity>
+    private let liveness: (ProcessIdentity) -> ProcessLiveness
+    private let isSameApp: (ProcessIdentity) -> Bool?
+
+    /// - Parameters:
+    ///   - owner: the original owner, already checked against the helper's arguments, its record and the live process.
+    ///   - isSameApp: whether a new process is the original owner's app; nil when that could not be determined.
+    public init(
+        owner: ProcessIdentity,
+        liveness: @escaping (ProcessIdentity) -> ProcessLiveness,
+        isSameApp: @escaping (ProcessIdentity) -> Bool?)
+    {
+        self.recognised = [owner]
+        self.liveness = liveness
+        self.isSameApp = isSameApp
+    }
+
+    public func status(_ identity: ProcessIdentity) -> PauseHelperWatch.OwnerStatus {
+        switch self.liveness(identity) {
+        case .gone: return .gone
+        case .unknown: return .unknown
+        case .alive: break
+        }
+        if self.recognised.contains(identity) { return .alive }
+        switch self.isSameApp(identity) {
+        case nil: return .unknown
+        case false?: return .gone
+        case true?: break
+        }
+        // The answer was about a pid; make sure it still belongs to the process asked about.
+        guard case .alive = self.liveness(identity) else { return .unknown }
+        self.recognised.insert(identity)
+        return .alive
+    }
+}
+
 public struct PauseHelperWatch: Sendable, Equatable {
     public enum Action: Sendable, Equatable {
         /// Nothing to do yet; check again on the next tick or exit event.

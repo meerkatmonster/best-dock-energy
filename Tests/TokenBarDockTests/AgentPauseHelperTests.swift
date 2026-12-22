@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 import TokenBarPauseKit
@@ -232,5 +233,86 @@ struct AgentPauseHelperTests {
             journal: .absent,
             owner: Self.owner(Self.tokenBar),
             status: alive) == nil)
+    }
+}
+
+// MARK: - Who counts as Token Bar
+
+struct PauseOwnerTrustTests {
+    private static let owner = ProcessIdentity(pid: 500, startTime: 1)
+    private static let other = ProcessIdentity(pid: 600, startTime: 2)
+
+    /// A process table and signature answers the test changes as it goes.
+    private final class World {
+        var alive: Set<ProcessIdentity> = [owner, other]
+        var unknown: Set<ProcessIdentity> = []
+        var sameApp: Bool?
+        var questions = 0
+
+        func liveness(_ identity: ProcessIdentity) -> ProcessLiveness {
+            if self.unknown.contains(identity) { return .unknown }
+            guard self.alive.contains(identity) else { return .gone }
+            return .alive(KernelProcess(
+                pid: identity.pid,
+                ppid: 1,
+                pgid: identity.pid,
+                uid: getuid(),
+                startTime: identity.startTime,
+                name: "x",
+                isStopped: false))
+        }
+
+        func trust() -> PauseOwnerTrust {
+            PauseOwnerTrust(owner: PauseOwnerTrustTests.owner, liveness: self.liveness, isSameApp: { _ in
+                self.questions += 1
+                return self.sameApp
+            })
+        }
+    }
+
+    @Test
+    func `the watched process stays trusted by pid and start time, wherever its app is moved`() {
+        let world = World()
+        // Its executable no longer matches anything known.
+        world.sameApp = false
+        let trust = world.trust()
+        #expect(trust.status(Self.owner) == .alive)
+        #expect(world.questions == 0)
+        world.unknown = [Self.owner]
+        #expect(trust.status(Self.owner) == .unknown)
+        world.unknown = []
+        world.alive = []
+        #expect(trust.status(Self.owner) == .gone)
+        // Its pid handed to another process is not the owner.
+        #expect(trust.status(ProcessIdentity(pid: Self.owner.pid, startTime: 9)) == .gone)
+    }
+
+    @Test
+    func `a new owner must be the same app, and is then trusted like the first`() {
+        let world = World()
+        let trust = world.trust()
+        #expect(trust.status(Self.other) == .unknown)
+        world.sameApp = false
+        #expect(trust.status(Self.other) == .gone)
+        world.sameApp = true
+        #expect(trust.status(Self.other) == .alive)
+        // Moved after taking over.
+        world.sameApp = false
+        #expect(trust.status(Self.other) == .alive)
+    }
+
+    @Test
+    func `moving the app while paused neither resumes the agents nor drops the acknowledgement`() {
+        let world = World()
+        world.sameApp = false
+        let trust = world.trust()
+        var watch = PauseHelperWatch(watching: Self.owner)
+        let record = PauseOwnerRecord(pid: 500, startTime: 1, generation: "G1", keepPaused: false)
+        let journal = PauseHelperWatch.JournalStatus.present(generation: "G1", deadline: nil)
+        for now in stride(from: 0.0, through: 600, by: 60) {
+            #expect(watch.step(now: now, journal: journal, owner: record, status: trust.status) == .wait)
+        }
+        #expect(watch.acknowledgement(
+            helper: Self.other, journal: journal, owner: record, status: trust.status) != nil)
     }
 }

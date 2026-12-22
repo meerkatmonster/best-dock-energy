@@ -1210,6 +1210,11 @@ else, reaped and its pid reissued within microseconds.
 **Time.** Timed pauses and the helper's one-minute grace run on the boot clock, which counts sleep and ignores
 wall-clock changes; deadlines are checked every 15 seconds, on wake and at launch.
 
+**Whom the helper trusts.** It keeps trusting the Best Dock Energy process it was started for by pid and start time, so
+moving or renaming the app while agents are paused does not look like a crash. A new process that takes the pause
+over must run the same executable or meet the first one's designated code-signing requirement (`PauseOwnerTrust`).
+An ad-hoc signed build has no lasting identity: a *different* ad-hoc build started from another path is not accepted.
+
 The helper's `--journal-dir` option is for tests only (it needs `TOKENBAR_PAUSE_TEST_DIRECTORY=1`).
 
 Tests: `Scripts/tokenbar_dock_test.sh --filter AgentPause` (synthetic process tables, plus one test that freezes
