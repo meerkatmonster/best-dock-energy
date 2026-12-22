@@ -19,6 +19,8 @@ SPEC.loader.exec_module(runner)
 
 TESTS = ROOT / "Tests/CodexBarTests"
 WARNING = "warning: No matching test cases were run"
+# Upstream's "Release policy" workflow runs these files on Linux too. The app tests they are about run on a Mac.
+needs_mac = unittest.skipUnless(sys.platform == "darwin", "macOS only")
 
 
 def git(*arguments):
@@ -117,6 +119,7 @@ class TestRunTests(unittest.TestCase):
                      "CODEXBAR_TEST_PREFERENCES": folder})
             return result, time.monotonic() - start
 
+    @needs_mac
     def test_tests_that_fall_silent_are_shown_and_stopped(self):
         result, took = self.stall("import time; print('begun', flush=True); time.sleep(100)", 1)
         self.assertEqual(result.returncode, 1)
@@ -143,6 +146,7 @@ class TestRunTests(unittest.TestCase):
             self.assertEqual(runner.main(["run", "--"]), 2)
 
 
+@needs_mac
 class SettingsTidyTests(unittest.TestCase):
     """In a scratch folder only."""
 
