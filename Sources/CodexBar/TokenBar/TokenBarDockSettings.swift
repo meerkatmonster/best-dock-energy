@@ -19,6 +19,9 @@ final class TokenBarDockSettings {
     /// Widgets on screen right now. Enabled widgets missing from this list are waiting for room.
     var visibleWidgets: [DockWidgetKind] = []
 
+    /// False on a Mac without a battery, whose Battery widget has nothing to show however much room there is.
+    var hasBattery = true
+
     /// Upgrade advice from recorded memory and disk history. Nil until the recorder has started.
     var capacityAdvice: CapacityAdvice?
 
@@ -130,6 +133,14 @@ final class TokenBarDockSettings {
 
     func isEnabled(_ kind: DockWidgetKind) -> Bool {
         !self.preferences.hiddenWidgets.contains(kind)
+    }
+
+    /// Enabled but not on screen: the Dock has left no room for it.
+    func isWaitingForRoom(_ kind: DockWidgetKind) -> Bool {
+        self.isEnabled(kind)
+            && self.preferences.showsSystemStatsPanel
+            && !self.visibleWidgets.contains(kind)
+            && (kind != .battery || self.hasBattery)
     }
 
     func setEnabled(_ enabled: Bool, for kind: DockWidgetKind) {

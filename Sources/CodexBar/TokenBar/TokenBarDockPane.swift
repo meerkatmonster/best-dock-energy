@@ -113,6 +113,7 @@ struct TokenBarDockPane: View {
         .formStyle(.grouped)
         .onAppear {
             self.dockEdge = DockPreferences.current().edge
+            self.model.hasBattery = SystemPowerState.current().batteryPercent != nil
             self.model.recheckAccessibilityHandler?()
         }
     }
@@ -226,10 +227,7 @@ private struct TokenBarDockWidgetRow: View {
     var body: some View {
         let order = self.model.preferences.widgetOrder
         let isEnabled = self.model.isEnabled(self.kind)
-        // Enabled but not on screen: the Dock has left no room for it.
-        let isWaitingForRoom = isEnabled
-            && self.model.preferences.showsSystemStatsPanel
-            && !self.model.visibleWidgets.contains(self.kind)
+        let isWaitingForRoom = self.model.isWaitingForRoom(self.kind)
 
         VStack(alignment: .leading, spacing: 6) {
             self.header(isEnabled: isEnabled, isWaitingForRoom: isWaitingForRoom, order: order)
