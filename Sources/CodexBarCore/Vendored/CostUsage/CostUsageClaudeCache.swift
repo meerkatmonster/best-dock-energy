@@ -31,6 +31,19 @@ struct CostUsageClaudeFileStamp: Equatable, Sendable, Codable {
         self.modifiedSeconds * 1000 + self.modifiedNanoseconds / 1_000_000
     }
 
+    /// Files are already matched by path, so the device number is only noise: macOS can give the same volume a
+    /// different one after a restart, and comparing it made every transcript parse again. It stays in the stored
+    /// form ("device:inode"), so existing caches keep working and official CodexBar can still read them.
+    static func sameFile(_ lhs: String?, _ rhs: String?) -> Bool {
+        guard let lhs, let rhs else { return false }
+        return lhs == rhs || lhs.split(separator: ":").last == rhs.split(separator: ":").last
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.size == rhs.size && lhs.modifiedSeconds == rhs.modifiedSeconds
+            && lhs.modifiedNanoseconds == rhs.modifiedNanoseconds && self.sameFile(lhs.fileID, rhs.fileID)
+    }
+
     static func read(at url: URL) -> Self? {
         try? self.readIfPresent(at: url)
     }

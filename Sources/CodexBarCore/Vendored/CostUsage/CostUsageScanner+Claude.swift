@@ -691,7 +691,7 @@ extension CostUsageScanner {
     {
         try state.checkCancellation?()
         let cached = state.cache.files[path]
-        let sameFile = state.sourceFileIDs[path] == stamp.fileID
+        let sameFile = CostUsageClaudeFileStamp.sameFile(state.sourceFileIDs[path], stamp.fileID)
 
         if let cached, sameFile,
            cached.mtimeUnixMs == stamp.mtimeUnixMs,
@@ -900,7 +900,10 @@ extension CostUsageScanner {
         let scanConfigurationChanged = priorMemo.map {
             $0.reportKey.scanConfiguration != reportKey.scanConfiguration
         } ?? false
-        let sourceIdentitiesChanged = artifact.sourceFileIDs != sourceInventory.mapValues(\.fileID)
+        let sourceIdentitiesChanged = artifact.sourceFileIDs.count != sourceInventory.count
+            || !sourceInventory.allSatisfy {
+                CostUsageClaudeFileStamp.sameFile(artifact.sourceFileIDs[$0.key], $0.value.fileID)
+            }
         let shouldMutateCache = options.forceRescan
             || sourceIdentitiesChanged
             || windowExpanded
