@@ -384,6 +384,9 @@ public enum OrcaPsParser {
         if first.state == second.state, first.state.endedBadly {
             // The later time, whichever row comes first: a cleared agent must not look like a new failure.
             kept.since = [first.since, second.since].compactMap(\.self).max()
+        } else if first.state == second.state, first.state.needsUser {
+            // The earlier time, whichever row comes first: rows changing places must not look like a new question.
+            kept.since = [first.since, second.since].compactMap(\.self).min()
         }
         kept.unread = first.unread || second.unread
         kept.isOrchestrationWorker = first.isOrchestrationWorker || second.isOrchestrationWorker

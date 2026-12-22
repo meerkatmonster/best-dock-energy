@@ -15,9 +15,10 @@ struct OrcaWaitAlertsTests {
         _ id: String,
         _ state: OrcaAgentState = .needsAnswer,
         since: Double?,
-        kind: OrcaAgentKind = .claude) -> OrcaAgent
+        kind: OrcaAgentKind = .claude,
+        pane: String? = nil) -> OrcaAgent
     {
-        OrcaAgent(
+        var agent = OrcaAgent(
             id: id,
             kind: kind,
             state: state,
@@ -30,6 +31,8 @@ struct OrcaWaitAlertsTests {
                 projectName: "Lighthouse",
                 activationSelector: nil,
                 isFolderWorkspace: false))
+        agent.paneID = pane
+        return agent
     }
 
     /// One reading `minutes` after `now`.
@@ -115,6 +118,38 @@ struct OrcaWaitAlertsTests {
         #expect(Self.read(&alerts, [agent], at: 5) != nil)
         #expect(Self.read(&alerts, [], at: 6, isComplete: false) == nil)
         #expect(Self.read(&alerts, [agent], at: 7) == nil)
+    }
+
+    @Test
+    func `a terminal agent whose pane is parked and opened again is announced once`() throws {
+        var alerts = OrcaWaitAlerts()
+        let parked = Self.agent("pane:p1", since: 0, pane: "pane:p1")
+        let live = Self.agent("term_1", since: 0, pane: "pane:p1")
+        let reopened = Self.agent("term_2", since: 0, pane: "pane:p1")
+        let alert = try #require(Self.read(&alerts, [live], at: 5))
+        #expect(Self.read(&alerts, [parked], at: 6) == nil)
+        #expect(alerts.isCurrent(alert))
+        #expect(Self.read(&alerts, [reopened], at: 7) == nil)
+        #expect(alerts.isCurrent(alert))
+
+        // Withdrawn under the ID it had then, announced again under the one it has now.
+        alerts.withdraw(alert)
+        #expect(Self.read(&alerts, [parked], at: 8)?.waits.map(\.agentID) == ["pane:p1"])
+        // Listed under its other ID, its old wait is not kept beside the new one in a partial list.
+        #expect(Self.read(&alerts, [live], at: 9, isComplete: false) == nil)
+        #expect(Self.read(&alerts, [], at: 10, isComplete: false) == nil)
+        #expect(Self.read(&alerts, [parked], at: 11) == nil)
+        // Another agent's pane, and a new question in this one, are waits of their own.
+        #expect(Self.read(&alerts, [parked, Self.agent("term_3", since: 6, pane: "pane:p2")], at: 11) != nil)
+        #expect(Self.read(&alerts, [Self.agent("term_1", since: 12, pane: "pane:p1")], at: 17) != nil)
+    }
+
+    @Test
+    func `a terminal agent with an unknown start keeps its first sighting when parked`() {
+        var alerts = OrcaWaitAlerts()
+        #expect(Self.read(&alerts, [Self.agent("term_1", since: nil, pane: "pane:p1")], at: 0) == nil)
+        #expect(Self.read(&alerts, [Self.agent("pane:p1", since: nil, pane: "pane:p1")], at: 3) == nil)
+        #expect(Self.read(&alerts, [Self.agent("term_1", since: nil, pane: "pane:p1")], at: 5) != nil)
     }
 
     @Test
