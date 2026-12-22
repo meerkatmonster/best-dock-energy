@@ -3388,3 +3388,9 @@
 "dock_shortcut_widgets" = "Widget menüsünü aç";
 "dock_shortcut_agents" = "Ajan menüsünü aç";
 "dock_shortcuts_footer" = "Siz kaydedene kadar hiçbir şey ayarlı değildir. Kestirme her uygulamadan çalışır; menüyü kapatmak için yeniden basın.";
+"dock_welcome_title" = "Best Dock Energy’ye hoş geldiniz";
+"dock_welcome_panels" = "Dock’unuzun yanında iki panel durur. Biri yapay zekâ planlarınızdan ne kadar kaldığını, diğeri CPU, bellek ve saat gibi widget’ları gösterir.";
+"dock_welcome_accessibility" = "Erişilebilirlik izniyle Best Dock Energy, Dock’unuzun nerede başlayıp bittiğini okuyabilir; böylece paneller hemen yanında kalır. İzin olmadan ekranın köşelerinde kalırlar.";
+"dock_welcome_later" = "“İzin Ver” seçerseniz macOS onayınızı ister. Bunu daha sonra Ayarlar → Dock bölümünden de yapabilirsiniz.";
+"dock_welcome_allow" = "İzin Ver";
+"dock_welcome_not_now" = "Şimdi Değil";

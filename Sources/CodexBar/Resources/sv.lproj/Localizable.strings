@@ -3384,3 +3384,9 @@
 "dock_shortcut_widgets" = "Öppna widgetmenyn";
 "dock_shortcut_agents" = "Öppna agentmenyn";
 "dock_shortcuts_footer" = "Inget är inställt förrän du spelar in ett kortkommando. Det fungerar från alla appar; tryck igen för att stänga menyn.";
+"dock_welcome_title" = "Välkommen till Best Dock Energy";
+"dock_welcome_panels" = "Två paneler sitter bredvid Dock. Den ena visar hur mycket som är kvar av dina AI-abonnemang, den andra visar widgetar som processor, minne och tid.";
+"dock_welcome_accessibility" = "Med åtkomst till Hjälpmedel kan Best Dock Energy läsa var Dock börjar och slutar, så att panelerna håller sig precis bredvid. Utan den stannar de i skärmens hörn.";
+"dock_welcome_later" = "Om du väljer ”Tillåt” ber macOS dig bekräfta. Du kan också göra det senare i Inställningar → Dock.";
+"dock_welcome_allow" = "Tillåt";
+"dock_welcome_not_now" = "Inte nu";

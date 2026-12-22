@@ -23,8 +23,9 @@ enum TokenBarPaceWarnings {
         TokenBarBuild.isCurrentProcess && userDefaults.bool(forKey: self.onByDefaultKey)
     }
 
-    /// Warnings nobody asked for never bring up macOS's notification request. They show if notifications are allowed.
-    static func mayRequestPermission(_ userDefaults: UserDefaults = .standard) -> Bool {
+    /// A warning nobody turned on sounds only with its notification, so it is silent while notifications are not
+    /// allowed.
+    static func playsSoundAtOnce(_ userDefaults: UserDefaults = .standard) -> Bool {
         !self.isOnByDefault(userDefaults) || userDefaults.object(forKey: self.choiceKey) != nil
     }
 }

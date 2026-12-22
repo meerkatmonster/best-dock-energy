@@ -192,6 +192,14 @@ public final class DockPanelController {
         didSet { self.contentView.menuProvider = self.menuProvider }
     }
 
+    /// Runs when the user clicks the missing-permission triangle. By default it opens System Settings.
+    public var onAllowAccessibility: (@MainActor () -> Void)? {
+        didSet {
+            self.contentView.onAllowAccessibility = self.onAllowAccessibility
+                ?? { DockAccessibilityNotice.openSettings() }
+        }
+    }
+
     /// Runs when ``popUp(menu:)`` is about to show a menu, from either button.
     public var onMenuOpened: (() -> Void)?
 

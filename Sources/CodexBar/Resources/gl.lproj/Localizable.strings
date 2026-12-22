@@ -3384,3 +3384,9 @@
 "dock_shortcut_widgets" = "Abrir o menú de widgets";
 "dock_shortcut_agents" = "Abrir o menú de axentes";
 "dock_shortcuts_footer" = "Non hai ningún definido ata que o graves. Funciona desde calquera app; preme de novo para pechar o menú.";
+"dock_welcome_title" = "Benvida a Best Dock Energy";
+"dock_welcome_panels" = "Hai dous paneis a carón do Dock. Un mostra canto queda dos teus plans de IA; o outro, widgets como a CPU, a memoria e a hora.";
+"dock_welcome_accessibility" = "Con acceso de accesibilidade, Best Dock Energy pode ler onde comeza e onde remata o Dock para que os paneis queden xusto ao lado. Sen el, quedan nas esquinas da pantalla.";
+"dock_welcome_later" = "Se escolles «Permitir», macOS pediráche que o confirmes. Tamén o podes facer máis tarde en Axustes → Dock.";
+"dock_welcome_allow" = "Permitir";
+"dock_welcome_not_now" = "Agora non";

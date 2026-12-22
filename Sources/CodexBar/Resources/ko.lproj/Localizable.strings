@@ -3353,3 +3353,9 @@
 "dock_shortcut_widgets" = "위젯 메뉴 열기";
 "dock_shortcut_agents" = "에이전트 메뉴 열기";
 "dock_shortcuts_footer" = "기록하기 전에는 아무것도 설정되어 있지 않습니다. 어느 앱에서나 작동하며, 다시 누르면 메뉴가 닫힙니다.";
+"dock_welcome_title" = "Best Dock Energy에 오신 것을 환영합니다";
+"dock_welcome_panels" = "Dock 옆에 패널 두 개가 자리합니다. 하나는 AI 요금제의 남은 양을, 다른 하나는 CPU, 메모리, 시간 같은 위젯을 보여 줍니다.";
+"dock_welcome_accessibility" = "손쉬운 사용 접근을 허용하면 Best Dock Energy가 Dock의 시작과 끝 위치를 읽어 패널을 바로 옆에 둘 수 있습니다. 허용하지 않으면 패널은 화면 모서리에 머무릅니다.";
+"dock_welcome_later" = "‘허용’을 선택하면 macOS가 확인을 요청합니다. 나중에 설정 → Dock에서도 할 수 있습니다.";
+"dock_welcome_allow" = "허용";
+"dock_welcome_not_now" = "나중에";

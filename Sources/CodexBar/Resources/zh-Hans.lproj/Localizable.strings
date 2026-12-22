@@ -3377,3 +3377,9 @@
 "dock_shortcut_widgets" = "打开小组件菜单";
 "dock_shortcut_agents" = "打开代理菜单";
 "dock_shortcuts_footer" = "录制之前不会设置任何快捷键。快捷键在任何 App 中都有效；再按一次可关闭菜单。";
+"dock_welcome_title" = "欢迎使用 Best Dock Energy";
+"dock_welcome_panels" = "两个面板位于程序坞旁边。一个显示你的 AI 套餐还剩多少，另一个显示 CPU、内存和时间等小组件。";
+"dock_welcome_accessibility" = "获得“辅助功能”权限后，Best Dock Energy 可以读取程序坞的起止位置，让面板始终紧挨在旁边。没有该权限时，面板会停在屏幕角落。";
+"dock_welcome_later" = "如果选择“允许”，macOS 会请你确认。你也可以稍后在“设置”→ Dock 中操作。";
+"dock_welcome_allow" = "允许";
+"dock_welcome_not_now" = "以后再说";

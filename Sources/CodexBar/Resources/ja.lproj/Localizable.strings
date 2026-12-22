@@ -3385,3 +3385,9 @@
 "dock_shortcut_widgets" = "ウィジェットメニューを開く";
 "dock_shortcut_agents" = "エージェントメニューを開く";
 "dock_shortcuts_footer" = "記録するまで何も設定されていません。どのアプリからでも使え、もう一度押すとメニューが閉じます。";
+"dock_welcome_title" = "Best Dock Energyへようこそ";
+"dock_welcome_panels" = "Dockの横に2つのパネルが並びます。1つはAIプランの残量を、もう1つはCPU、メモリ、時刻などのウィジェットを表示します。";
+"dock_welcome_accessibility" = "アクセシビリティを許可すると、Best Dock EnergyがDockの両端の位置を読み取り、パネルをそのすぐ横に保てます。許可しない場合、パネルは画面の隅に表示されます。";
+"dock_welcome_later" = "「許可」を選ぶと、macOSが確認を求めます。あとから設定→Dockで許可することもできます。";
+"dock_welcome_allow" = "許可";
+"dock_welcome_not_now" = "今はしない";

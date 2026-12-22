@@ -182,6 +182,21 @@ private final class FakeAccessibility {
             defaults: self.defaults)
     }
 
+    /// One launch of an app that can show the window, counting how often it does.
+    @discardableResult
+    func relaunch(explained: inout Int) -> DockAccessibilityMonitor {
+        let monitor = self.makeMonitor()
+        var shows = 0
+        monitor.onExplain = { shows += 1 }
+        monitor.start()
+        explained += shows
+        self.monitors.append(monitor)
+        return monitor
+    }
+
+    /// Kept, since a monitor stops when it is released.
+    private var monitors: [DockAccessibilityMonitor] = []
+
     var polls: [Scheduled] {
         self.timers.filter { $0.repeats && !$0.isCancelled }
     }
@@ -220,6 +235,101 @@ struct DockAccessibilityMonitorTests {
             old: first.logDescription,
             new: second.logDescription,
             wasTrusted: false))
+    }
+
+    // MARK: - A fresh install explains itself first
+
+    @Test
+    func `a fresh install explains first, and the system prompt appears only after Allow`() {
+        let fake = FakeAccessibility()
+        defer { fake.cleanUp() }
+        var explained = 0
+        let monitor = fake.makeMonitor()
+        monitor.onExplain = { explained += 1 }
+        monitor.start()
+        #expect(explained == 1)
+        #expect(fake.requests == 0)
+        #expect(!monitor.isTrusted)
+
+        monitor.answerWelcome(allows: true)
+        #expect(fake.requests == 1)
+        // From here on it is an install like any other: once per signature, no window.
+        fake.relaunch(explained: &explained)
+        #expect(explained == 1)
+        #expect(fake.requests == 1)
+        fake.signature = second
+        fake.relaunch(explained: &explained)
+        #expect(explained == 1)
+        #expect(fake.requests == 2)
+    }
+
+    @Test
+    func `after Not Now nothing asks again but the user's own Allow Accessibility`() {
+        let fake = FakeAccessibility()
+        defer { fake.cleanUp() }
+        var explained = 0
+        fake.relaunch(explained: &explained).answerWelcome(allows: false)
+        fake.relaunch(explained: &explained)
+        fake.signature = second
+        let monitor = fake.relaunch(explained: &explained)
+        #expect(explained == 1)
+        #expect(fake.requests == 0)
+
+        var opened = 0
+        monitor.allow { opened += 1 }
+        #expect(fake.requests == 1)
+        #expect(opened == 0)
+        // macOS shows its prompt once, so the next time leads to System Settings.
+        monitor.allow { opened += 1 }
+        #expect(fake.requests == 1)
+        #expect(opened == 1)
+    }
+
+    @Test
+    func `quitting with the window open shows it again at the next launch`() {
+        let fake = FakeAccessibility()
+        defer { fake.cleanUp() }
+        var explained = 0
+        fake.relaunch(explained: &explained).stop()
+        fake.relaunch(explained: &explained)
+        #expect(explained == 2)
+        #expect(fake.requests == 0)
+    }
+
+    @Test
+    func `an install that was asked before, or is trusted, never sees the window`() {
+        for prepare in [
+            { $0.defaults.set(true, forKey: DockAccessibilityRecord.hasAskedKey) },
+            { $0.defaults.set(false, forKey: DockAccessibilityRecord.hasAskedKey) },
+            { $0.defaults.set(first.storageValue, forKey: DockAccessibilityRecord.signatureKey) },
+            { DockPanelPreferences().save(to: $0.defaults) },
+            { $0.isTrusted = true },
+        ] as [@MainActor (FakeAccessibility) -> Void] {
+            let fake = FakeAccessibility()
+            defer { fake.cleanUp() }
+            prepare(fake)
+            var explained = 0
+            fake.relaunch(explained: &explained)
+            #expect(explained == 0)
+            // Losing the permission later does not bring it up either.
+            fake.isTrusted = false
+            fake.relaunch(explained: &explained)
+            #expect(explained == 0)
+            #expect(DockWelcome.answer(in: fake.defaults) == nil)
+        }
+    }
+
+    @Test
+    func `an install that was asked before gets System Settings from Allow Accessibility`() {
+        let fake = FakeAccessibility()
+        defer { fake.cleanUp() }
+        fake.defaults.set(false, forKey: DockAccessibilityRecord.hasAskedKey)
+        fake.defaults.set(first.storageValue, forKey: DockAccessibilityRecord.signatureKey)
+        var explained = 0
+        var opened = 0
+        fake.relaunch(explained: &explained).allow { opened += 1 }
+        #expect(opened == 1)
+        #expect(fake.requests == 0)
     }
 
     @Test

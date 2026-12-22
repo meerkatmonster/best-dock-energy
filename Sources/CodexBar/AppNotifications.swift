@@ -62,7 +62,6 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         soundEnabled: Bool = true,
         identifier: String? = nil,
         categoryIdentifier: String = "",
-        mayRequestPermission: Bool = true,
         isCurrent: @escaping @MainActor () -> Bool = { true },
         onCompletion: (@MainActor (Bool) -> Void)? = nil)
     {
@@ -86,9 +85,7 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
             logger.info("posting", metadata: ["prefix": idPrefix])
             do {
                 let delivered = try await Self.deliverIfCurrent(
-                    authorize: {
-                        await mayRequestPermission ? self.ensureAuthorized() : self.isAlreadyAuthorized()
-                    },
+                    authorize: { await self.ensureAuthorized() },
                     submit: { try await center.add(request) },
                     remove: {
                         await withCheckedContinuation { continuation in
@@ -163,11 +160,6 @@ final class AppNotifications: NSObject, UNUserNotificationCenterDelegate {
         // A later System Settings permission change must be observable after a denied attempt.
         if !granted { self.authorizationTask = nil }
         return granted
-    }
-
-    private func isAlreadyAuthorized() async -> Bool {
-        let status = await self.centerProvider().notificationSettings().authorizationStatus
-        return status == .authorized || status == .provisional
     }
 
     private func requestAuthorization() async -> Bool {

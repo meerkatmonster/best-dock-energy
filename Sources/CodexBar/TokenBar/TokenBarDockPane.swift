@@ -11,7 +11,7 @@ struct TokenBarDockPane: View {
     var body: some View {
         Form {
             if self.model.needsAccessibility {
-                TokenBarAccessibilitySection()
+                TokenBarAccessibilitySection(allow: self.model.allowAccessibilityHandler)
             }
 
             Section {
@@ -174,6 +174,8 @@ enum TokenBarDockSideTitle {
 
 /// Shown while Token Bar is not trusted for Accessibility: what that costs, and the way to allow it.
 private struct TokenBarAccessibilitySection: View {
+    let allow: (@MainActor () -> Void)?
+
     var body: some View {
         Section {
             Label {
@@ -189,7 +191,11 @@ private struct TokenBarAccessibilitySection: View {
             }
             .accessibilityElement(children: .combine)
             Button(L("dock_accessibility_allow")) {
-                DockAccessibilityNotice.openSettings()
+                if let allow = self.allow {
+                    allow()
+                } else {
+                    DockAccessibilityNotice.openSettings()
+                }
             }
             // Named explicitly, so the row's other text cannot be merged into or replace the button's name.
             .accessibilityLabel(Text(L("dock_accessibility_allow")))

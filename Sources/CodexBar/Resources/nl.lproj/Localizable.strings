@@ -3382,3 +3382,9 @@
 "dock_shortcut_widgets" = "Widgetmenu openen";
 "dock_shortcut_agents" = "Agentsmenu openen";
 "dock_shortcuts_footer" = "Er is niets ingesteld totdat je een toetscombinatie opneemt. Die werkt vanuit elke app; druk er nogmaals op om het menu te sluiten.";
+"dock_welcome_title" = "Welkom bij Best Dock Energy";
+"dock_welcome_panels" = "Naast je Dock staan twee panelen. Het ene toont hoeveel er van je AI-abonnementen over is; het andere toont widgets zoals CPU, geheugen en de tijd.";
+"dock_welcome_accessibility" = "Met toegang tot Toegankelijkheid kan Best Dock Energy lezen waar je Dock begint en eindigt, zodat de panelen er direct naast blijven. Zonder die toegang blijven ze in de schermhoeken.";
+"dock_welcome_later" = "Als je ‘Sta toe’ kiest, vraagt macOS om bevestiging. Je kunt dit ook later doen via Instellingen → Dock.";
+"dock_welcome_allow" = "Sta toe";
+"dock_welcome_not_now" = "Niet nu";

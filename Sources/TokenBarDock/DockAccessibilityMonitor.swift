@@ -60,6 +60,24 @@ struct DockAccessibilityRecord: Equatable, Sendable {
         return (shouldAsk, record)
     }
 
+    /// The record of a launch that must not ask by itself. The signature is not counted as asked for.
+    func atQuietLaunch(isTrusted: Bool, signature: DockSignatureFingerprint?) -> DockAccessibilityRecord {
+        var record = self
+        record.wasTrusted = isTrusted
+        record.signature = signature?.storageValue ?? self.signature
+        return record
+    }
+
+    /// After showing the system prompt because the user chose to.
+    func afterAsking(signature: DockSignatureFingerprint?) -> DockAccessibilityRecord {
+        var record = self
+        record.hasAsked = true
+        if let current = signature?.storageValue, !self.askedSignatures.contains(current) {
+            record.askedSignatures = Array((self.askedSignatures + [current]).suffix(Self.askedSignatureLimit))
+        }
+        return record
+    }
+
     /// What this launch changed, for the log; nil when there is nothing to report.
     func launchEvent(isTrusted: Bool, signature: DockSignatureFingerprint?) -> DockAccessibilityEvent? {
         if isTrusted {
@@ -112,7 +130,8 @@ enum DockAccessibilityEvent: Equatable, Sendable, CustomStringConvertible {
 
 /// Follows whether this app may use Accessibility, which the panels need to follow the Dock.
 ///
-/// At launch it asks (the system prompt) once for each new signature, see ``DockAccessibilityRecord``. Afterwards
+/// At launch it asks (the system prompt) once for each new signature, see ``DockAccessibilityRecord``, except that a
+/// fresh install explains itself first and asks only after the user agrees, see ``DockWelcome``. Afterwards
 /// it re-checks when the system says Accessibility settings changed, and every two seconds while untrusted with a
 /// panel showing, in case that notification does not arrive; a grant is then followed within a second or two.
 @MainActor
@@ -161,6 +180,10 @@ public final class DockAccessibilityMonitor {
     /// Called at ``start()`` and then whenever trust changes.
     public var onChange: (@MainActor (_ isTrusted: Bool) -> Void)?
 
+    /// Called at the end of ``start()`` on a fresh install, to explain the panels and Accessibility. The answer goes to
+    /// ``answerWelcome(allows:)``. Without a handler the launch asks as if the install were not fresh.
+    public var onExplain: (@MainActor () -> Void)?
+
     /// Whether a panel is on screen; polling is only worth it then.
     public var panelsShowing = false {
         didSet { if self.panelsShowing != oldValue { self.updatePolling() } }
@@ -191,10 +214,17 @@ public final class DockAccessibilityMonitor {
         let trusted = self.system.isTrusted()
         let signature = self.system.signature()
         let record = DockAccessibilityRecord.load(from: self.defaults)
-        let decision = record.atLaunch(isTrusted: trusted, signature: signature)
+        let welcome = self.onExplain == nil
+            ? .asBefore
+            : DockWelcome.atLaunch(isTrusted: trusted, defaults: self.defaults)
+        let decision = welcome == .asBefore
+            ? record.atLaunch(isTrusted: trusted, signature: signature)
+            : (shouldAsk: false, record: record.atQuietLaunch(isTrusted: trusted, signature: signature))
         if let event = record.launchEvent(isTrusted: trusted, signature: signature) {
             self.system.log(event)
         }
+        // Saved before the window shows, so quitting with it open shows it again.
+        if welcome == .explain { DockWelcome.save(.pending, to: self.defaults) }
         // Saved before asking, so a launch that dies at the prompt does not ask again.
         decision.record.save(to: self.defaults)
         self.isTrusted = trusted
@@ -206,6 +236,33 @@ public final class DockAccessibilityMonitor {
         if decision.shouldAsk {
             self.system.requestAccess()
         }
+        if welcome == .explain { self.onExplain?() }
+    }
+
+    /// Records the answer to ``onExplain`` and, after Allow, shows the system prompt.
+    public func answerWelcome(allows: Bool) {
+        DockWelcome.save(allows ? .allowed : .notNow, to: self.defaults)
+        if allows { self.ask() }
+    }
+
+    /// The user chose **Allow Accessibility…**. An install that has never shown the system prompt shows it, which also
+    /// lists the app in System Settings; any other opens System Settings, as the prompt would not appear twice.
+    public func allow(openSettings: @MainActor () -> Void = { DockAccessibilityNotice.openSettings() }) {
+        guard DockWelcome.answer(in: self.defaults) != nil,
+              !DockAccessibilityRecord.load(from: self.defaults).hasAsked
+        else {
+            openSettings()
+            return
+        }
+        self.answerWelcome(allows: true)
+    }
+
+    private func ask() {
+        guard self.isStarted, !self.system.isTrusted() else { return }
+        DockAccessibilityRecord.load(from: self.defaults)
+            .afterAsking(signature: self.system.signature())
+            .save(to: self.defaults)
+        self.system.requestAccess()
     }
 
     public func stop() {

@@ -3383,3 +3383,9 @@
 "dock_shortcut_widgets" = "Widget-Menü öffnen";
 "dock_shortcut_agents" = "Agenten-Menü öffnen";
 "dock_shortcuts_footer" = "Es ist nichts festgelegt, bis du einen Kurzbefehl aufnimmst. Er funktioniert in jeder App; drücke ihn erneut, um das Menü zu schließen.";
+"dock_welcome_title" = "Willkommen bei Best Dock Energy";
+"dock_welcome_panels" = "Zwei Bereiche sitzen neben deinem Dock. Einer zeigt, wie viel von deinen KI-Tarifen übrig ist, der andere Widgets wie CPU, Speicher und Uhrzeit.";
+"dock_welcome_accessibility" = "Mit Zugriff auf die Bedienungshilfen kann Best Dock Energy lesen, wo dein Dock beginnt und endet, damit die Bereiche direkt daneben bleiben. Ohne ihn bleiben sie in den Bildschirmecken.";
+"dock_welcome_later" = "Wenn du „Erlauben“ wählst, bittet dich macOS um Bestätigung. Du kannst das auch später unter Einstellungen → Dock tun.";
+"dock_welcome_allow" = "Erlauben";
+"dock_welcome_not_now" = "Nicht jetzt";

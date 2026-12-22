@@ -3387,3 +3387,9 @@
 "dock_shortcut_widgets" = "Obre el menú de ginys";
 "dock_shortcut_agents" = "Obre el menú d’agents";
 "dock_shortcuts_footer" = "No n’hi ha cap definida fins que l’enregistres. Funciona des de qualsevol app; torna-la a prémer per tancar el menú.";
+"dock_welcome_title" = "Et donem la benvinguda a Best Dock Energy";
+"dock_welcome_panels" = "Hi ha dos taulers al costat del Dock. L’un mostra què et queda dels teus plans d’IA; l’altre mostra ginys com ara la CPU, la memòria i l’hora.";
+"dock_welcome_accessibility" = "Amb l’accés d’accessibilitat, Best Dock Energy pot llegir on comença i on acaba el Dock, i així els taulers queden just al costat. Sense aquest accés, es queden als racons de la pantalla.";
+"dock_welcome_later" = "Si tries «Permet», macOS et demana que ho confirmis. També ho pots fer més tard a Configuració → Dock.";
+"dock_welcome_allow" = "Permet";
+"dock_welcome_not_now" = "Ara no";

@@ -3387,3 +3387,9 @@
 "dock_shortcut_widgets" = "Buka menu widget";
 "dock_shortcut_agents" = "Buka menu agen";
 "dock_shortcuts_footer" = "Belum ada yang diatur sampai Anda merekamnya. Pintasan berfungsi dari app mana pun; tekan lagi untuk menutup menu.";
+"dock_welcome_title" = "Selamat datang di Best Dock Energy";
+"dock_welcome_panels" = "Dua panel berada di samping Dock Anda. Satu menampilkan sisa paket AI Anda; yang lain menampilkan widget seperti CPU, memori, dan waktu.";
+"dock_welcome_accessibility" = "Dengan akses Aksesibilitas, Best Dock Energy dapat membaca di mana Dock dimulai dan berakhir, sehingga panel tetap tepat di sampingnya. Tanpa akses itu, panel tetap di sudut layar.";
+"dock_welcome_later" = "Jika Anda memilih “Izinkan”, macOS meminta konfirmasi. Anda juga dapat melakukannya nanti di Pengaturan → Dock.";
+"dock_welcome_allow" = "Izinkan";
+"dock_welcome_not_now" = "Nanti Saja";

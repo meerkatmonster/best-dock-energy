@@ -50,6 +50,8 @@ final class TokenBarDockCoordinator {
     private var wasUsagePanelWatched = false
     /// Whether Token Bar may use Accessibility to follow the Dock, and when to ask for it.
     private let accessibility: DockAccessibilityMonitor
+    /// A fresh install's one window, which explains the panels before macOS asks about Accessibility.
+    private let welcome = TokenBarWelcomePresenter()
     /// Set once the user has opened a menu from the usage panel, after which its hover text stops explaining clicks.
     private static let usageMenuOpenedKey = "tokenBarDockUsageMenuOpened"
     /// Off unless set: records each step of a panel click to `~/Library/Logs/Best Dock Energy/dock-click-trace.log`.
@@ -172,6 +174,9 @@ final class TokenBarDockCoordinator {
         self.dockSettings.clearTemperatureHistoryHandler = nil
         self.temperatureRecorder.stop()
         self.dockSettings.recheckAccessibilityHandler = nil
+        self.dockSettings.allowAccessibilityHandler = nil
+        // Not an answer: a fresh install that quits with the window open sees it again.
+        self.welcome.dismiss()
         self.dockSettings.needsAccessibility = false
         self.accessibility.stop()
         self.capacityRecorder.stop()
@@ -455,7 +460,8 @@ final class TokenBarDockCoordinator {
     }
 
     /// Following the Dock's ends as it grows and shrinks needs Accessibility access; without it the panels park in
-    /// the screen corners. Asks once per signature, and says so in the panels, their menus and Settings meanwhile.
+    /// the screen corners. A fresh install explains this first; others are asked once per signature. It says so in the
+    /// panels, their menus and Settings meanwhile.
     private func followAccessibility() {
         self.accessibility.onChange = { [weak self] isTrusted in
             self?.applyAccessibility(isTrusted: isTrusted)
@@ -466,13 +472,29 @@ final class TokenBarDockCoordinator {
         // A Dock reading that disappears can mean the permission was just taken away.
         self.usagePanel.onDockChanged = { [weak self] in self?.accessibility.check() }
         self.statsPanel.onDockChanged = { [weak self] in self?.accessibility.check() }
+        self.usagePanel.onAllowAccessibility = { [weak self] in self?.allowAccessibility() }
+        self.statsPanel.onAllowAccessibility = { [weak self] in self?.allowAccessibility() }
+        self.dockSettings.allowAccessibilityHandler = { [weak self] in self?.allowAccessibility() }
+        self.accessibility.onExplain = { [weak self] in
+            self?.welcome.show { allows in self?.accessibility.answerWelcome(allows: allows) }
+        }
         self.accessibility.start()
+    }
+
+    private func allowAccessibility() {
+        self.welcome.dismiss()
+        self.accessibility.allow()
     }
 
     private func applyAccessibility(isTrusted: Bool) {
         self.usagePanel.needsAccessibility = !isTrusted
         self.statsPanel.needsAccessibility = !isTrusted
         self.dockSettings.needsAccessibility = !isTrusted
+        // Allowed in System Settings meanwhile: the window has nothing left to ask.
+        if isTrusted, self.welcome.isShown {
+            self.welcome.dismiss()
+            self.accessibility.answerWelcome(allows: true)
+        }
         // Read the Dock now rather than at the next poll, so the panels snap to it.
         if isTrusted, self.usagePanel.isVisible || self.statsPanel.isVisible {
             DockGeometryMonitor.shared.refresh()
@@ -666,7 +688,7 @@ final class TokenBarDockCoordinator {
     private func makeContextMenu(for content: DockPanelContent) -> NSMenu {
         self.accessibility.check()
         let accessibilityItems = DockAccessibilityNotice
-            .menuItems(needsAccessibility: !self.accessibility.isTrusted) { DockAccessibilityNotice.openSettings() }
+            .menuItems(needsAccessibility: !self.accessibility.isTrusted) { [weak self] in self?.allowAccessibility() }
         return TokenBarDockContextMenu.make(
             for: content,
             preferences: self.preferences,

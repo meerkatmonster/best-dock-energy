@@ -228,8 +228,13 @@ writes:
 Best Dock Energy build has them on (`TokenBarPaceWarnings`, marker `tokenBarPaceWarningsOnByDefault`, written once by
 the first launch), and there a warning needs two at-risk readings in a row. An install with any sign of earlier use (a
 saved refresh interval, finished detection, an Accessibility request, or a CodexBar config file) keeps upstream's
-behaviour in full. A warning that is on only by default never asks for notification permission: it shows, with its
-sound, if notifications are already allowed. The switch is Settings → Notifications, and using it counts as a choice.
+behaviour in full. A warning that is on only by default makes its sound with its notification, so it is silent where
+notifications are not allowed. The switch is Settings → Notifications, and using it counts as a choice.
+
+**Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
+on, or when the first alert is due (`TokenBarNotificationRequest`; `AppNotifications.post` asks, then shows that alert
+once allowed). The cost: the first alert waits for the answer, and is lost if the answer is no. An install that has
+already answered macOS is not asked again.
 
 **CPU temperature.** The reading comes from private IOKit sensor calls (see "Things that will surprise you"). A
 fresh install starts with it off; **Settings → Dock → Temperature → Show CPU temperature (uses an undocumented
@@ -309,14 +314,16 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/CodexBar/TokenBar/TokenBarCredentialNotices.swift` | The warnings beside sources that read a sign-in, and the "install Claude Code" notice. |
 | `Sources/TokenBarDock/DockGeometry.swift`, `DockGeometryMonitor.swift`, `DockBarReader.swift` | Reading the Dock: Accessibility reads and why they fail, the shared monitor and its triggers, frame plausibility and resting thickness, and the helper process that reads the Dock when the Dock refuses Best Dock Energy (see "Things that will surprise you"). |
 | `Sources/CodexBar/TokenBar/TokenBarDockReaderHelper.swift` | Runs this executable as the Dock reader helper when started with `--tokenbar-dock-reader`, and names it as the helper the panels may start. |
-| `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
+| `Sources/TokenBarDock/DockAccessibilityMonitor.swift`, `DockAccessibilitySignature.swift`, `DockAccessibilityNotice.swift`, `DockWelcome.swift` | Whether Best Dock Energy is trusted for Accessibility: when to ask, how a grant is noticed, the app's signature fingerprint, and the words and actions shown while it is missing. See "Accessibility and re-signing" below. |
 | `Sources/TokenBarDock/DockAttention.swift` | The attention highlight: which summaries trigger it, what it draws for each display setting, its one fade, and its VoiceOver sentence. |
 | `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
 | `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
 | `Sources/CodexBar/TokenBar/UsageStore+TokenBarAdaptiveRefresh.swift` | Adaptive's five-minute limit while the usage panel is watched. |
 | `Sources/CodexBar/TokenBar/SettingsStore+TokenBarDetection.swift` | Looking again for `codex` and `claude` at the next launch. |
-| `Sources/CodexBar/TokenBar/TokenBarPaceWarnings.swift` | Pace warnings in a fresh install: the default, the two readings, and no permission request. |
+| `Sources/CodexBar/TokenBar/TokenBarPaceWarnings.swift` | Pace warnings in a fresh install: the default, the two readings, and when the sound plays. |
+| `Sources/CodexBar/TokenBar/TokenBarWelcome.swift`, `TokenBarNotificationRequest.swift` | The first-launch window, and when a fork build asks to show notifications. |
+| `Sources/CodexBar/TokenBar/TokenBarMenuShortcuts.swift` | The optional keyboard shortcuts for the widget menu and the agents menu, and their Settings section. |
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
@@ -398,8 +405,10 @@ Hooks in upstream files, to re-check after every upstream merge:
 - Pace warnings: `SettingsStore.swift` calls `TokenBarPaceWarnings.noteLaunch` first in `loadDefaultsState` (before
   `refreshFrequency` is written) and uses its default in `loadNotificationDefaults`; `PredictivePaceWarnings.swift`
   asks `tokenBarConfirmsPaceWarning` before `recordObservation`; that file and `UsageStore+BackgroundRefresh.swift`
-  clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` passes
-  `mayRequestPermission` to `AppNotifications.post`, a new parameter that is true everywhere else.
+  clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` asks
+  `playsSoundAtOnce` whether the sound comes with the notification instead.
+- `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
+  `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
 - `Sources/CodexBar/StatusItem/StatusItemMenu.swift`: `onCancelTracking`, so a usage menu the Dock panel opened can
   tell a deliberate close from one nobody asked for.
 - `PreferencesAboutPane.swift`, `ShareStatsCardView.swift`, `StatusItemController.swift`: `AppBrand.name` in place of
@@ -858,15 +867,13 @@ the bundle path, so keep it in `/Applications`.
 
 ### First launch
 
-A fresh install asks for two things as soon as it starts, before you click anything, and offers a third:
+macOS asks a fresh install for nothing until the user has chosen something:
 
-- **Notifications**, from upstream's startup request (`AppNotifications.requestAuthorizationOnStartup`), for quota
-  warnings and resets. Declining changes nothing else.
-
-- **Accessibility**, once, so the panels can follow the Dock's ends as it grows and shrinks. Without it the
-  panels park in the screen corners and say why. Best Dock Energy does not ask again if you decline (unless a later build
-  is signed differently); allow it later from a panel's right-click menu or Settings → Dock. See "Accessibility
-  and re-signing" below.
+- **Accessibility**, so the panels can follow the Dock's ends as it grows and shrinks. One window explains it first and
+  the system prompt follows only **Allow**. Without it the panels park in the screen corners and say why; allow it
+  later from a panel's right-click menu or Settings → Dock. See "Accessibility and re-signing" below.
+- **Notifications**, for quota warnings and resets, when the first alert is due or the user turns one on. Declining
+  changes nothing else.
 - **Calendars** (full access) is not asked for at launch, although the Calendar widget is on by default. The widget
   shows "Allow access"; choose **Allow Calendar Access…** in its menu.
 
@@ -1080,6 +1087,13 @@ corners at their narrowest.
 
 **What Best Dock Energy does about Accessibility:**
 
+- **A fresh install explains itself first.** At its first launch one small window says what the panels are and why
+  Accessibility helps, with **Allow** and **Not Now** (`TokenBarWelcome.swift`; the rules are in `DockWelcome`). The
+  system prompt appears only after Allow. Closing the window is Not Now, after which no launch asks again, not even
+  under a new signature; the user's own **Allow Accessibility…** then shows the system prompt once, which also lists
+  the app in System Settings. Quitting with the window open shows it again at the next launch. An install with an
+  Accessibility record, a saved panel setting or the permission already granted never sees it and works as below.
+  The answer is `tokenBarDockWelcomeAnswer` (`pending`, `allowed` or `notNow`).
 - **It asks again, once per signature.** At launch it records a fingerprint of its own signature: the Team ID and
   the SHA-256 of the signing certificate (for an ad-hoc signature, the code directory hash), read with `SecCode`,
   with no Keychain access and no prompt. When it is not trusted and the fingerprint differs from the last build's,
@@ -1101,7 +1115,7 @@ corners at their narrowest.
   `log show --last 1d --predicate 'subsystem == "io.github.meerkatmonster.BestDockEnergy" AND category == "accessibility"'`.
 
 It keeps this in its own defaults: `tokenBarDockHasRequestedAccessibility`, `tokenBarDockAccessibilitySignature`,
-`tokenBarDockAccessibilityWasTrusted` and `tokenBarDockAccessibilityAskedSignatures`.
+`tokenBarDockAccessibilityWasTrusted`, `tokenBarDockAccessibilityAskedSignatures` and `tokenBarDockWelcomeAnswer`.
 
 **Fixing it by hand**, if switching Best Dock Energy on in System Settings has no effect:
 
