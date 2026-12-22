@@ -34,13 +34,28 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 ## Install
 
 1. Download the latest `.dmg` from [Releases](https://github.com/meerkatmonster/best-dock-energy/releases/latest).
-   You can check it against the `SHA256SUMS.txt` file on the same page: download both into one folder, then run
-   `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there.
+   To check that the download is complete, put `SHA256SUMS.txt` from the same page in the same folder and run
+   `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there. To check who made it, see
+   [Check who signed it](#check-who-signed-it).
 2. Open the disk image and drag **Best Dock Energy** into **Applications**.
 3. Open Best Dock Energy from Applications. macOS asks whether to open an app downloaded from the Internet; choose
    **Open**. Best Dock Energy lives in the menu bar and beside the Dock; it has no Dock icon of its own.
 
 Best Dock Energy does not update itself. To update, quit it, download the new version and replace the app in Applications.
+
+### Check who signed it
+
+The checksum file comes from the same page as the download, so it cannot show that the download is really from this
+project. The signature can. After copying the app to Applications, run in Terminal:
+
+```bash
+codesign --verify --deep --strict "/Applications/Best Dock Energy.app" && echo intact
+codesign -dv --verbose=2 "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier
+spctl -a -vv "/Applications/Best Dock Energy.app"
+```
+
+Expect `intact`, then `TeamIdentifier=QL335LQ4J8`, then `accepted` with `source=Notarized Developer ID`. If the team is
+different, do not open the app: it was not signed by this project.
 
 ### What it asks permission for, and why
 
