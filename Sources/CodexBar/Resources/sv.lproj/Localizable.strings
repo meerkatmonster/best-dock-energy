@@ -3312,3 +3312,4 @@
 "dock_agents_helper_lost_title" = "Säkerhetshjälpprogrammet har stoppat";
 "dock_agents_helper_lost_message" = "Dina agenter är fortfarande pausade. Om Best Dock Energy kraschar eller tvångsavslutas nu förblir de pausade tills du öppnar det igen. Appen fortsätter försöka starta om hjälpprogrammet.";
 "dock_agents_helper_lost_keep" = "Behåll pausade";
+"dock_agents_menu_finished" = "Klara, inte öppnade än (%d)";

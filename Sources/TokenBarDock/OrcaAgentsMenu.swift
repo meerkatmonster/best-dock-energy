@@ -59,6 +59,8 @@ public struct OrcaAgentsMenuActions {
 public enum OrcaAgentsMenu {
     /// Rows shown per section before the rest move into a "more" submenu, so the menu fits above the Dock.
     static let rowsPerSection = 6
+    /// The same for the submenu of finished agents, which has the screen to itself.
+    static let rowsPerSubmenu = 13
 
     public static var footer: String {
         DockAgentsText.string("dock_agents_menu_footer")
@@ -164,6 +166,10 @@ public enum OrcaAgentsMenu {
             let working = snapshot.agents.filter { $0.state == .working || $0.state == .monitoring }
             menu.addItem(.separator())
             menu.addItem(self.workingItem(working, now: now, actions: actions))
+            let finished = snapshot.finishedUnread
+            if !finished.isEmpty {
+                menu.addItem(self.finishedItem(finished, now: now, actions: actions))
+            }
         }
 
         menu.addItem(.separator())
@@ -257,10 +263,11 @@ public enum OrcaAgentsMenu {
     private static func addRows(
         for agents: [OrcaAgent],
         to menu: NSMenu,
+        limit: Int = OrcaAgentsMenu.rowsPerSection,
         now: Date,
         actions: OrcaAgentsMenuActions)
     {
-        let shown = agents.count > self.rowsPerSection ? Array(agents.prefix(self.rowsPerSection - 1)) : agents
+        let shown = agents.count > limit ? Array(agents.prefix(limit - 1)) : agents
         for agent in shown {
             menu.addItem(self.row(for: agent, now: now, actions: actions))
         }
@@ -300,6 +307,19 @@ public enum OrcaAgentsMenu {
                 submenu.addItem(self.row(for: agent, now: now, includesLocation: false, actions: actions))
             }
         }
+        item.submenu = submenu
+        return item
+    }
+
+    /// The submenu of finished agents, newest first.
+    private static func finishedItem(_ agents: [OrcaAgent], now: Date, actions: OrcaAgentsMenuActions) -> NSMenuItem {
+        let item = NSMenuItem(
+            title: DockAgentsText.format("dock_agents_menu_finished", agents.count),
+            action: nil,
+            keyEquivalent: "")
+        let submenu = NSMenu(title: item.title)
+        submenu.autoenablesItems = false
+        self.addRows(for: agents, to: submenu, limit: self.rowsPerSubmenu, now: now, actions: actions)
         item.submenu = submenu
         return item
     }

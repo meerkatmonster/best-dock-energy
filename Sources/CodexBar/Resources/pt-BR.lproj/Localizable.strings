@@ -3313,3 +3313,4 @@
 "dock_agents_helper_lost_title" = "O auxiliar de segurança parou";
 "dock_agents_helper_lost_message" = "Seus agentes continuam pausados. Se o Best Dock Energy falhar ou for forçado a encerrar agora, eles ficarão pausados até você abri-lo de novo. Ele continua tentando reiniciar o auxiliar.";
 "dock_agents_helper_lost_keep" = "Manter pausados";
+"dock_agents_menu_finished" = "Terminados, ainda não abertos (%d)";

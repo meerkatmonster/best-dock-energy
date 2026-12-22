@@ -1071,7 +1071,9 @@ print as `<folder>` in any log or description.
 **The Agents menu** (click the AGENTS section) lists, in this order: the counts and peak (the peak alone while
 paused, because Orca still counts paused agents as working, as in the hover text); agents that need you
 (approvals first, then questions, longest-waiting first); failed or stopped agents you have not looked at in Orca;
-a Working submenu grouped by workspace; then Pause All Agents… (or Resume All Agents), Open Orca and Agent
+a Working submenu grouped by workspace; a **Finished, Not Opened Yet** submenu of agents that finished and that you
+have not looked at in Orca (newest first, without orchestration workers; it never changes the panel's highlight);
+then Pause All Agents… (or Resume All Agents), Open Orca and Agent
 Settings…. It updates while open. Choosing an agent opens it:
 
 | Agent | What Best Dock Energy runs | Lands on |

@@ -206,6 +206,14 @@ public struct OrcaAgentsSnapshot: Sendable, Equatable {
             .map(\.agent)
     }
 
+    /// Finished agents the user has not looked at in Orca yet, newest first. Orchestration workers are left out: they
+    /// report to the agent that started them. Not part of `attention`, so they never light the panel.
+    public var finishedUnread: [OrcaAgent] {
+        self.agents
+            .filter { $0.state == .finished && $0.unread && !$0.isOrchestrationWorker }
+            .sorted { ($0.since ?? .distantPast) > ($1.since ?? .distantPast) }
+    }
+
     public static func unavailable(_ status: OrcaFeedStatus, at date: Date = Date()) -> Self {
         Self(status: status, agents: [], takenAt: date)
     }

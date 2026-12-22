@@ -3317,3 +3317,4 @@
 "dock_agents_helper_lost_title" = "L’helper di sicurezza si è interrotto";
 "dock_agents_helper_lost_message" = "I tuoi agenti sono ancora in pausa. Se ora Best Dock Energy si blocca o viene chiuso forzatamente, resteranno in pausa finché non lo riapri. L’app continua a provare a riavviare l’helper.";
 "dock_agents_helper_lost_keep" = "Lascia in pausa";
+"dock_agents_menu_finished" = "Finiti, non ancora aperti (%d)";

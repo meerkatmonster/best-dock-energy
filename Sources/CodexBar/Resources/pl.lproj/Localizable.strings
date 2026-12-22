@@ -3317,3 +3317,4 @@
 "dock_agents_helper_lost_title" = "Pomocnik bezpieczeństwa przestał działać";
 "dock_agents_helper_lost_message" = "Twoi agenci są nadal wstrzymani. Jeśli Best Dock Energy ulegnie teraz awarii lub zostanie wymuszone jego zakończenie, pozostaną wstrzymani, aż otworzysz go ponownie. Aplikacja nadal próbuje uruchomić pomocnika.";
 "dock_agents_helper_lost_keep" = "Pozostaw wstrzymane";
+"dock_agents_menu_finished" = "Zakończone, jeszcze nieotwarte (%d)";

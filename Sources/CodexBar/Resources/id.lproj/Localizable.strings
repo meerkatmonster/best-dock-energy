@@ -3315,3 +3315,4 @@
 "dock_agents_helper_lost_title" = "Pembantu keamanan berhenti";
 "dock_agents_helper_lost_message" = "Agen Anda masih dijeda. Jika Best Dock Energy mogok atau dipaksa keluar sekarang, agen tetap dijeda sampai Anda membukanya lagi. Aplikasi terus mencoba memulai ulang pembantu itu.";
 "dock_agents_helper_lost_keep" = "Tetap Dijeda";
+"dock_agents_menu_finished" = "Selesai, Belum Dibuka (%d)";

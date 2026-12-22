@@ -3317,3 +3317,4 @@
 "dock_agents_helper_lost_title" = "توقف مساعد الأمان";
 "dock_agents_helper_lost_message" = "لا يزال وكلاؤك متوقفين مؤقتًا. إذا تعطّل Best Dock Energy أو أُنهي قسرًا الآن، فسيبقون متوقفين حتى تفتحه مجددًا. وهو يواصل محاولة إعادة تشغيل المساعد.";
 "dock_agents_helper_lost_keep" = "الإبقاء متوقفًا";
+"dock_agents_menu_finished" = "انتهت ولم تُفتح بعد (%d)";

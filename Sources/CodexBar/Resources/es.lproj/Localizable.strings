@@ -3312,3 +3312,4 @@
 "dock_agents_helper_lost_title" = "El asistente de seguridad se detuvo";
 "dock_agents_helper_lost_message" = "Tus agentes siguen en pausa. Si Best Dock Energy falla o se fuerza su salida ahora, seguirán en pausa hasta que vuelvas a abrirlo. Sigue intentando reiniciar el asistente.";
 "dock_agents_helper_lost_keep" = "Mantener en pausa";
+"dock_agents_menu_finished" = "Terminados, aún sin abrir (%d)";

@@ -3281,3 +3281,4 @@
 "dock_agents_helper_lost_title" = "안전 도우미가 중지됨";
 "dock_agents_helper_lost_message" = "에이전트는 아직 일시 정지되어 있습니다. 지금 Best Dock Energy가 충돌하거나 강제 종료되면 다시 열 때까지 정지된 상태로 남습니다. 앱이 도우미를 다시 시작하려고 계속 시도합니다.";
 "dock_agents_helper_lost_keep" = "일시 정지 유지";
+"dock_agents_menu_finished" = "완료됨, 아직 열지 않음 (%d)";

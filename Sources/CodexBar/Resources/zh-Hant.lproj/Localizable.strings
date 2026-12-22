@@ -3291,3 +3291,4 @@
 "dock_agents_helper_lost_title" = "安全輔助程式已停止";
 "dock_agents_helper_lost_message" = "你的代理程式仍處於暫停狀態。如果 Best Dock Energy 現在當機或被強制結束，它們會一直暫停，直到你再次打開它。App 會繼續嘗試重新啟動輔助程式。";
 "dock_agents_helper_lost_keep" = "保持暫停";
+"dock_agents_menu_finished" = "已完成，尚未打開（%d）";

@@ -3317,3 +3317,4 @@
 "dock_agents_helper_lost_title" = "دستیار ایمنی متوقف شد";
 "dock_agents_helper_lost_message" = "عامل‌های شما هنوز متوقف‌اند. اگر Best Dock Energy اکنون از کار بیفتد یا به‌اجبار بسته شود، تا وقتی دوباره بازش کنید متوقف می‌مانند. برنامه همچنان می‌کوشد دستیار را دوباره اجرا کند.";
 "dock_agents_helper_lost_keep" = "متوقف بماند";
+"dock_agents_menu_finished" = "تمام‌شده، هنوز باز نشده (%d)";

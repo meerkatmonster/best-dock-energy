@@ -3311,3 +3311,4 @@
 "dock_agents_helper_lost_title" = "Der Sicherheitshelfer wurde beendet";
 "dock_agents_helper_lost_message" = "Deine Agenten sind weiterhin pausiert. Wenn Best Dock Energy jetzt abstürzt oder sofort beendet wird, bleiben sie pausiert, bis du es wieder öffnest. Es versucht weiter, den Helfer neu zu starten.";
 "dock_agents_helper_lost_keep" = "Pausiert lassen";
+"dock_agents_menu_finished" = "Fertig, noch nicht geöffnet (%d)";

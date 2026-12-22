@@ -332,3 +332,59 @@ struct OrcaAgentsMenuTests {
         #expect(!text.contains("session-secret-id"))
     }
 }
+
+// MARK: - Finished agents
+
+extension OrcaAgentsMenuTests {
+    @Test
+    func `finished agents not opened yet are listed newest first, without workers or agents already seen`() throws {
+        var undated = Self.agent("undated", .finished, workspace: Self.workspace("undated"))
+        undated.since = nil
+        let agents = [
+            undated,
+            Self.agent("old", .finished, minutesAgo: 90, workspace: Self.workspace("old")),
+            Self.agent("new", .finished, minutesAgo: 12, workspace: Self.workspace("new")),
+            Self.agent("seen", .finished, unread: false),
+            Self.agent("worker", .finished, worker: true),
+            Self.agent("busy", .working),
+        ]
+        let recorder = Recorder()
+        let menu = Self.menu(agents, recorder: recorder)
+        let lines = Self.lines(menu)
+        let index = try #require(lines.firstIndex(of: "Finished, Not Opened Yet (3)"))
+        #expect(lines[index - 1] == "Working (1)")
+        let submenu = try #require(menu.items[index].submenu)
+        #expect(submenu.items.map(\.title) == ["Lighthouse / new", "Lighthouse / old", "Lighthouse / undated"])
+        if #available(macOS 14.4, *) {
+            #expect(Self.subtitle(submenu.items[0]) == "Claude finished · 12 min ago")
+        }
+        Self.choose(submenu.items[0])
+        #expect(recorder.opened == ["new"])
+    }
+
+    @Test
+    func `many finished agents end in a more submenu, and none means no submenu`() throws {
+        func submenu(_ count: Int) throws -> NSMenu {
+            let agents = (0..<count).map { Self.agent("f\($0)", .finished, minutesAgo: Double($0)) }
+            return try #require(Self.item(Self.menu(agents), titled: "Finished, Not Opened Yet (\(count))")?.submenu)
+        }
+        #expect(try submenu(13).numberOfItems == 13)
+        let long = try submenu(20)
+        #expect(long.numberOfItems == 13)
+        #expect(long.items.last?.title == "8 More")
+        #expect(long.items.last?.submenu?.numberOfItems == 8)
+        #expect(!Self.lines(Self.menu([Self.agent("w", .working)])).contains { $0.hasPrefix("Finished") })
+    }
+
+    @Test
+    func `finished agents never light the panel or count as needing attention`() {
+        let snapshot = OrcaAgentsSnapshot(status: .ready, agents: [Self.agent("f", .finished)], takenAt: Self.now)
+        #expect(snapshot.finishedUnread.count == 1)
+        #expect(snapshot.attention.isEmpty)
+        #expect(snapshot.activeCount == 0)
+        let summary = DockAgentsSummary(
+            status: .ready, activeCount: 0, peakToday: 0, peakAt: nil, attention: snapshot.attention,
+            pause: .running, takenAt: Self.now)
+        #expect(DockAttentionLevel(summary: summary) == .none)
+    }
+}

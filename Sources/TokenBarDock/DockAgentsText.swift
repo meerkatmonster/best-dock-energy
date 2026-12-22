@@ -200,6 +200,7 @@ public enum DockAgentsText {
         "dock_agents_menu_ended": "Failed or Stopped (%d)",
         "dock_agents_menu_working": "Working (%d)",
         "dock_agents_menu_working_title": "Working",
+        "dock_agents_menu_finished": "Finished, Not Opened Yet (%d)",
         "dock_agents_menu_nothing_needs_you": "Nothing needs you",
         "dock_agents_menu_more": "%d More",
         "dock_agents_menu_open_orca": "Open Orca",

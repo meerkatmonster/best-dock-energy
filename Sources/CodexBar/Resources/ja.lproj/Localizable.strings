@@ -3313,3 +3313,4 @@
 "dock_agents_helper_lost_title" = "安全用ヘルパーが停止しました";
 "dock_agents_helper_lost_message" = "エージェントは一時停止したままです。いま Best Dock Energy がクラッシュしたり強制終了されたりすると、次に開くまで停止したままになります。ヘルパーの再起動は引き続き試みます。";
 "dock_agents_helper_lost_keep" = "一時停止のままにする";
+"dock_agents_menu_finished" = "完了・未確認 (%d)";

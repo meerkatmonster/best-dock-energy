@@ -3315,3 +3315,4 @@
 "dock_agents_helper_lost_title" = "ตัวช่วยความปลอดภัยหยุดทำงาน";
 "dock_agents_helper_lost_message" = "เอเจนต์ของคุณยังหยุดชั่วคราวอยู่ หาก Best Dock Energy ขัดข้องหรือถูกบังคับออกตอนนี้ เอเจนต์จะหยุดอยู่จนกว่าคุณจะเปิดแอปอีกครั้ง แอปจะพยายามเริ่มตัวช่วยใหม่ต่อไป";
 "dock_agents_helper_lost_keep" = "คงการหยุดไว้";
+"dock_agents_menu_finished" = "เสร็จแล้ว ยังไม่ได้เปิด (%d)";

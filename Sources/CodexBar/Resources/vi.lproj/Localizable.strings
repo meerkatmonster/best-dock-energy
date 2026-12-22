@@ -3314,3 +3314,4 @@
 "dock_agents_helper_lost_title" = "Trình trợ giúp an toàn đã dừng";
 "dock_agents_helper_lost_message" = "Các tác tử của bạn vẫn đang tạm dừng. Nếu Best Dock Energy gặp sự cố hoặc bị buộc thoát lúc này, chúng sẽ tạm dừng cho đến khi bạn mở lại ứng dụng. Ứng dụng vẫn tiếp tục thử khởi động lại trình trợ giúp.";
 "dock_agents_helper_lost_keep" = "Giữ tạm dừng";
+"dock_agents_menu_finished" = "Đã xong, chưa mở (%d)";

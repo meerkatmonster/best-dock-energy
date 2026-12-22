@@ -3315,3 +3315,4 @@
 "dock_agents_helper_lost_title" = "L’assistent de seguretat s’ha aturat";
 "dock_agents_helper_lost_message" = "Els teus agents continuen en pausa. Si Best Dock Energy falla o es força a sortir ara, continuaran en pausa fins que el tornis a obrir. Continua intentant reiniciar l’assistent.";
 "dock_agents_helper_lost_keep" = "Mantén en pausa";
+"dock_agents_menu_finished" = "Acabats, encara sense obrir (%d)";
