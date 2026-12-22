@@ -3314,3 +3314,7 @@
 "dock_agents_helper_lost_message" = "Vos agents sont toujours en pause. Si Best Dock Energy plante ou si vous forcez sa fermeture maintenant, ils resteront en pause jusqu’à sa réouverture. L’app continue d’essayer de relancer l’assistant.";
 "dock_agents_helper_lost_keep" = "Laisser en pause";
 "dock_agents_menu_finished" = "Terminés, pas encore ouverts (%d)";
+"dock_agents_menu_busiest" = "Moments les plus chargés";
+"dock_agents_menu_busiest_at" = "%1$@ à %2$@";
+"dock_agents_menu_busiest_none" = "Rien d’enregistré";
+"dock_agents_menu_busiest_note" = "Compté pendant que Best Dock Energy est ouvert.";

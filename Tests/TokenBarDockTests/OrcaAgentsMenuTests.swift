@@ -388,3 +388,52 @@ extension OrcaAgentsMenuTests {
         #expect(DockAttentionLevel(summary: summary) == .none)
     }
 }
+
+// MARK: - Busiest moments
+
+extension OrcaAgentsMenuTests {
+    private static func rows(_ menu: NSMenu?) -> [String] {
+        (menu?.items ?? []).compactMap { item in
+            guard let readOnly = item as? SystemStatsReadOnlyItem else { return nil }
+            return switch readOnly.content {
+            case let .row(row): "\(row.label): \(row.value)"
+            case let .note(text, _): text.replacingOccurrences(of: "\n", with: " ")
+            }
+        }
+    }
+
+    private static func menu(busiest: [OrcaAgentsBusyDay], status: OrcaFeedStatus = .ready) -> NSMenu {
+        OrcaAgentsMenu.make(
+            snapshot: OrcaAgentsSnapshot(status: status, agents: [], takenAt: self.now),
+            peak: .none,
+            pause: .running,
+            busiest: busiest,
+            now: self.now,
+            actions: self.actions(Recorder()))
+    }
+
+    @Test
+    func `busiest moments list the recent days, and stay out of the menu without any history`() throws {
+        let calendar = Calendar.autoupdatingCurrent
+        let today = calendar.startOfDay(for: Self.now)
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let before = try #require(calendar.date(byAdding: .day, value: -2, to: today))
+        let at = Self.now.addingTimeInterval(-60)
+        let days = [
+            OrcaAgentsBusyDay(date: today, peak: OrcaAgentsPeak(count: 12, at: at)),
+            OrcaAgentsBusyDay(date: yesterday, peak: nil),
+            OrcaAgentsBusyDay(date: before, peak: OrcaAgentsPeak(count: 1, at: nil)),
+        ]
+        for status in [OrcaFeedStatus.ready, .notRunning] {
+            let menu = Self.menu(busiest: days, status: status)
+            let rows = Self.rows(Self.item(menu, titled: "Busiest Moments")?.submenu)
+            #expect(rows.count == 4)
+            #expect(rows[0] == "Today: 12 agents at \(AgentMenuFormatting.time(at))")
+            #expect(rows[1] == "Yesterday: Nothing recorded")
+            #expect(rows[2].hasSuffix(": 1 agent"))
+            #expect(rows[3] == "Counted while Best Dock Energy runs.")
+        }
+        let empty = Self.menu(busiest: [OrcaAgentsBusyDay(date: today, peak: nil)])
+        #expect(Self.item(empty, titled: "Busiest Moments") == nil)
+    }
+}

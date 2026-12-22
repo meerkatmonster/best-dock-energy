@@ -3315,3 +3315,7 @@
 "dock_agents_helper_lost_message" = "Các tác tử của bạn vẫn đang tạm dừng. Nếu Best Dock Energy gặp sự cố hoặc bị buộc thoát lúc này, chúng sẽ tạm dừng cho đến khi bạn mở lại ứng dụng. Ứng dụng vẫn tiếp tục thử khởi động lại trình trợ giúp.";
 "dock_agents_helper_lost_keep" = "Giữ tạm dừng";
 "dock_agents_menu_finished" = "Đã xong, chưa mở (%d)";
+"dock_agents_menu_busiest" = "Lúc bận rộn nhất";
+"dock_agents_menu_busiest_at" = "%1$@ lúc %2$@";
+"dock_agents_menu_busiest_none" = "Không có dữ liệu";
+"dock_agents_menu_busiest_note" = "Được tính khi Best Dock Energy đang chạy.";

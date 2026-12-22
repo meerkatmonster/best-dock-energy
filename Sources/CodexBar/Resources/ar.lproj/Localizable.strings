@@ -3318,3 +3318,7 @@
 "dock_agents_helper_lost_message" = "لا يزال وكلاؤك متوقفين مؤقتًا. إذا تعطّل Best Dock Energy أو أُنهي قسرًا الآن، فسيبقون متوقفين حتى تفتحه مجددًا. وهو يواصل محاولة إعادة تشغيل المساعد.";
 "dock_agents_helper_lost_keep" = "الإبقاء متوقفًا";
 "dock_agents_menu_finished" = "انتهت ولم تُفتح بعد (%d)";
+"dock_agents_menu_busiest" = "أكثر الأوقات ازدحامًا";
+"dock_agents_menu_busiest_at" = "%1$@ عند %2$@";
+"dock_agents_menu_busiest_none" = "لا شيء مسجّل";
+"dock_agents_menu_busiest_note" = "يُحسب أثناء عمل Best Dock Energy.";

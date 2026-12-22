@@ -76,6 +76,7 @@ public enum OrcaAgentsMenu {
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness = .live,
         includesEnded: Bool = true,
+        busiest: [OrcaAgentsBusyDay] = [],
         now: Date = Date(),
         actions: OrcaAgentsMenuActions)
         -> NSMenu
@@ -89,6 +90,7 @@ public enum OrcaAgentsMenu {
             pause: pause,
             freshness: freshness,
             includesEnded: includesEnded,
+            busiest: busiest,
             now: now,
             actions: actions)
         return menu
@@ -103,6 +105,7 @@ public enum OrcaAgentsMenu {
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness = .live,
         includesEnded: Bool = true,
+        busiest: [OrcaAgentsBusyDay] = [],
         now: Date = Date(),
         actions: OrcaAgentsMenuActions)
     {
@@ -114,6 +117,7 @@ public enum OrcaAgentsMenu {
             pause: pause,
             freshness: freshness,
             includesEnded: includesEnded,
+            busiest: busiest,
             now: now,
             actions: actions)
     }
@@ -125,6 +129,7 @@ public enum OrcaAgentsMenu {
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness,
         includesEnded: Bool,
+        busiest: [OrcaAgentsBusyDay],
         now: Date,
         actions: OrcaAgentsMenuActions)
     {
@@ -170,6 +175,11 @@ public enum OrcaAgentsMenu {
             if !finished.isEmpty {
                 menu.addItem(self.finishedItem(finished, now: now, actions: actions))
             }
+        }
+
+        if busiest.contains(where: { $0.peak != nil }) {
+            if !showsAgents { menu.addItem(.separator()) }
+            menu.addItem(self.busiestItem(busiest, now: now))
         }
 
         menu.addItem(.separator())
@@ -322,6 +332,32 @@ public enum OrcaAgentsMenu {
         self.addRows(for: agents, to: submenu, limit: self.rowsPerSubmenu, now: now, actions: actions)
         item.submenu = submenu
         return item
+    }
+
+    /// The submenu of recent days: "Today" with "12 agents at 2:05 PM".
+    private static func busiestItem(_ days: [OrcaAgentsBusyDay], now: Date) -> NSMenuItem {
+        let formatting = TemperatureFormatting(unit: .celsius, calendar: .autoupdatingCurrent)
+        let item = NSMenuItem(
+            title: DockAgentsText.string("dock_agents_menu_busiest"),
+            action: nil,
+            keyEquivalent: "")
+        let submenu = NSMenu(title: item.title)
+        submenu.autoenablesItems = false
+        for day in days {
+            submenu.addItem(AgentMenuParts.row(formatting.dayName(day.date, now: now), self.busiestText(day.peak)))
+        }
+        submenu.addItem(.separator())
+        submenu.addItem(AgentMenuParts.note(DockAgentsText.string("dock_agents_menu_busiest_note"), isDetail: true))
+        AgentMenuParts.layOutReadOnlyItems(in: submenu)
+        item.submenu = submenu
+        return item
+    }
+
+    static func busiestText(_ peak: OrcaAgentsPeak?) -> String {
+        guard let peak else { return DockAgentsText.string("dock_agents_menu_busiest_none") }
+        let count = DockAgentsText.plural("dock_agents_frozen_count", count: peak.count)
+        guard let at = peak.at else { return count }
+        return DockAgentsText.format("dock_agents_menu_busiest_at", count, AgentMenuFormatting.time(at))
     }
 
     /// Workspaces in name order; agents within one keep the order they started in their current state.

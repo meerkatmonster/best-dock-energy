@@ -88,6 +88,18 @@ public final class AgentActivityRecorder {
         return OrcaAgentsPeak(count: day.peak, at: day.at > now ? nil : day.at)
     }
 
+    /// The last `count` local days, newest first, each with its peak if one was recorded. Changes nothing.
+    public func recentDays(_ count: Int = 7, now: Date = Date()) -> [OrcaAgentsBusyDay] {
+        let today = self.calendar.startOfDay(for: now)
+        return (0..<max(0, count)).compactMap { offset in
+            guard let date = self.calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let day = self.history.day(Self.dayKey(for: date, calendar: self.calendar))
+            return OrcaAgentsBusyDay(
+                date: date,
+                peak: day.map { OrcaAgentsPeak(count: $0.peak, at: $0.at > now ? nil : $0.at) })
+        }
+    }
+
     /// Records one reading of Orca's agents and returns today's peak. The first reading after launch, or after
     /// ``markGap()``, seeds the day from the agents still active (see the type's documentation).
     @discardableResult

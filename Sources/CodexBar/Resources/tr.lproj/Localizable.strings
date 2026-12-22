@@ -3317,3 +3317,7 @@
 "dock_agents_helper_lost_message" = "Ajanların hâlâ duraklatılmış durumda. Best Dock Energy şimdi çökerse veya çıkmaya zorlanırsa, sen yeniden açana kadar duraklatılmış kalırlar. Uygulama yardımcıyı yeniden başlatmayı denemeyi sürdürüyor.";
 "dock_agents_helper_lost_keep" = "Duraklatılmış Bırak";
 "dock_agents_menu_finished" = "Biten, Henüz Açılmayan (%d)";
+"dock_agents_menu_busiest" = "En Yoğun Anlar";
+"dock_agents_menu_busiest_at" = "%1$@, saat %2$@";
+"dock_agents_menu_busiest_none" = "Kayıt yok";
+"dock_agents_menu_busiest_note" = "Best Dock Energy çalışırken sayılır.";

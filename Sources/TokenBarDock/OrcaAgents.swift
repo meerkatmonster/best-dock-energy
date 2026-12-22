@@ -283,6 +283,19 @@ public struct DockAgentsSummary: Sendable, Equatable {
 
 // MARK: - Feed and panel interfaces
 
+/// One recent day and its busiest moment, for the Agents menu's history.
+public struct OrcaAgentsBusyDay: Sendable, Equatable {
+    /// The start of the local day.
+    public var date: Date
+    /// Nil when nothing was recorded that day.
+    public var peak: OrcaAgentsPeak?
+
+    public init(date: Date, peak: OrcaAgentsPeak?) {
+        self.date = date
+        self.peak = peak
+    }
+}
+
 /// Today's peak of concurrently active agents, counted while Token Bar runs.
 public struct OrcaAgentsPeak: Sendable, Equatable {
     public var count: Int

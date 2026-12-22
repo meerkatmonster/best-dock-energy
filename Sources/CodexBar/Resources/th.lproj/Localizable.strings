@@ -3316,3 +3316,7 @@
 "dock_agents_helper_lost_message" = "เอเจนต์ของคุณยังหยุดชั่วคราวอยู่ หาก Best Dock Energy ขัดข้องหรือถูกบังคับออกตอนนี้ เอเจนต์จะหยุดอยู่จนกว่าคุณจะเปิดแอปอีกครั้ง แอปจะพยายามเริ่มตัวช่วยใหม่ต่อไป";
 "dock_agents_helper_lost_keep" = "คงการหยุดไว้";
 "dock_agents_menu_finished" = "เสร็จแล้ว ยังไม่ได้เปิด (%d)";
+"dock_agents_menu_busiest" = "ช่วงที่ทำงานมากที่สุด";
+"dock_agents_menu_busiest_at" = "%1$@ เวลา %2$@";
+"dock_agents_menu_busiest_none" = "ไม่มีบันทึก";
+"dock_agents_menu_busiest_note" = "นับขณะที่ Best Dock Energy ทำงาน";

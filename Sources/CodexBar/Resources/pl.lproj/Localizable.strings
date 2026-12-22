@@ -3318,3 +3318,7 @@
 "dock_agents_helper_lost_message" = "Twoi agenci są nadal wstrzymani. Jeśli Best Dock Energy ulegnie teraz awarii lub zostanie wymuszone jego zakończenie, pozostaną wstrzymani, aż otworzysz go ponownie. Aplikacja nadal próbuje uruchomić pomocnika.";
 "dock_agents_helper_lost_keep" = "Pozostaw wstrzymane";
 "dock_agents_menu_finished" = "Zakończone, jeszcze nieotwarte (%d)";
+"dock_agents_menu_busiest" = "Najbardziej pracowite chwile";
+"dock_agents_menu_busiest_at" = "%1$@ o %2$@";
+"dock_agents_menu_busiest_none" = "Brak zapisów";
+"dock_agents_menu_busiest_note" = "Liczone, gdy Best Dock Energy działa.";

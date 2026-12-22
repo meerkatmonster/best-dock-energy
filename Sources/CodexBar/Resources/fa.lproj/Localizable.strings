@@ -3318,3 +3318,7 @@
 "dock_agents_helper_lost_message" = "عامل‌های شما هنوز متوقف‌اند. اگر Best Dock Energy اکنون از کار بیفتد یا به‌اجبار بسته شود، تا وقتی دوباره بازش کنید متوقف می‌مانند. برنامه همچنان می‌کوشد دستیار را دوباره اجرا کند.";
 "dock_agents_helper_lost_keep" = "متوقف بماند";
 "dock_agents_menu_finished" = "تمام‌شده، هنوز باز نشده (%d)";
+"dock_agents_menu_busiest" = "شلوغ‌ترین لحظه‌ها";
+"dock_agents_menu_busiest_at" = "%1$@ در %2$@";
+"dock_agents_menu_busiest_none" = "چیزی ثبت نشده";
+"dock_agents_menu_busiest_note" = "تا وقتی Best Dock Energy اجرا می‌شود شمرده می‌شود.";

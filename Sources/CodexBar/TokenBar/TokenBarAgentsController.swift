@@ -53,6 +53,14 @@ protocol OrcaAgentReadingProviding: AnyObject {
 
 extension OrcaAgentMonitor: OrcaAgentReadingProviding {}
 
+/// A feed that remembers each recent day's busiest moment.
+@MainActor
+protocol OrcaAgentHistoryProviding: AnyObject {
+    func recentBusyDays() -> [OrcaAgentsBusyDay]
+}
+
+extension OrcaAgentMonitor: OrcaAgentHistoryProviding {}
+
 /// The Orca choices from Settings → Dock that the controller reads.
 struct TokenBarAgentsSettings: Equatable {
     var showsAgents: Bool
@@ -358,6 +366,7 @@ final class TokenBarAgentsController {
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
+            busiest: content.busiest,
             now: self.now(),
             actions: self.agentsMenuActions)
         self.agentsMenu = menu
@@ -376,13 +385,14 @@ final class TokenBarAgentsController {
         var pause: AgentPauseState
         var freshness: OrcaAgentsMenuFreshness
         var includesEnded: Bool
+        var busiest: [OrcaAgentsBusyDay]
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             // The reading's time alone changes on every poll; ignore it unless the menu shows it.
             lhs.snapshot.status == rhs.snapshot.status && lhs.snapshot.agents == rhs.snapshot.agents
                 && (lhs.snapshot.status != .unreachable || lhs.snapshot.takenAt == rhs.snapshot.takenAt)
                 && lhs.peak == rhs.peak && lhs.pause == rhs.pause && lhs.includesEnded == rhs.includesEnded
-                && lhs.freshness == rhs.freshness
+                && lhs.freshness == rhs.freshness && lhs.busiest == rhs.busiest
         }
     }
 
@@ -397,7 +407,8 @@ final class TokenBarAgentsController {
                 gap: self.reading.gap,
                 isHeldOver: self.reading.isHeldOver,
                 isSlow: self.reading.isSlow),
-            includesEnded: self.settings().includesEnded)
+            includesEnded: self.settings().includesEnded,
+            busiest: (self.feed as? OrcaAgentHistoryProviding)?.recentBusyDays() ?? [])
     }
 
     private func refreshOpenAgentsMenu() {
@@ -412,6 +423,7 @@ final class TokenBarAgentsController {
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
+            busiest: content.busiest,
             now: self.now(),
             actions: self.agentsMenuActions)
     }

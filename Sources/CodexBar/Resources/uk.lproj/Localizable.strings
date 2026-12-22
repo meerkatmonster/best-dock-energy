@@ -3315,3 +3315,7 @@
 "dock_agents_helper_lost_message" = "Ваші агенти досі призупинені. Якщо Best Dock Energy зараз аварійно завершиться або буде закритий примусово, вони залишаться призупиненими, доки ви не відкриєте його знову. Програма й далі намагається перезапустити помічника.";
 "dock_agents_helper_lost_keep" = "Залишити призупиненими";
 "dock_agents_menu_finished" = "Завершені, ще не відкриті (%d)";
+"dock_agents_menu_busiest" = "Найзавантаженіші моменти";
+"dock_agents_menu_busiest_at" = "%1$@ о %2$@";
+"dock_agents_menu_busiest_none" = "Немає записів";
+"dock_agents_menu_busiest_note" = "Рахується, поки працює Best Dock Energy.";

@@ -3313,3 +3313,7 @@
 "dock_agents_helper_lost_message" = "Os teus axentes seguen en pausa. Se Best Dock Energy falla ou se forza a súa saída agora, seguirán en pausa ata que o volvas abrir. Segue intentando reiniciar o asistente.";
 "dock_agents_helper_lost_keep" = "Manter en pausa";
 "dock_agents_menu_finished" = "Rematados, aínda sen abrir (%d)";
+"dock_agents_menu_busiest" = "Momentos de máis actividade";
+"dock_agents_menu_busiest_at" = "%1$@ ás %2$@";
+"dock_agents_menu_busiest_none" = "Nada rexistrado";
+"dock_agents_menu_busiest_note" = "Cóntase mentres Best Dock Energy está aberto.";

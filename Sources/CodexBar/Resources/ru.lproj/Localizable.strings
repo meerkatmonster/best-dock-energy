@@ -3315,3 +3315,7 @@
 "dock_agents_helper_lost_message" = "Агенты всё ещё на паузе. Если Best Dock Energy сейчас аварийно завершится или будет закрыт принудительно, они останутся на паузе, пока вы не откроете его снова. Приложение продолжает пытаться перезапустить помощника.";
 "dock_agents_helper_lost_keep" = "Оставить на паузе";
 "dock_agents_menu_finished" = "Завершены, ещё не открыты (%d)";
+"dock_agents_menu_busiest" = "Самые загруженные моменты";
+"dock_agents_menu_busiest_at" = "%1$@ в %2$@";
+"dock_agents_menu_busiest_none" = "Нет записей";
+"dock_agents_menu_busiest_note" = "Считается, пока работает Best Dock Energy.";

@@ -3319,3 +3319,7 @@
 "dock_agents_helper_lost_message" = "Your agents are still paused. If Best Dock Energy crashes or is forced to quit now, they stay paused until you open it again. It keeps trying to restart the helper.";
 "dock_agents_helper_lost_keep" = "Keep Paused";
 "dock_agents_menu_finished" = "Finished, Not Opened Yet (%d)";
+"dock_agents_menu_busiest" = "Busiest Moments";
+"dock_agents_menu_busiest_at" = "%1$@ at %2$@";
+"dock_agents_menu_busiest_none" = "Nothing recorded";
+"dock_agents_menu_busiest_note" = "Counted while Best Dock Energy runs.";

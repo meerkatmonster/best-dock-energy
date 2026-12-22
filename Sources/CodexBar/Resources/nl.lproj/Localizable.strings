@@ -3311,3 +3311,7 @@
 "dock_agents_helper_lost_message" = "Je agents zijn nog steeds gepauzeerd. Als Best Dock Energy nu vastloopt of geforceerd wordt gestopt, blijven ze gepauzeerd tot je het weer opent. De app blijft proberen de helper opnieuw te starten.";
 "dock_agents_helper_lost_keep" = "Gepauzeerd laten";
 "dock_agents_menu_finished" = "Klaar, nog niet geopend (%d)";
+"dock_agents_menu_busiest" = "Drukste momenten";
+"dock_agents_menu_busiest_at" = "%1$@ om %2$@";
+"dock_agents_menu_busiest_none" = "Niets vastgelegd";
+"dock_agents_menu_busiest_note" = "Geteld terwijl Best Dock Energy draait.";

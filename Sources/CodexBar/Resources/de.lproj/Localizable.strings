@@ -3312,3 +3312,7 @@
 "dock_agents_helper_lost_message" = "Deine Agenten sind weiterhin pausiert. Wenn Best Dock Energy jetzt abstürzt oder sofort beendet wird, bleiben sie pausiert, bis du es wieder öffnest. Es versucht weiter, den Helfer neu zu starten.";
 "dock_agents_helper_lost_keep" = "Pausiert lassen";
 "dock_agents_menu_finished" = "Fertig, noch nicht geöffnet (%d)";
+"dock_agents_menu_busiest" = "Spitzenzeiten";
+"dock_agents_menu_busiest_at" = "%1$@ um %2$@";
+"dock_agents_menu_busiest_none" = "Nichts aufgezeichnet";
+"dock_agents_menu_busiest_note" = "Gezählt, während Best Dock Energy läuft.";

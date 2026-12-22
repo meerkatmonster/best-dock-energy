@@ -501,6 +501,11 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         self.scheduleNextPoll()
     }
 
+    /// The last seven days' busiest moments, newest first.
+    public func recentBusyDays() -> [OrcaAgentsBusyDay] {
+        self.recorder.recentDays(now: self.environment.now())
+    }
+
     /// Turns one reading into a snapshot, records the peak, and delivers both.
     func ingest(_ result: OrcaFetchResult, viaFallback: Bool) {
         let now = self.environment.now()
