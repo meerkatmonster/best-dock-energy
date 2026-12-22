@@ -1183,6 +1183,9 @@ instead; needs-you wins when both are present. It follows what the section shows
   into the colour; the words carry the meaning, and amber and rose differ in lightness as well as hue.
 - **Accessibility settings.** Increase Contrast swaps the glow for a solid 2 pt rim and lightens the tint; Reduce
   Transparency draws a flat fill and a solid rim, no glow. Both are followed live.
+- **Increase Contrast without a highlight** reaches both panels' ordinary drawing too: grey text turns to the full
+  label colour, bar tracks, dividers and dimmed readouts become stronger, and each panel gets a solid 1 pt edge. With
+  the setting off nothing is drawn differently. Turning it on or off redraws the panels at once; no timer watches it.
 - **VoiceOver** hears "Orca: 2 need you" (or "Orca: 1 needs attention") once each time the highlight rises, at
   medium priority; a growing list does not repeat it.
 - Switching the setting off removes the highlight and the announcement; the section's rows are unchanged.

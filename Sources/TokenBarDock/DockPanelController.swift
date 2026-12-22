@@ -111,9 +111,13 @@ public final class DockPanelController {
         didSet { if self.highlightsAttention != oldValue { self.updateAttention() } }
     }
 
-    /// Overrides the system display settings the highlight follows, for the demo and tests. Nil reads the system's.
+    /// Overrides the system display settings the panel follows, for the demo and tests. Nil reads the system's.
     public var attentionDisplayOptionsOverride: DockAttentionDisplayOptions? {
-        didSet { if self.attentionDisplayOptionsOverride != oldValue { self.updateAttention() } }
+        didSet {
+            guard self.attentionDisplayOptionsOverride != oldValue else { return }
+            self.updateContrast()
+            self.updateAttention()
+        }
     }
 
     /// The highlight the panel shows now.
@@ -435,14 +439,15 @@ public final class DockPanelController {
         self.contentView.autoresizingMask = [.width, .height]
         self.stage.addSubview(self.attentionOverlay)
         self.stage.addSubview(self.contentView)
-        guard self.content == .usage else { return }
-        // Accessibility display settings can change while the panel is up; the highlight follows them.
+        self.updateContrast()
+        // Accessibility display settings can change while the panel is up; the panel follows them.
         self.displayOptionsObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil,
             queue: .main)
         { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.updateContrast()
                 self?.updateAttention(forceRedraw: true)
             }
         }
@@ -714,6 +719,13 @@ public final class DockPanelController {
 
     var attentionDisplayOptions: DockAttentionDisplayOptions {
         self.attentionDisplayOptionsOverride ?? .current
+    }
+
+    /// Follows Increase Contrast, which both panels' readouts and their edge honour.
+    private func updateContrast() {
+        let increases = self.attentionDisplayOptions.increaseContrast
+        self.contentView.increasesContrast = increases
+        self.attentionOverlay.showsBorder = increases
     }
 
     /// Recomputes the highlight from the snapshot and the setting, and fades it in or out when it changes.

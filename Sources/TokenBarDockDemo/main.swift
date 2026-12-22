@@ -166,6 +166,7 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
         statsConfiguration.widgetKinds = options.widgets
         statsConfiguration.worldClockTimeZoneIdentifier = options.worldClockZone
         self.statsController = DockPanelController(content: .widgets, configuration: statsConfiguration)
+        self.statsController.attentionDisplayOptionsOverride = options.displayOptions
 
         if let tileSize = options.dockTileSize {
             // Simulate a Dock of that size, centred on the real Dock's edge. Reuses the shared monitor's last
