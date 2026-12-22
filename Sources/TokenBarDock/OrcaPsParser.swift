@@ -357,6 +357,7 @@ public enum OrcaPsParser {
 
     private static func kind(_ agentType: String?) -> OrcaAgentKind {
         guard let type = agentType?.lowercased() else { return .other }
+        // Provider-specific by design: Orca reports these two agent kinds by name.
         if type.hasPrefix("claude") { return .claude }
         if type.hasPrefix("codex") { return .codex }
         return .other

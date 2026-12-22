@@ -54,6 +54,7 @@ struct AgentPauseAllowlist: Sendable, Equatable {
             orcaTeam: "6CX3WHS9HZ",
             orcaIdentifier: "com.stablyai.orca",
             runtimes: [
+                // Provider-specific by design: each runtime is matched by its maker's signing team.
                 AgentRuntime(kind: .claude, folder: "claude", team: "Q6L2SF6YDW"),
                 AgentRuntime(kind: .codex, folder: "codex", team: "2DC432GLL2"),
             ],
