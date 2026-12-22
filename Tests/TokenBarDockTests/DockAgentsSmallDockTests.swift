@@ -147,6 +147,33 @@ struct DockAgentsSmallDockTests {
     }
 
     @Test
+    func `a timed pause never shows a bare time, which would read as time passed`() throws {
+        let timed = AgentPauseState.paused(
+            since: Section.now.addingTimeInterval(-840), resumesAt: Section.now.addingTimeInterval(1860), agentCount: 9)
+        for tileSize: CGFloat in [21, 27, 33] {
+            for tiles in 3...6 {
+                let view = Self.view(tiles: tiles, tileSize: tileSize, Section.summary(pause: timed))
+                let row = try Self.inner(view).rows[0]
+                for count in ["9", "38", "99+"] {
+                    let labels = view.frozenRowLabels(timed, count: count, in: row, showsTime: true, now: Section.now)
+                    #expect(!labels.contains("31m"), "\(tileSize) pt, \(tiles) icons")
+                }
+            }
+        }
+        let view = Self.view(Section.summary(pause: timed))
+        let row = try Self.inner(view).rows[0]
+        func label(_ pause: AgentPauseState, _ count: String) -> String? {
+            let labels = view.frozenRowLabels(pause, count: count, in: row, showsTime: true, now: Section.now)
+            return view.countRowFit(labels: labels, value: count, in: row)?.label
+        }
+        #expect(label(timed, "9") == "paused 31m left")
+        #expect(label(timed, "99+") == "31m left")
+        let untimed = AgentPauseState.paused(
+            since: Section.now.addingTimeInterval(-720), resumesAt: nil, agentCount: 9)
+        #expect(label(untimed, "9") == "paused 12m")
+    }
+
+    @Test
     func `Clear and Resume are no harder to hit than in the narrow section`() throws {
         for tileSize: CGFloat in [21, 27, 33] {
             for (summary, target) in [

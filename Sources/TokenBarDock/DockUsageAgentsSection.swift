@@ -1124,17 +1124,7 @@ extension DockUsageContentView {
         let reminder = DockAgentsFormatting.isPauseReminderDue(summary.pause, now: now)
         let labels: [String]
         if !hasHeader {
-            // No PAUSED header at this size: the row says it, and says "still paused" once the reminder is due.
-            let paused = DockAgentsText.string("dock_agents_row_paused")
-            let words = reminder ? [DockAgentsText.string("dock_agents_row_still_paused"), paused] : [paused]
-            // With the time where both fit; a side Dock's narrow section has a row for the time.
-            let timed = showsTime ? time.map { time in words.map { "\($0) \(time.full)" } } ?? [] : []
-            let fit = self.countRowFit(labels: timed, value: count, in: row)
-            if let fit, fit.level <= 1 {
-                labels = [fit.label]
-            } else {
-                labels = (words + [time?.short ?? ""]).filter { !$0.isEmpty }
-            }
+            labels = self.frozenRowLabels(summary.pause, count: count, in: row, showsTime: showsTime, now: now)
         } else if showsTime, let time {
             self.drawPausedTime(
                 in: row,
@@ -1153,6 +1143,22 @@ extension DockUsageContentView {
             color: .labelColor,
             labelColor: reminder && !hasHeader ? .systemOrange : self.secondaryTextColor,
             dot: nil)
+    }
+
+    /// What the paused row says without a PAUSED header, in order of preference: "still paused" once the reminder is
+    /// due, and with the time where both fit. A time left keeps its "left", or it would read as time passed.
+    func frozenRowLabels(_ pause: AgentPauseState, count: String, in row: CGRect, showsTime: Bool, now: Date)
+        -> [String]
+    {
+        let paused = DockAgentsText.string("dock_agents_row_paused")
+        let words = DockAgentsFormatting.isPauseReminderDue(pause, now: now)
+            ? [DockAgentsText.string("dock_agents_row_still_paused"), paused] : [paused]
+        // A side Dock's narrow section has a row for the time.
+        guard showsTime, let time = DockAgentsFormatting.pauseTime(pause, now: now) else { return words }
+        let timed = words.map { "\($0) \(time.full)" }
+        if let fit = self.countRowFit(labels: timed, value: count, in: row), fit.level <= 1 { return [fit.label] }
+        if case .paused(_, .some, _) = pause { return [time.full] + words }
+        return words + [time.short]
     }
 
     /// A narrow section's time and count. Time since an untimed pause began is led by the pause symbol; time left on
@@ -1200,21 +1206,27 @@ extension DockUsageContentView {
         let textArea = self.agentsTextArea(for: row)
         let reminder = DockAgentsFormatting.isPauseReminderDue(summary.pause, now: now)
         let font = self.agentsLabelFont
-        let value = self.agentsSmallText(
-            time.short,
-            color: reminder ? .systemOrange : .labelColor,
-            font: Self.roundedDigitFont(ofSize: 8.5 * scale, weight: .semibold))
+        func value(_ string: String, size: CGFloat = 8.5) -> NSAttributedString {
+            self.agentsSmallText(
+                string,
+                color: reminder ? .systemOrange : .labelColor,
+                font: Self.roundedDigitFont(ofSize: size * scale, weight: .semibold))
+        }
         let baselineY = textArea.midY - font.capHeight / 2 + font.descender
-        let valueX = textArea.maxX - value.size().width
-        value.draw(at: CGPoint(x: valueX, y: baselineY))
+        let short = value(time.short)
+        let valueX = textArea.maxX - short.size().width
         let labels = (resumesAt == nil ? ["dock_agents_row_paused_for", "dock_agents_row_for"]
             : ["dock_agents_row_resumes_in", "dock_agents_row_left"]).map(DockAgentsText.string)
-        for label in labels {
-            let text = self.agentsSmallText(label, color: self.secondaryTextColor, font: font)
-            guard text.size().width <= valueX - 3 * scale - textArea.minX else { continue }
-            text.draw(at: CGPoint(x: textArea.minX, y: baselineY))
-            break
+        let label = labels.lazy.map { self.agentsSmallText($0, color: self.secondaryTextColor, font: font) }
+            .first { $0.size().width <= valueX - 3 * scale - textArea.minX }
+        if resumesAt != nil, label == nil {
+            // Alone, a time left would read as time passed.
+            [8.5, 7.5, 6.5].lazy.map { value(time.full, size: $0) }.first { $0.size().width <= textArea.width }?
+                .draw(at: CGPoint(x: textArea.minX, y: baselineY))
+            return
         }
+        short.draw(at: CGPoint(x: valueX, y: baselineY))
+        label?.draw(at: CGPoint(x: textArea.minX, y: baselineY))
     }
 
     /// A capsule button: a play triangle and "Resume". After the reminder time it turns orange, and after a pause
