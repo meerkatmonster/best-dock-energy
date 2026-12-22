@@ -3310,3 +3310,21 @@
 "dock_temp_show_subtitle" = "オフの間は温度センサーを読み取りません。";
 "tokenbar_about_no_self_update" = "%@は自動で更新されず、新しいバージョンの確認も行いません。";
 "tokenbar_about_latest_version" = "最新バージョンを見る";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "使用状況を取得できませんでした。クリックして詳細を表示。";
+"dock_usage_no_limits" = "%@ は現在セッションと週ごとの制限を報告していません。";
+"dock_usage_no_limits_any" = "%@ は現在制限を報告していません。";
+"dock_usage_click_for_credits" = "クリックしてクレジットを表示。";
+"dock_usage_credits_left" = "残り%@クレジット";
+"dock_usage_credits" = "クレジット";
+"dock_usage_pace_runs_out" = "このペースでは「%1$@」の制限を%2$@後に使い切ります（リセットの%3$@前）。";
+"dock_usage_pace_lasts" = "このペースなら「%@」の制限はリセットまで持ちます。";
+"dock_usage_pace_both_last" = "このペースなら両方の制限がリセットまで持ちます。";
+"dock_usage_pace_daily" = "リセットまで持たせるには、1日あたり約%d%%にしてください。";
+"dock_usage_today" = "今日：%@トークン。";
+"dock_usage_today_cost" = "今日：%1$@トークン、API価格で約%2$@。";
+"dock_usage_today_partial" = "今日：%@トークン以上。";
+"dock_usage_click_hint" = "クリックで詳細、右クリックでオプション";
+"dock_show_pace_title" = "想定ペースを表示";
+"dock_show_pace_subtitle" = "均等に使った場合の現在位置を、各バーに細い線で示します。";

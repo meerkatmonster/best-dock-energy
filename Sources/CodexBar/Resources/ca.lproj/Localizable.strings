@@ -3312,3 +3312,21 @@
 "dock_temp_show_subtitle" = "Mentre estigui desactivat, no es llegeixen els sensors de temperatura.";
 "tokenbar_about_no_self_update" = "%@ no s’actualitza sol ni cerca versions noves.";
 "tokenbar_about_latest_version" = "Mostra la darrera versió";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "No s’ha pogut obtenir l’ús. Fes clic per a detalls.";
+"dock_usage_no_limits" = "%@ ara mateix no indica límits de sessió ni setmanals.";
+"dock_usage_no_limits_any" = "%@ ara mateix no indica cap límit.";
+"dock_usage_click_for_credits" = "Fes clic per veure els crèdits.";
+"dock_usage_credits_left" = "%@ crèdits disponibles";
+"dock_usage_credits" = "crèdits";
+"dock_usage_pace_runs_out" = "A aquest ritme, el límit «%1$@» s’esgota d’aquí a %2$@, %3$@ abans de reiniciar-se.";
+"dock_usage_pace_lasts" = "A aquest ritme, el límit «%@» dura fins que es reinicia.";
+"dock_usage_pace_both_last" = "A aquest ritme, tots dos límits duren fins que es reinicien.";
+"dock_usage_pace_daily" = "Perquè duri, fes servir aproximadament un %d%% al dia.";
+"dock_usage_today" = "Avui: %@ tokens.";
+"dock_usage_today_cost" = "Avui: %1$@ tokens, uns %2$@ a preus de l’API.";
+"dock_usage_today_partial" = "Avui: almenys %@ tokens.";
+"dock_usage_click_hint" = "Fes clic per a detalls, clic dret per a opcions";
+"dock_show_pace_title" = "Mostra el ritme previst";
+"dock_show_pace_subtitle" = "Una línia fina a cada barra mostra on seria ara un ús uniforme.";

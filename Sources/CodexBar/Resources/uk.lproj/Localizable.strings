@@ -3311,3 +3311,21 @@
 "dock_temp_show_subtitle" = "Поки вимкнено, датчики температури не зчитуються.";
 "tokenbar_about_no_self_update" = "%@ не оновлюється самостійно й не шукає нових версій.";
 "tokenbar_about_latest_version" = "Переглянути останню версію";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Не вдалося отримати дані про використання. Натисніть для подробиць.";
+"dock_usage_no_limits" = "%@ зараз не повідомляє про ліміти сеансу й тижня.";
+"dock_usage_no_limits_any" = "%@ зараз не повідомляє про жодні ліміти.";
+"dock_usage_click_for_credits" = "Натисніть, щоб побачити кредити.";
+"dock_usage_credits_left" = "лишилося кредитів: %@";
+"dock_usage_credits" = "кредити";
+"dock_usage_pace_runs_out" = "За такого темпу ліміт «%1$@» закінчиться через %2$@, за %3$@ до скидання.";
+"dock_usage_pace_lasts" = "За такого темпу ліміту «%@» вистачить до скидання.";
+"dock_usage_pace_both_last" = "За такого темпу обох лімітів вистачить до скидання.";
+"dock_usage_pace_daily" = "Щоб вистачило, витрачайте близько %d%% на день.";
+"dock_usage_today" = "Сьогодні: %@ токенів.";
+"dock_usage_today_cost" = "Сьогодні: %1$@ токенів, приблизно %2$@ за цінами API.";
+"dock_usage_today_partial" = "Сьогодні: щонайменше %@ токенів.";
+"dock_usage_click_hint" = "Натисніть для подробиць, правою кнопкою — для параметрів";
+"dock_show_pace_title" = "Показувати очікуваний темп";
+"dock_show_pace_subtitle" = "Тонка лінія на кожній смузі показує, де було б зараз рівномірне використання.";

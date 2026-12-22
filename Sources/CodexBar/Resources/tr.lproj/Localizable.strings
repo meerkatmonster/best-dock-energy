@@ -3313,3 +3313,21 @@
 "dock_temp_show_subtitle" = "Bu kapalıyken sıcaklık sensörleri okunmaz.";
 "tokenbar_about_no_self_update" = "%@ kendini güncellemez ve yeni sürüm aramaz.";
 "tokenbar_about_latest_version" = "En son sürümü gör";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Kullanım alınamadı. Ayrıntılar için tıklayın.";
+"dock_usage_no_limits" = "%@ şu anda oturum veya haftalık sınır bildirmiyor.";
+"dock_usage_no_limits_any" = "%@ şu anda hiçbir sınır bildirmiyor.";
+"dock_usage_click_for_credits" = "Krediler için tıklayın.";
+"dock_usage_credits_left" = "%@ kredi kaldı";
+"dock_usage_credits" = "kredi";
+"dock_usage_pace_runs_out" = "Bu hızla %1$@ sınırı %2$@ sonra, sıfırlanmasından %3$@ önce biter.";
+"dock_usage_pace_lasts" = "Bu hızla %@ sınırı sıfırlanana kadar yeter.";
+"dock_usage_pace_both_last" = "Bu hızla iki sınır da sıfırlanana kadar yeter.";
+"dock_usage_pace_daily" = "Yetmesi için günde yaklaşık %%%d kullanın.";
+"dock_usage_today" = "Bugün: %@ token.";
+"dock_usage_today_cost" = "Bugün: %1$@ token, API fiyatlarıyla yaklaşık %2$@.";
+"dock_usage_today_partial" = "Bugün: en az %@ token.";
+"dock_usage_click_hint" = "Ayrıntılar için tıklayın, seçenekler için sağ tıklayın";
+"dock_show_pace_title" = "Beklenen hızı göster";
+"dock_show_pace_subtitle" = "Her çubuktaki ince çizgi, eşit kullanımın şu anda nerede olacağını gösterir.";

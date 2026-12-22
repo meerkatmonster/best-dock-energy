@@ -3307,3 +3307,21 @@
 "dock_temp_show_subtitle" = "Zolang dit uit staat, worden de temperatuursensoren niet gelezen.";
 "tokenbar_about_no_self_update" = "%@ werkt zichzelf niet bij en zoekt niet naar nieuwe versies.";
 "tokenbar_about_latest_version" = "Bekijk de nieuwste versie";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Gebruik kon niet worden opgehaald. Klik voor details.";
+"dock_usage_no_limits" = "%@ meldt momenteel geen sessie- of weeklimieten.";
+"dock_usage_no_limits_any" = "%@ meldt momenteel geen limieten.";
+"dock_usage_click_for_credits" = "Klik voor tegoed.";
+"dock_usage_credits_left" = "nog %@ credits";
+"dock_usage_credits" = "tegoed";
+"dock_usage_pace_runs_out" = "In dit tempo is de limiet ‘%1$@’ over %2$@ op, %3$@ voor de reset.";
+"dock_usage_pace_lasts" = "In dit tempo is de limiet ‘%@’ genoeg tot de reset.";
+"dock_usage_pace_both_last" = "In dit tempo zijn beide limieten genoeg tot de reset.";
+"dock_usage_pace_daily" = "Gebruik ongeveer %d%% per dag om ermee uit te komen.";
+"dock_usage_today" = "Vandaag: %@ tokens.";
+"dock_usage_today_cost" = "Vandaag: %1$@ tokens, ongeveer %2$@ tegen API-prijzen.";
+"dock_usage_today_partial" = "Vandaag: minstens %@ tokens.";
+"dock_usage_click_hint" = "Klik voor details, rechtsklik voor opties";
+"dock_show_pace_title" = "Verwacht tempo tonen";
+"dock_show_pace_subtitle" = "Een dunne lijn op elke balk toont waar gelijkmatig gebruik nu zou staan.";

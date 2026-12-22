@@ -39,6 +39,7 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 2. Open the disk image and drag **Best Dock Energy** into **Applications**.
 3. Open Best Dock Energy from Applications. macOS asks whether to open an app downloaded from the Internet; choose
    **Open**. Best Dock Energy lives in the menu bar and beside the Dock; it has no Dock icon of its own.
+   If neither Claude Code nor the Codex CLI was installed yet, install one and reopen Best Dock Energy: it looks again.
 
 Best Dock Energy does not update itself or look for new versions. **Settings → About → See the latest version** opens the releases page in your browser. To hear about new versions, choose **Watch → Custom → Releases** at the top of this repository on GitHub. To update, quit the app, download the new version and replace the app in Applications.
 

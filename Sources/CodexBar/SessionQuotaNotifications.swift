@@ -614,13 +614,20 @@ final class SessionQuotaNotifier: SessionQuotaNotifying {
             now: now)
         let idPrefix = PredictivePaceWarningNotificationLogic.notificationIDPrefix(provider: provider, event: event)
         self.logger.info("enqueuing", metadata: ["prefix": idPrefix])
-        if soundEnabled {
+        // Token Bar: a warning that is on by default makes no sound unless its notification can show.
+        let mayRequestPermission = TokenBarPaceWarnings.mayRequestPermission()
+        if soundEnabled, mayRequestPermission {
             (NSSound(named: "Glass") ?? NSSound(named: "Ping"))?.play()
         }
         if onScreenAlertEnabled {
             self.alertOverlay.show(title: copy.title, message: copy.body)
         }
-        AppNotifications.shared.post(idPrefix: idPrefix, title: copy.title, body: copy.body, soundEnabled: false)
+        AppNotifications.shared.post(
+            idPrefix: idPrefix,
+            title: copy.title,
+            body: copy.body,
+            soundEnabled: soundEnabled && !mayRequestPermission,
+            mayRequestPermission: mayRequestPermission)
     }
 
     func postLimitReset(

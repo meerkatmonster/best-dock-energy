@@ -3315,3 +3315,21 @@
 "dock_temp_show_subtitle" = "While this is off, the temperature sensors are not read.";
 "tokenbar_about_no_self_update" = "%@ does not update itself or look for new versions.";
 "tokenbar_about_latest_version" = "See the latest version";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Couldn't get usage. Click for details.";
+"dock_usage_no_limits" = "%@ isn't reporting session or weekly limits.";
+"dock_usage_no_limits_any" = "%@ isn't reporting any limits.";
+"dock_usage_click_for_credits" = "Click for credits.";
+"dock_usage_credits_left" = "%@ credits left";
+"dock_usage_credits" = "credits";
+"dock_usage_pace_runs_out" = "At this pace the %1$@ limit runs out in %2$@, %3$@ before it resets.";
+"dock_usage_pace_lasts" = "At this pace the %@ limit lasts until it resets.";
+"dock_usage_pace_both_last" = "At this pace both limits last until they reset.";
+"dock_usage_pace_daily" = "To make it last, use about %d%% a day.";
+"dock_usage_today" = "Today: %@ tokens.";
+"dock_usage_today_cost" = "Today: %1$@ tokens, about %2$@ at API prices.";
+"dock_usage_today_partial" = "Today: at least %@ tokens.";
+"dock_usage_click_hint" = "Click for details, right-click for options";
+"dock_show_pace_title" = "Show expected pace";
+"dock_show_pace_subtitle" = "A thin line on each bar shows where even use would be by now.";

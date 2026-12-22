@@ -19,10 +19,38 @@ two floating panels beside the macOS Dock:
   a row's own window ("spend", "balance"). Clicking it opens CodexBar's own usage menu above the panel; with
   separate menu bar icons, a click on a provider's row opens that provider's menu (a click elsewhere, or a
   VoiceOver press, opens the one used last). A row dims when its provider's last refresh failed or its
-  figures are more than ten minutes old; the tooltip and the accessibility value say how old they are
+  figures are more than ten minutes old. With a refresh interval of 15 or 30 minutes that is one and a half
+  intervals (22.5 or 45 minutes; longer when Low Power Mode stretches the interval), and with Manual five hours, so
+  healthy figures are not called old before their own schedule; a failed refresh dims at once either way. An official
+  logo is never dimmed, in the one-icon grid too. The tooltip and the accessibility value say how old they are
   ("Updated 3 min ago", "Out of date: updated 19 min ago", "Couldn't refresh. Showing figures from just now."). A
   reset time that has already passed shows as "reset" rather than a countdown until the next refresh brings new
   figures.
+  **What the tooltip says.** One line per provider, also VoiceOver's value, in this order: the limits; a model's
+  weekly limit, when it has less left than the week ("weekly (Fable) 12% left"); limits the provider does not
+  report; where the present pace leads; today's use; how old the figures are. For example: "Claude: session 64% left
+  (resets in 2 hr), weekly 41% left (resets in 3 days 12 hr). At this pace the weekly limit runs out in 2 days 10 hr,
+  1 day 2 hr before it resets. To make it last, use about 11% a day. Today: 84M tokens, about $62.00 at API prices.
+  Updated 2 min ago."
+  - *Pace* is CodexBar's own forecast (`UsagePace`, with its learned Codex pace and work days), judged when the figures
+    were fetched. The limit that runs out first is named, or that the limits last; nothing is said early in a window,
+    without a reset time, when the forecast is uncertain, or for figures that are out of date. The daily share is only
+    given for a 7-day limit that runs out early, per work day where work days are set.
+  - *Today* needs **Track costs** and uses only what it has already read into memory; it never starts a scan. The cost
+    is left out unless every token counted has a known price, and a partial scan reads "at least".
+  - *No figures.* A provider that has never been read says what is in the way ("Install the Codex CLI to see usage",
+    "Couldn't get usage. Click for details."). One that answered without any limit says so ("Codex isn't reporting
+    session or weekly limits."); if it reported a credit balance and **Show credits & extra usage** is on, the row
+    draws the balance, labelled "credits", across both cells, or its usual dashes where that would be too small to
+    read.
+  - "Click for details, right-click for options" ends the tooltip until a menu has been opened from the panel once
+    (`tokenBarDockUsageMenuOpened`).
+
+  **Expected pace** (Settings → Dock → Show expected pace, off by default, `tokenBarDockShowsExpectedPace`) puts a thin
+  mark on each bar where even use would be by now.
+  **Refreshing.** Adaptive waits up to 30 minutes when CodexBar's menu has not been opened for a while. While the
+  usage panel can be seen (shown, not covered by a full-screen app, session unlocked, displays awake) it waits at most
+  five, except in Low Power Mode or on a hot Mac. Fixed intervals and Manual are left as chosen.
   **Fitting.** Reset countdowns are decided once for the whole panel: every row with a reset shows one, or none
   does. On a side Dock the rows stop growing at 30 reference points, are centred with their title in each half,
   and use spare height for the countdown on a line under the figure. Providers there is no room for are counted
@@ -162,8 +190,20 @@ writes:
 - **Claude and Codex are turned on** only when their entry's source is CLI (a fresh install's) or a key you entered;
   with Auto, OAuth or Web they are turned on only if the entry was already enabled. A tool that is not found turns
   its provider off, as upstream.
+- **It looks again** at the next launch while neither `codex` nor `claude` was found, so a tool installed later turns
+  up by itself (`SettingsStore+TokenBarDetection.swift`). Each unfinished look saves which providers it left on, and
+  the Claude and Codex sources, in `tokenBarDetectionLeftProviders`; if they differ at the next launch the user has
+  chosen, and detection ends without writing anything. Installs whose detection had already finished are not looked
+  at again.
 - No other provider is turned on by detection. Alibaba's own auto-enable uses only an API key you entered or set in
   the environment, and the rest are enabled by a user action (a login flow, the Gemini migration button). The hidden Debug pane's Claude probe also behaves as upstream.
+
+**Pace warnings.** Upstream's "running out before reset" notifications are off until chosen. A fresh install of a
+Best Dock Energy build has them on (`TokenBarPaceWarnings`, marker `tokenBarPaceWarningsOnByDefault`, written once by
+the first launch), and there a warning needs two at-risk readings in a row. An install with any sign of earlier use (a
+saved refresh interval, finished detection, an Accessibility request, or a CodexBar config file) keeps upstream's
+behaviour in full. A warning that is on only by default never asks for notification permission: it shows, with its
+sound, if notifications are already allowed. The switch is Settings → Notifications, and using it counts as a choice.
 
 **CPU temperature.** The reading comes from private IOKit sensor calls (see "Things that will surprise you"). A
 fresh install starts with it off; **Settings → Dock → Temperature → Show CPU temperature (uses an undocumented
@@ -247,6 +287,10 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock/DockAttention.swift` | The attention highlight: which summaries trigger it, what it draws for each display setting, its one fade, and its VoiceOver sentence. |
 | `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
+| `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
+| `Sources/CodexBar/TokenBar/UsageStore+TokenBarAdaptiveRefresh.swift` | Adaptive's five-minute limit while the usage panel is watched. |
+| `Sources/CodexBar/TokenBar/SettingsStore+TokenBarDetection.swift` | Looking again for `codex` and `claude` at the next launch. |
+| `Sources/CodexBar/TokenBar/TokenBarPaceWarnings.swift` | Pace warnings in a fresh install: the default, the two readings, and no permission request. |
 | `Sources/TokenBarDock/DockUsageClick.swift` | Which provider's row a click on the usage panel hit. It follows the row arrangement `DockUsageContentView` draws. |
 | `Sources/TokenBarDock/DockAgentsText.swift` | Every word the Orca agents UI shows or speaks, with its catalog key; the app installs a lookup into its string tables at launch. |
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
@@ -254,6 +298,8 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Tests/CodexBarTests/TokenBarAboutTests.swift` | About's links and strings, the notices, documentation links, and the Homebrew and CLI gates. |
 | `Tests/CodexBarTests/TokenBarUpdatesTests.swift` | The feed check, the unanswered question and the hidden beta channel. |
 | `Tests/CodexBarTests/TokenBarDockUsageRowTests.swift` | The usage panel's rows, the stand-in week and the halves' titles. |
+| `Tests/CodexBarTests/TokenBarUsageDetailsTests.swift` | What a usage row says beyond its figures, from a store filled by hand. |
+| `Tests/CodexBarTests/TokenBarAdaptiveRefreshTests.swift`, `TokenBarDetectionRetryTests.swift`, `TokenBarPaceWarningTests.swift` | The refresh limit and out-of-date ages; looking again for tools; pace warnings in fresh and used installs. |
 | `Tests/CodexBarTests/TokenBarDockMenuTests.swift` | The right-click menus and the words they share with Settings. |
 | `Tests/CodexBarTests/TokenBarCredentialDefaultsTests.swift` | The credential defaults, in Best Dock Energy and upstream builds. |
 | `Tests/CodexBarTests/ClaudeOAuthDefaultsDomainResolutionTests.swift` | Which defaults domain each build reads Claude consent from. |
@@ -316,6 +362,16 @@ Hooks in upstream files, to re-check after every upstream merge:
   "update CodexBar" in provider errors).
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
+- `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and
+  `tokenBarPaceWarningConfirmations` (beside `predictivePaceWarningNotifiedKeys`).
+- `UsageStore+AdaptiveRefresh.swift`: `requestedDelay` comes from `tokenBarAdaptiveDelay(for:)` in
+  `advanceAdaptiveTimerIfEarlier` and `nextAdaptiveTimerSleepDuration`. `normalRefreshIntervalForHeuristics` is left
+  alone on purpose: a shorter answer there would refresh the OpenAI web dashboard more often.
+- Pace warnings: `SettingsStore.swift` calls `TokenBarPaceWarnings.noteLaunch` first in `loadDefaultsState` (before
+  `refreshFrequency` is written) and uses its default in `loadNotificationDefaults`; `PredictivePaceWarnings.swift`
+  asks `tokenBarConfirmsPaceWarning` before `recordObservation`; that file and `UsageStore+BackgroundRefresh.swift`
+  clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` passes
+  `mayRequestPermission` to `AppNotifications.post`, a new parameter that is true everywhere else.
 - `Sources/CodexBar/StatusItem/StatusItemMenu.swift`: `onCancelTracking`, so a usage menu the Dock panel opened can
   tell a deliberate close from one nobody asked for.
 - `PreferencesAboutPane.swift`, `ShareStatsCardView.swift`, `StatusItemController.swift`: `AppBrand.name` in place of
@@ -355,7 +411,8 @@ Hooks in upstream files, to re-check after every upstream merge:
     `refreshAccessTokenCore`.
   - `UsageStore+CodexResetCredits.swift`: no saved-token fetch of reset credits with the CLI source.
   - `SettingsStore+ProviderDetection.swift`: first-launch detection writes `enablementAfterDetection` (one loop in
-    place of the four writes).
+    place of the four writes, in its own `applyDetectedProviders`), asks `tokenBarUserHasChosenProviders` before it
+    looks, and ends in `tokenBarFinishDetection` instead of setting `providerDetectionCompleted`.
   - `GeminiProviderImplementation.swift` and `AntigravityProviderImplementation.swift`: the warning on the usage
     source row.
   - `SettingsStore.swift`: an existing config is not consent for OpenAI cookies, and is not rewritten.

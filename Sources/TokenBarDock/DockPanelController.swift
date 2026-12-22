@@ -100,6 +100,12 @@ public final class DockPanelController {
         }
     }
 
+    /// Ends the usage panel's hover text with "Click for details, right-click for options".
+    public var showsClickHint: Bool {
+        get { (self.contentView as? DockUsageContentView)?.showsClickHint ?? false }
+        set { (self.contentView as? DockUsageContentView)?.showsClickHint = newValue }
+    }
+
     /// Whether the usage panel changes colour while Orca agents need the user (Settings → Dock → Orca Agents).
     public var highlightsAttention = true {
         didSet { if self.highlightsAttention != oldValue { self.updateAttention() } }
@@ -179,6 +185,9 @@ public final class DockPanelController {
     public var menuProvider: (() -> NSMenu?)? {
         didSet { self.contentView.menuProvider = self.menuProvider }
     }
+
+    /// Runs when ``popUp(menu:)`` is about to show a menu, from either button.
+    public var onMenuOpened: (() -> Void)?
 
     /// Injectable for tests and previews. By default returns the shared monitor's last reading of the
     /// live Dock; the monitor's updates trigger relayout either way.
@@ -317,6 +326,7 @@ public final class DockPanelController {
             DockClickTrace.log("popUp.skipped reason=empty")
             return .notShown
         }
+        self.onMenuOpened?()
         let size = menu.size
         let screen = self.panel.screen?.frame ?? self.geometry?.screenFrame ?? frame
         let gap: CGFloat = 6

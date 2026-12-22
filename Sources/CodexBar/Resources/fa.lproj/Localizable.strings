@@ -3314,3 +3314,21 @@
 "dock_temp_show_subtitle" = "تا وقتی خاموش است، حسگرهای دما خوانده نمی‌شوند.";
 "tokenbar_about_no_self_update" = "%@ خودش را به‌روزرسانی نمی‌کند و به دنبال نسخه‌های جدید نمی‌گردد.";
 "tokenbar_about_latest_version" = "دیدن آخرین نسخه";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "دریافت میزان مصرف ممکن نشد. برای جزئیات کلیک کنید.";
+"dock_usage_no_limits" = "%@ در حال حاضر سقف مصرف جلسه یا هفتگی را گزارش نمی‌کند.";
+"dock_usage_no_limits_any" = "%@ در حال حاضر هیچ سقفی را گزارش نمی‌کند.";
+"dock_usage_click_for_credits" = "برای دیدن اعتبار کلیک کنید.";
+"dock_usage_credits_left" = "%@ اعتبار مانده";
+"dock_usage_credits" = "اعتبار";
+"dock_usage_pace_runs_out" = "با این روند، سقف «%1$@» تا %2$@ دیگر تمام می‌شود، %3$@ پیش از بازنشانی.";
+"dock_usage_pace_lasts" = "با این روند، سقف «%@» تا بازنشانی کافی است.";
+"dock_usage_pace_both_last" = "با این روند، هر دو سقف تا بازنشانی کافی‌اند.";
+"dock_usage_pace_daily" = "برای اینکه کافی باشد، روزی حدود %d%% مصرف کنید.";
+"dock_usage_today" = "امروز: %@ توکن.";
+"dock_usage_today_cost" = "امروز: %1$@ توکن، حدود %2$@ با قیمت‌های API.";
+"dock_usage_today_partial" = "امروز: دست‌کم %@ توکن.";
+"dock_usage_click_hint" = "برای جزئیات کلیک کنید و برای گزینه‌ها راست‌کلیک کنید";
+"dock_show_pace_title" = "نمایش روند مورد انتظار";
+"dock_show_pace_subtitle" = "خطی باریک روی هر نوار نشان می‌دهد مصرف یکنواخت تا الان کجا می‌بود.";

@@ -24,6 +24,8 @@ public struct DockPanelPreferences: Equatable, Sendable {
     public var recordsCapacityHistory: Bool
     /// Keep each day's peak temperature from the temperature widget's readings. Turning it off keeps what is stored.
     public var recordsTemperatureHistory: Bool
+    /// Mark on each quota bar where an even pace would be by now.
+    public var showsExpectedPace = false
 
     public init(
         showsUsagePanel: Bool = true,
@@ -95,6 +97,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         static let worldClockTimeZone = "tokenBarDockWorldClockTimeZone"
         static let recordsCapacityHistory = "tokenBarDockRecordsCapacityHistory"
         static let recordsTemperatureHistory = "tokenBarDockRecordsTemperatureHistory"
+        static let showsExpectedPace = "tokenBarDockShowsExpectedPace"
     }
 
     public static func load(from defaults: UserDefaults = .standard) -> DockPanelPreferences {
@@ -117,6 +120,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         preferences.recordsTemperatureHistory = bool(
             Key.recordsTemperatureHistory,
             default: preferences.recordsTemperatureHistory)
+        preferences.showsExpectedPace = bool(Key.showsExpectedPace, default: preferences.showsExpectedPace)
         if defaults.object(forKey: Key.usageWidthInTiles) != nil {
             let range = DockPanelConfiguration.widthRange
             preferences.usageWidthInTiles = min(
@@ -185,6 +189,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         defaults.set(self.worldClockTimeZoneIdentifier, forKey: Key.worldClockTimeZone)
         defaults.set(self.recordsCapacityHistory, forKey: Key.recordsCapacityHistory)
         defaults.set(self.recordsTemperatureHistory, forKey: Key.recordsTemperatureHistory)
+        defaults.set(self.showsExpectedPace, forKey: Key.showsExpectedPace)
     }
 
     /// The end of the Dock opposite the usage panel.

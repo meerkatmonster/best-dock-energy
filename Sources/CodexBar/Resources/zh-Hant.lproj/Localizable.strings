@@ -3288,3 +3288,21 @@
 "dock_temp_show_subtitle" = "關閉時不會讀取溫度感測器。";
 "tokenbar_about_no_self_update" = "%@ 不會自行更新，也不會尋找新版本。";
 "tokenbar_about_latest_version" = "查看最新版本";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "無法取得用量。按一下以檢視詳細資訊。";
+"dock_usage_no_limits" = "%@ 目前未回報工作階段或每週限額。";
+"dock_usage_no_limits_any" = "%@ 目前未回報任何限額。";
+"dock_usage_click_for_credits" = "按一下以檢視點數。";
+"dock_usage_credits_left" = "剩餘 %@ 點數";
+"dock_usage_credits" = "點數";
+"dock_usage_pace_runs_out" = "依此速度，%1$@限額將在%2$@後用完，比重置早%3$@。";
+"dock_usage_pace_lasts" = "依此速度，%@限額可以用到重置。";
+"dock_usage_pace_both_last" = "依此速度，兩項限額都可以用到重置。";
+"dock_usage_pace_daily" = "若要用到重置，每天大約使用 %d%%。";
+"dock_usage_today" = "今天：%@ 個權杖。";
+"dock_usage_today_cost" = "今天：%1$@ 個權杖，依 API 價格約 %2$@。";
+"dock_usage_today_partial" = "今天：至少 %@ 個權杖。";
+"dock_usage_click_hint" = "按一下以檢視詳細資訊，按右鍵以檢視選項";
+"dock_show_pace_title" = "顯示預期進度";
+"dock_show_pace_subtitle" = "每條進度列上的細線表示平均使用時目前應到的位置。";

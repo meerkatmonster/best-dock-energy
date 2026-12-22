@@ -42,8 +42,12 @@ final class TokenBarDockCoordinator {
     private lazy var agents = self.makeAgentsController()
     private var usageRefreshScheduled = false
     private var isStarted = false
+    private var occlusionObserver: (any NSObjectProtocol)?
+    private var wasUsagePanelWatched = false
     /// Whether Token Bar may use Accessibility to follow the Dock, and when to ask for it.
     private let accessibility: DockAccessibilityMonitor
+    /// Set once the user has opened a menu from the usage panel, after which its hover text stops explaining clicks.
+    private static let usageMenuOpenedKey = "tokenBarDockUsageMenuOpened"
     /// Off unless set: records each step of a panel click to `~/Library/Logs/Best Dock Energy/dock-click-trace.log`.
     private static let clickTracingKey = "tokenBarDockClickTracing"
     private lazy var clickTraceLog = DockTraceLog()
@@ -87,6 +91,8 @@ final class TokenBarDockCoordinator {
         self.usagePanel.menuProvider = { [weak self] in
             self?.makeContextMenu(for: .usage)
         }
+        self.usagePanel.showsClickHint = !self.defaults.bool(forKey: Self.usageMenuOpenedKey)
+        self.usagePanel.onMenuOpened = { [weak self] in self?.noteUsageMenuOpened() }
 
         self.statsPanel.onClick = { [weak self] in
             self?.presentWidgetsMenu()
@@ -118,7 +124,9 @@ final class TokenBarDockCoordinator {
             guard let self else { return }
             self.trackWidgetVisibility(self.showsWidgets && self.activity.isActive)
             self.updateWidgetSampling()
+            self.usagePanelWatchChanged()
         }
+        self.watchUsagePanel()
 
         self.capacityRecorder.onUpdate = { [weak self] in
             self?.publishCapacityAdvice()
@@ -148,6 +156,7 @@ final class TokenBarDockCoordinator {
         self.usageRefreshScheduled = false
         DockClickTrace.sink = nil
         self.activity.onChange = nil
+        self.stopWatchingUsagePanel()
         self.trackWidgetVisibility(false)
         self.statsMonitor.stop()
         self.calendarMonitor.stop()
@@ -258,6 +267,7 @@ final class TokenBarDockCoordinator {
         self.updateCapacityRecording()
         self.updateTemperatureRecording()
         self.agents.settingsChanged()
+        self.usagePanelWatchChanged()
     }
 
     /// Turning recording off stops sampling and keeps the stored history; only "Clear History…" removes it.
@@ -434,6 +444,44 @@ final class TokenBarDockCoordinator {
         }
     }
 
+    // MARK: - Refreshing while the panel is watched
+
+    /// Someone can see the usage panel: it is shown, no full-screen app covers its Space, and the session is unlocked
+    /// with its displays awake.
+    private var isUsagePanelWatched: Bool {
+        self.isStarted && self.usagePanel.isVisible && !self.usagePanel.isOccluded && self.activity.isActive
+    }
+
+    /// Lets the Adaptive refresh timer ask whether the panel is watched, and hears when a Space with the panel comes
+    /// back into view.
+    private func watchUsagePanel() {
+        self.store.tokenBarIsUsagePanelWatched = { [weak self] in self?.isUsagePanelWatched ?? false }
+        self.occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification,
+            object: nil,
+            queue: .main)
+        { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.usagePanelWatchChanged()
+            }
+        }
+    }
+
+    private func stopWatchingUsagePanel() {
+        self.store.tokenBarIsUsagePanelWatched = nil
+        self.wasUsagePanelWatched = false
+        self.occlusionObserver.map(NotificationCenter.default.removeObserver)
+        self.occlusionObserver = nil
+    }
+
+    /// A timer set while nobody was looking can be half an hour away. Only coming into view moves it, once.
+    private func usagePanelWatchChanged() {
+        let isWatched = self.isUsagePanelWatched
+        defer { self.wasUsagePanelWatched = isWatched }
+        guard isWatched, !self.wasUsagePanelWatched else { return }
+        self.store.advanceAdaptiveTimerIfEarlier(at: Date())
+    }
+
     // MARK: - Usage
 
     private func refreshUsage() {
@@ -481,12 +529,15 @@ final class TokenBarDockCoordinator {
                 snapshot: snapshot,
                 isStale: self.store.isStale(provider: provider),
                 sessionLabel: labels?.primary ?? metadata.sessionLabel,
-                weeklyLabel: labels?.secondary ?? metadata.weeklyLabel)
+                weeklyLabel: labels?.secondary ?? metadata.weeklyLabel,
+                details: TokenBarUsageDetails(provider: provider, snapshot: snapshot, store: self.store))
         }
-        return TokenBarUsageRow.panelSnapshot(
+        var panel = TokenBarUsageRow.panelSnapshot(
             rows,
             showsUsed: self.settings.usageBarsShowUsed,
             agents: self.agents.summary)
+        panel.showsExpectedPace = self.preferences.showsExpectedPace
+        return panel
     }
 
     /// Opens CodexBar's full usage menu above the panel, exactly as the menu bar icon would.
@@ -510,6 +561,12 @@ final class TokenBarDockCoordinator {
 
     private static let usageMenuReopenLimit = 1
 
+    private func noteUsageMenuOpened() {
+        guard self.usagePanel.showsClickHint else { return }
+        self.usagePanel.showsClickHint = false
+        self.defaults.set(true, forKey: Self.usageMenuOpenedKey)
+    }
+
     /// Shows the usage menu above the panel until it closes. Nil when there was nothing to show.
     private func popUpUsageMenu(for clicked: UsageProvider?) -> (popUp: DockMenuPopUpResult, cancelledByApp: Bool)? {
         guard let statusController = self.statusController,
@@ -523,6 +580,7 @@ final class TokenBarDockCoordinator {
         guard menu.numberOfItems > 0 else {
             let opened = statusController.openMenuBarMenuForDockPanel(for: clicked)
             DockClickTrace.log("presentUsageMenu empty menu; menuBarFallback=\(opened ? "opened" : "unavailable")")
+            if opened { self.noteUsageMenuOpened() }
             return nil
         }
         var cancelledByApp = false
@@ -599,6 +657,7 @@ struct TokenBarUsageRow {
     /// The provider's own names for its two windows, such as "Session" or "Balance".
     let sessionLabel: String
     let weeklyLabel: String
+    var details = TokenBarUsageDetails()
 
     /// The whole panel. A half is titled with the window name most rows share, else "Short" or "Long"; a row whose
     /// window is called something else is named in the hover text.
@@ -637,7 +696,7 @@ struct TokenBarUsageRow {
             weekly = Self.window(from: scoped.window)
             weeklyModel = AccountMenuLayoutPlanner.shortLabel(forWindowTitle: scoped.title)
         }
-        return DockProviderUsage(
+        var usage = DockProviderUsage(
             id: self.id,
             name: self.name,
             tint: self.tint,
@@ -651,6 +710,38 @@ struct TokenBarUsageRow {
             sessionSpokenName: self.sessionLabel == sessionTitle ? nil : self.sessionLabel,
             weeklySpokenName: self.weeklyLabel == weeklyTitle ? nil : self.weeklyLabel,
             weeklySpokenModel: weeklyModel)
+        usage.session?.pace = self.details.sessionPace
+        // The pace is the regular week's; a model's week standing in for it has none.
+        if weeklyModel == nil {
+            usage.weekly?.pace = self.details.weeklyPace
+            usage.modelWeek = self.tighterModelWeek(than: weekly)
+        }
+        usage.credits = self.details.credits
+        usage.reportsNoLimits = self.details.reportsNoLimits
+        usage.notice = self.details.notice
+        usage.today = self.details.today
+        usage.outdatedAge = self.details.outdatedAge
+        return usage
+    }
+
+    /// The model limit with the least left, when that is less than the week has left as drawn.
+    private func tighterModelWeek(than weekly: DockUsageWindow?) -> DockModelLimit? {
+        guard let weekly, let snapshot = self.snapshot else { return nil }
+        var limits: [DockModelLimit] = []
+        if let scoped = snapshot.claudeScopedWeeklyWindow, let window = Self.window(from: scoped.window) {
+            limits.append(DockModelLimit(
+                model: AccountMenuLayoutPlanner.shortLabel(forWindowTitle: scoped.title), window: window))
+        }
+        // Provider-specific by design: only Claude's third window is a model's week; others put a month there.
+        if self.id == UsageProvider.claude.rawValue,
+           let model = ProviderDefaults.metadata[.claude]?.opusLabel,
+           let window = Self.window(from: snapshot.tertiary)
+        {
+            limits.append(DockModelLimit(model: model, window: window))
+        }
+        return limits
+            .min { $0.window.percentLeft < $1.window.percentLeft }
+            .flatMap { $0.window.percentLeft.rounded() < weekly.percentLeft.rounded() ? $0 : nil }
     }
 
     private static func window(from rateWindow: RateWindow?) -> DockUsageWindow? {

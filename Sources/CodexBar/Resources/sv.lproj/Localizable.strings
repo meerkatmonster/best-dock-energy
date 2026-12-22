@@ -3309,3 +3309,21 @@
 "dock_temp_show_subtitle" = "När detta är av läses inte temperatursensorerna.";
 "tokenbar_about_no_self_update" = "%@ uppdaterar inte sig själv och söker inte efter nya versioner.";
 "tokenbar_about_latest_version" = "Visa den senaste versionen";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Kunde inte hämta användningen. Klicka för detaljer.";
+"dock_usage_no_limits" = "%@ rapporterar för närvarande inga sessions- eller veckogränser.";
+"dock_usage_no_limits_any" = "%@ rapporterar för närvarande inga gränser.";
+"dock_usage_click_for_credits" = "Klicka för krediter.";
+"dock_usage_credits_left" = "%@ krediter kvar";
+"dock_usage_credits" = "krediter";
+"dock_usage_pace_runs_out" = "I den här takten tar gränsen ”%1$@” slut om %2$@, %3$@ innan den nollställs.";
+"dock_usage_pace_lasts" = "I den här takten räcker gränsen ”%@” tills den nollställs.";
+"dock_usage_pace_both_last" = "I den här takten räcker båda gränserna tills de nollställs.";
+"dock_usage_pace_daily" = "För att den ska räcka, använd ungefär %d%% per dag.";
+"dock_usage_today" = "I dag: %@ tokens.";
+"dock_usage_today_cost" = "I dag: %1$@ tokens, ungefär %2$@ till API-priser.";
+"dock_usage_today_partial" = "I dag: minst %@ tokens.";
+"dock_usage_click_hint" = "Klicka för detaljer, högerklicka för alternativ";
+"dock_show_pace_title" = "Visa förväntad takt";
+"dock_show_pace_subtitle" = "En tunn linje på varje stapel visar var jämn användning skulle ligga nu.";

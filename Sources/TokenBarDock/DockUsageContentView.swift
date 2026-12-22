@@ -31,6 +31,11 @@ final class DockUsageContentView: DockPanelContentView {
         didSet { if self.neutralAttentionAccents != oldValue { self.needsDisplay = true } }
     }
 
+    /// Ends the hover text with how to use the panel, until the user has opened a menu from it once.
+    var showsClickHint = false {
+        didSet { if self.showsClickHint != oldValue { self.refreshDescription() } }
+    }
+
     /// Injectable clock for the pause timer, the reminder and the previews.
     var now: () -> Date = Date.init
 
@@ -63,6 +68,17 @@ final class DockUsageContentView: DockPanelContentView {
         let usage = self.usageDescription(now: now)
         guard let agents else { return usage }
         return usage + "\n" + DockAgentsFormatting.summary(for: agents, now: now)
+    }
+
+    /// The help says what a click does, as on the widget strip. The hover hint stays out of the accessibility value,
+    /// so VoiceOver, which has the panel's actions, does not hear it twice.
+    override func refreshDescription() {
+        super.refreshDescription()
+        self.setAccessibilityHelp(DockWidgetText.string("dock_widget_strip_click_for_details"))
+    }
+
+    private func addingClickHint(to text: String) -> String {
+        self.showsClickHint ? text + "\n" + DockUsageText.string("dock_usage_click_hint") : text
     }
 
     /// The figures in words, and how many providers the panel has no room for.
@@ -250,7 +266,7 @@ final class DockUsageContentView: DockPanelContentView {
         self.toolTipParts = [:]
         let regions = self.toolTipRegions
         guard !regions.isEmpty else {
-            super.applyToolTips(description: description)
+            super.applyToolTips(description: self.addingClickHint(to: description))
             return
         }
         for region in regions {
@@ -261,7 +277,8 @@ final class DockUsageContentView: DockPanelContentView {
 
     /// The preview for one part of the panel, built when AppKit asks so ages are current.
     func toolTipText(for part: DockUsageToolTipPart) -> String {
-        self.withAccessibilityNotice(self.partDescription(for: part))
+        let text = self.withAccessibilityNotice(self.partDescription(for: part))
+        return part == .usage ? self.addingClickHint(to: text) : text
     }
 
     private func partDescription(for part: DockUsageToolTipPart) -> String {
@@ -357,8 +374,8 @@ final class DockUsageContentView: DockPanelContentView {
         guard let layout = self.sectionLayout else { return }
         let agents = self.agents
         let now = self.now()
-        guard !self.snapshot.providers.isEmpty else {
-            self.drawCenteredMessage(self.snapshot.emptyText, in: layout.usage)
+        if let message = self.centeredMessage(fitting: layout.usage.size) {
+            self.drawCenteredMessage(message, in: layout.usage)
             if let agents {
                 self.drawSeparators(layout)
                 self.drawAgentsSection(layout, summary: agents, now: self.now())
@@ -397,6 +414,17 @@ final class DockUsageContentView: DockPanelContentView {
         if let agents {
             self.drawAgentsSection(layout, summary: agents, now: self.now())
         }
+    }
+
+    /// The words drawn in place of rows: that there is no provider, or, when no row has a figure to show, what each
+    /// one needs ("Install the Codex CLI to see usage"). Nil draws the rows, also where the words do not fit.
+    func centeredMessage(fitting size: CGSize) -> String? {
+        let providers = self.snapshot.providers
+        guard !providers.isEmpty else { return self.snapshot.emptyText }
+        let notices = providers.compactMap { $0.hasFigures || $0.omitsBothWindows ? nil : $0.notice }
+        guard notices.count == providers.count else { return nil }
+        let message = notices.joined(separator: "\n")
+        return self.centeredMessageFits(message, in: size) ? message : nil
     }
 
     private func drawSeparators(_ layout: DockUsageSectionLayout) {
@@ -459,23 +487,30 @@ final class DockUsageContentView: DockPanelContentView {
                 height: rowHeight - barHeight - 1 * scale)
 
             context.saveGState()
-            if provider.isOutdated(now: now) {
-                context.setAlpha(0.45)
-            }
             let iconSide = min(iconColumn, textArea.height)
-            self.drawIcon(for: provider, in: CGRect(
-                x: content.minX,
-                y: textArea.midY - iconSide / 2,
-                width: iconSide,
-                height: iconSide))
+            self.drawIconAndFade(
+                for: provider,
+                in: CGRect(x: content.minX, y: textArea.midY - iconSide / 2, width: iconSide, height: iconSide),
+                context: context,
+                now: now)
 
-            for column in columns {
-                self.drawReading(
-                    provider.cell(column.kind, now: now),
-                    tint: provider.tint,
-                    in: CGRect(x: column.minX, y: textArea.minY, width: columnWidth, height: textArea.height),
-                    bar: CGRect(x: column.minX, y: rowMinY, width: columnWidth, height: barHeight),
-                    numberSize: numberSize)
+            let span = CGRect(
+                x: columns[0].minX, y: rowMinY, width: content.maxX - columns[0].minX, height: rowHeight)
+            if case let .credits(credits) = provider.cell(.session, now: now),
+               let placement = self.creditsPlacement(credits, in: span, preferredSize: numberSize)
+            {
+                placement.number.draw(at: placement.numberOrigin)
+                placement.label.draw(at: placement.labelOrigin)
+            } else {
+                for column in columns {
+                    self.drawReading(
+                        provider.cell(column.kind, now: now),
+                        tint: provider.tint,
+                        in: CGRect(x: column.minX, y: textArea.minY, width: columnWidth, height: textArea.height),
+                        bar: CGRect(x: column.minX, y: rowMinY, width: columnWidth, height: barHeight),
+                        numberSize: numberSize,
+                        paceMark: self.paceMark(for: provider, column.kind, now: now))
+                }
             }
             context.restoreGState()
         }
@@ -678,15 +713,14 @@ final class DockUsageContentView: DockPanelContentView {
             NSGraphicsContext.restoreGraphicsState()
         }
 
-        let numberSize = self.halvesNumberSize(half)
+        let style = DockUsageRowStyle(
+            isLarge: half.isLarge, numberSize: self.halvesNumberSize(half), countdowns: countdowns)
         for (provider, row) in zip(self.snapshot.providers, half.rows) {
             self.drawRow(
                 provider: provider,
-                cell: provider.cell(kind, now: now),
+                kind: kind,
                 in: row,
-                isLarge: half.isLarge,
-                numberSize: numberSize,
-                countdowns: countdowns,
+                style: style,
                 now: now)
         }
     }
@@ -698,27 +732,34 @@ final class DockUsageContentView: DockPanelContentView {
 
     private func drawRow(
         provider: DockProviderUsage,
-        cell: DockUsageCell,
+        kind: DockUsageWindowKind,
         in rect: CGRect,
-        isLarge: Bool,
-        numberSize: CGFloat,
-        countdowns: DockCountdownPlacement,
+        style: DockUsageRowStyle,
         now: Date)
     {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
         defer { context.restoreGState() }
-        let geometry = self.rowGeometry(rect, isLarge: isLarge, countdownBelow: countdowns == .below)
-        // Non-template artwork is an official logo, drawn as published: an outdated row fades, its logo does not.
-        let isArtwork = provider.icon.map { !$0.isTemplate } ?? false
-        if isArtwork { self.drawIcon(for: provider, in: geometry.icon) }
-        if provider.isOutdated(now: now) {
-            context.setAlpha(0.45)
+        let geometry = self.rowGeometry(rect, isLarge: style.isLarge, countdownBelow: style.countdowns == .below)
+        self.drawIconAndFade(for: provider, in: geometry.icon, context: context, now: now)
+        let cell = provider.cell(kind, now: now)
+        if case let .credits(credits) = cell,
+           let texts = self.creditsTexts(credits, fitting: geometry.number.width, preferredSize: style.numberSize)
+        {
+            // The amount in the first half and its unit in the second read as one phrase across the two.
+            let text = kind == .session ? texts.number : texts.label
+            self.drawTrailing(text, in: geometry.number, numberSize: texts.numberSize)
+            return
         }
-        if !isArtwork { self.drawIcon(for: provider, in: geometry.icon) }
-        self.drawReading(cell, tint: provider.tint, in: geometry.number, bar: geometry.bar, numberSize: numberSize)
+        self.drawReading(
+            cell,
+            tint: provider.tint,
+            in: geometry.number,
+            bar: geometry.bar,
+            numberSize: style.numberSize,
+            paceMark: self.paceMark(for: provider, kind, now: now))
 
-        guard countdowns != .none, let countdown = self.countdownText(cell, now: now) else { return }
+        guard style.countdowns != .none, let countdown = self.countdownText(cell, now: now) else { return }
         let size = countdown.size()
         if let line = geometry.countdownLine {
             countdown.draw(at: CGPoint(x: line.maxX - size.width, y: line.midY - size.height / 2))
@@ -729,15 +770,27 @@ final class DockUsageContentView: DockPanelContentView {
         }
     }
 
+    /// Draws the row's icon and fades what the caller draws after it when the row is out of date. Non-template artwork
+    /// is an official logo, drawn as published: an outdated row fades, its logo does not.
+    private func drawIconAndFade(for provider: DockProviderUsage, in rect: CGRect, context: CGContext, now: Date) {
+        let isArtwork = provider.icon.map { !$0.isTemplate } ?? false
+        if isArtwork { self.drawIcon(for: provider, in: rect) }
+        if provider.isOutdated(now: now) {
+            context.setAlpha(0.45)
+        }
+        if !isArtwork { self.drawIcon(for: provider, in: rect) }
+    }
+
     /// Draws one window's figure and bar, in the compact grid and the standard rows alike.
     private func drawReading(
         _ cell: DockUsageCell,
         tint: NSColor,
         in textArea: CGRect,
         bar: CGRect,
-        numberSize: CGFloat)
+        numberSize: CGFloat,
+        paceMark: Double? = nil)
     {
-        if !cell.showsTrack {
+        if cell == .noLimit {
             // No track: an empty one would read as a missing or used-up quota.
             self.drawNoLimit(in: textArea, numberSize: numberSize)
             return
@@ -756,6 +809,7 @@ final class DockUsageContentView: DockPanelContentView {
                 in: bar,
                 fraction: window.map { $0.displayPercent(showsUsed: self.snapshot.showsUsed) / 100 },
                 color: state.color(normal: tint))
+            if let paceMark { self.drawPaceMark(at: paceMark, on: bar) }
         }
 
         let number = self.valueText(
@@ -800,9 +854,13 @@ final class DockUsageContentView: DockPanelContentView {
     }
 
     private func drawNoLimit(in textArea: CGRect, numberSize: CGFloat) {
-        let label = self.noLimitText(fitting: textArea.width, numberSize: numberSize)
+        self.drawTrailing(
+            self.noLimitText(fitting: textArea.width, numberSize: numberSize), in: textArea, numberSize: numberSize)
+    }
+
+    /// Draws a word right-aligned, on the same baseline as figures of `numberSize` beside it.
+    private func drawTrailing(_ label: NSAttributedString, in textArea: CGRect, numberSize: CGFloat) {
         guard let font = label.attribute(.font, at: 0, effectiveRange: nil) as? NSFont else { return }
-        // On the same baseline as the figures beside it.
         let baseline = textArea.midY - DockPanelContentView.roundedDigitFont(ofSize: numberSize, weight: .bold)
             .capHeight / 2
         label.draw(at: CGPoint(x: textArea.maxX - label.size().width, y: baseline + font.descender))
@@ -856,6 +914,115 @@ final class DockUsageContentView: DockPanelContentView {
     }
 }
 
+/// The optional pace marks, and a credit balance in place of figures.
+extension DockUsageContentView {
+    // MARK: - Expected pace
+
+    /// Where an even pace would put this window's bar now, as a fraction of it. Nil when the setting is off, when
+    /// there is no forecast, and when the figures are out of date or their window has reset.
+    func paceMark(for provider: DockProviderUsage, _ kind: DockUsageWindowKind, now: Date) -> Double? {
+        guard self.snapshot.showsExpectedPace, !provider.isOutdated(now: now),
+              let window = provider.window(kind), let pace = window.pace,
+              window.resetsAt.map({ $0 > now }) ?? true
+        else { return nil }
+        return (self.snapshot.showsUsed ? pace.expectedPercentUsed : 100 - pace.expectedPercentUsed) / 100
+    }
+
+    /// A thin upright line across the bar, in the label colour, with a dark edge so it shows on the fill and on the
+    /// track alike.
+    private func drawPaceMark(at fraction: Double, on bar: CGRect) {
+        let rect = Self.paceMarkRect(at: fraction, on: bar, scale: self.metrics.scale)
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        rect.insetBy(dx: -self.hairline, dy: 0).fill(using: .sourceOver)
+        NSColor.labelColor.setFill()
+        rect.fill(using: .sourceOver)
+    }
+
+    /// The mark stands a little proud of the bar and stays inside its ends.
+    static func paceMarkRect(at fraction: Double, on bar: CGRect, scale: CGFloat) -> CGRect {
+        let width = max(1, 1.25 * scale)
+        let x = bar.minX + (bar.width - width) * CGFloat(min(1, max(0, fraction)))
+        return CGRect(x: x, y: bar.minY - 1 * scale, width: width, height: bar.height + 2 * scale)
+    }
+
+    // MARK: - Credits
+
+    /// The smallest a balance and its label are drawn, in reference points. Below that the row keeps its dash.
+    static let minimumCreditsSize: (number: CGFloat, label: CGFloat) = (8, 6.5)
+
+    /// The amount and the word "credits", each at the largest size that fits `width`. Nil when either cannot be read
+    /// there: an amount without its label could be taken for a percentage.
+    func creditsTexts(_ credits: DockCreditBalance, fitting width: CGFloat, preferredSize: CGFloat)
+        -> (number: NSAttributedString, label: NSAttributedString, numberSize: CGFloat)?
+    {
+        let scale = self.metrics.scale
+        let minimum = Self.minimumCreditsSize
+        func largest(
+            from size: CGFloat,
+            to smallest: CGFloat,
+            _ make: (CGFloat) -> NSAttributedString) -> (NSAttributedString, CGFloat)?
+        {
+            var size = max(size, smallest)
+            while size >= smallest - 0.01 {
+                let text = make(size)
+                if text.size().width <= width { return (text, size) }
+                size -= 0.5
+            }
+            return nil
+        }
+        guard let number = largest(from: preferredSize, to: minimum.number * scale, { size in
+            NSAttributedString(string: credits.shortAmount, attributes: [
+                .font: Self.roundedDigitFont(ofSize: size, weight: .bold),
+                .foregroundColor: NSColor.labelColor,
+            ])
+        }), let label = largest(from: max(9.5 * scale, number.1 * 0.55), to: minimum.label * scale, { size in
+            NSAttributedString(string: DockUsageText.string("dock_usage_credits"), attributes: [
+                .font: NSFont.systemFont(ofSize: size, weight: .medium),
+                .foregroundColor: NSColor.secondaryLabelColor,
+            ])
+        }) else { return nil }
+        return (number.0, label.0, number.1)
+    }
+
+    /// Where the one-icon grid draws a balance: the amount with "credits" under it, right-aligned across both columns
+    /// and the bar's line. Nil when the two cannot be read in `rect`.
+    func creditsPlacement(_ credits: DockCreditBalance, in rect: CGRect, preferredSize: CGFloat)
+        -> DockCreditsPlacement?
+    {
+        let scale = self.metrics.scale
+        let gap = 2 * scale
+        // The label gets its smallest size first; what height is left goes to the amount.
+        let labelFont = NSFont.systemFont(ofSize: Self.minimumCreditsSize.label * scale, weight: .medium)
+        let label = NSAttributedString(string: DockUsageText.string("dock_usage_credits"), attributes: [
+            .font: labelFont,
+            .foregroundColor: NSColor.secondaryLabelColor,
+        ])
+        guard label.size().width <= rect.width else { return nil }
+        var size = max(preferredSize, Self.minimumCreditsSize.number * scale)
+        while size >= Self.minimumCreditsSize.number * scale - 0.01 {
+            let font = Self.roundedDigitFont(ofSize: size, weight: .bold)
+            let number = NSAttributedString(string: credits.shortAmount, attributes: [
+                .font: font,
+                .foregroundColor: NSColor.labelColor,
+            ])
+            let height = font.capHeight + gap + labelFont.capHeight
+            if number.size().width <= rect.width, height <= rect.height {
+                let labelBaseline = rect.midY - height / 2
+                let numberBaseline = labelBaseline + labelFont.capHeight + gap
+                return DockCreditsPlacement(
+                    number: number,
+                    numberOrigin: CGPoint(
+                        x: rect.maxX - number.size().width, y: numberBaseline + font.descender),
+                    label: label,
+                    labelOrigin: CGPoint(
+                        x: rect.maxX - label.size().width, y: labelBaseline + labelFont.descender))
+            }
+            size -= 0.5
+        }
+        return nil
+    }
+}
+
 /// How provider rows are arranged inside one half of the panel.
 ///
 /// Each half shows up to two rows per column and adds columns as the panel gets wider,
@@ -899,6 +1066,21 @@ struct DockHalfLayout: Equatable {
     var header: CGRect?
     var rows: [CGRect]
     var isLarge: Bool
+}
+
+/// What all rows of a half share.
+struct DockUsageRowStyle {
+    var isLarge: Bool
+    var numberSize: CGFloat
+    var countdowns: DockCountdownPlacement
+}
+
+/// Where the one-icon grid draws a credit balance and its label.
+struct DockCreditsPlacement {
+    var number: NSAttributedString
+    var numberOrigin: CGPoint
+    var label: NSAttributedString
+    var labelOrigin: CGPoint
 }
 
 /// The parts of one provider row.

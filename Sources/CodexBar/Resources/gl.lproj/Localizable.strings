@@ -3309,3 +3309,21 @@
 "dock_temp_show_subtitle" = "Mentres estea desactivado, non se len os sensores de temperatura.";
 "tokenbar_about_no_self_update" = "%@ non se actualiza só nin busca versións novas.";
 "tokenbar_about_latest_version" = "Ver a última versión";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Non se puido obter o uso. Fai clic para ver detalles.";
+"dock_usage_no_limits" = "%@ non indica agora mesmo límites de sesión nin semanais.";
+"dock_usage_no_limits_any" = "%@ non indica agora mesmo ningún límite.";
+"dock_usage_click_for_credits" = "Fai clic para ver os créditos.";
+"dock_usage_credits_left" = "%@ créditos dispoñibles";
+"dock_usage_credits" = "créditos";
+"dock_usage_pace_runs_out" = "A este ritmo, o límite «%1$@» esgótase en %2$@, %3$@ antes de reiniciarse.";
+"dock_usage_pace_lasts" = "A este ritmo, o límite «%@» dura ata que se reinicia.";
+"dock_usage_pace_both_last" = "A este ritmo, os dous límites duran ata que se reinician.";
+"dock_usage_pace_daily" = "Para que dure, usa arredor dun %d%% ao día.";
+"dock_usage_today" = "Hoxe: %@ tokens.";
+"dock_usage_today_cost" = "Hoxe: %1$@ tokens, uns %2$@ a prezos da API.";
+"dock_usage_today_partial" = "Hoxe: polo menos %@ tokens.";
+"dock_usage_click_hint" = "Fai clic para ver detalles, clic dereito para opcións";
+"dock_show_pace_title" = "Mostrar o ritmo previsto";
+"dock_show_pace_subtitle" = "Unha liña fina en cada barra mostra onde estaría agora un uso uniforme.";

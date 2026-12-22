@@ -3311,3 +3311,21 @@
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
 "tokenbar_about_no_self_update" = "%@ không tự cập nhật và không tìm phiên bản mới.";
 "tokenbar_about_latest_version" = "Xem phiên bản mới nhất";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "Không lấy được mức sử dụng. Bấm để xem chi tiết.";
+"dock_usage_no_limits" = "%@ hiện không báo giới hạn phiên hoặc hằng tuần.";
+"dock_usage_no_limits_any" = "%@ hiện không báo giới hạn nào.";
+"dock_usage_click_for_credits" = "Bấm để xem tín dụng.";
+"dock_usage_credits_left" = "còn %@ tín dụng";
+"dock_usage_credits" = "tín dụng";
+"dock_usage_pace_runs_out" = "Với tốc độ này, giới hạn %1$@ sẽ hết sau %2$@, trước khi đặt lại %3$@.";
+"dock_usage_pace_lasts" = "Với tốc độ này, giới hạn %@ đủ dùng đến khi đặt lại.";
+"dock_usage_pace_both_last" = "Với tốc độ này, cả hai giới hạn đủ dùng đến khi đặt lại.";
+"dock_usage_pace_daily" = "Để đủ dùng, hãy dùng khoảng %d%% mỗi ngày.";
+"dock_usage_today" = "Hôm nay: %@ token.";
+"dock_usage_today_cost" = "Hôm nay: %1$@ token, khoảng %2$@ theo giá API.";
+"dock_usage_today_partial" = "Hôm nay: ít nhất %@ token.";
+"dock_usage_click_hint" = "Bấm để xem chi tiết, bấm chuột phải để xem tùy chọn";
+"dock_show_pace_title" = "Hiện tốc độ dự kiến";
+"dock_show_pace_subtitle" = "Một vạch mảnh trên mỗi thanh cho biết mức dùng đều đến lúc này sẽ ở đâu.";

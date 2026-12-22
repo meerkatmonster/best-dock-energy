@@ -3302,3 +3302,21 @@
 "dock_temp_show_subtitle" = "关闭时不会读取温度传感器。";
 "tokenbar_about_no_self_update" = "%@ 不会自行更新，也不会查找新版本。";
 "tokenbar_about_latest_version" = "查看最新版本";
+
+/* Best Dock Energy: what the usage panel says */
+"dock_usage_failed_no_figures" = "无法获取用量。点按查看详情。";
+"dock_usage_no_limits" = "%@ 目前未报告会话或每周限额。";
+"dock_usage_no_limits_any" = "%@ 目前未报告任何限额。";
+"dock_usage_click_for_credits" = "点按查看额度。";
+"dock_usage_credits_left" = "剩余 %@ 额度";
+"dock_usage_credits" = "额度";
+"dock_usage_pace_runs_out" = "按此速度，%1$@限额将在%2$@后用完，比重置早%3$@。";
+"dock_usage_pace_lasts" = "按此速度，%@限额可以用到重置。";
+"dock_usage_pace_both_last" = "按此速度，两项限额都可以用到重置。";
+"dock_usage_pace_daily" = "若要用到重置，每天大约使用 %d%%。";
+"dock_usage_today" = "今天：%@ 个令牌。";
+"dock_usage_today_cost" = "今天：%1$@ 个令牌，按 API 价格约 %2$@。";
+"dock_usage_today_partial" = "今天：至少 %@ 个令牌。";
+"dock_usage_click_hint" = "点按查看详情，右键点按查看选项";
+"dock_show_pace_title" = "显示预期进度";
+"dock_show_pace_subtitle" = "每条进度条上的细线表示均匀使用时目前应到的位置。";

@@ -35,6 +35,23 @@ public enum DockUsageText {
         "dock_usage_outdated": "Out of date: updated %@.",
         "dock_usage_refresh_failed": "Couldn't refresh. Showing figures from %@.",
         "dock_usage_refresh_failed_unknown": "Couldn't refresh. Figures may be out of date.",
+        "dock_usage_failed_no_figures": "Couldn't get usage. Click for details.",
+        // A reading with neither window, for a provider with a session and a week, and for any other.
+        "dock_usage_no_limits": "%@ isn't reporting session or weekly limits.",
+        "dock_usage_no_limits_any": "%@ isn't reporting any limits.",
+        "dock_usage_click_for_credits": "Click for credits.",
+        "dock_usage_credits_left": "%@ credits left",
+        // Drawn beside a balance.
+        "dock_usage_credits": "credits",
+        // Where the present pace leads. The first argument is a window's name, such as "weekly".
+        "dock_usage_pace_runs_out": "At this pace the %1$@ limit runs out in %2$@, %3$@ before it resets.",
+        "dock_usage_pace_lasts": "At this pace the %@ limit lasts until it resets.",
+        "dock_usage_pace_both_last": "At this pace both limits last until they reset.",
+        "dock_usage_pace_daily": "To make it last, use about %d%% a day.",
+        "dock_usage_today": "Today: %@ tokens.",
+        "dock_usage_today_cost": "Today: %1$@ tokens, about %2$@ at API prices.",
+        "dock_usage_today_partial": "Today: at least %@ tokens.",
+        "dock_usage_click_hint": "Click for details, right-click for options",
     ]
 
     /// Count phrases in English, singular and general. The app's plural table holds each language's forms.

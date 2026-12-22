@@ -5,10 +5,13 @@ public struct DockUsageWindow: Equatable, Sendable {
     /// Remaining quota, clamped to `0...100`.
     public var percentLeft: Double
     public var resetsAt: Date?
+    /// Where the present pace leads. Nil when it is too early to say, or nothing is known.
+    public var pace: DockUsagePace?
 
-    public init(percentLeft: Double, resetsAt: Date? = nil) {
+    public init(percentLeft: Double, resetsAt: Date? = nil, pace: DockUsagePace? = nil) {
         self.percentLeft = min(100, max(0, percentLeft.isFinite ? percentLeft : 0))
         self.resetsAt = resetsAt
+        self.pace = pace
     }
 
     public var percentUsed: Double {
@@ -34,6 +37,65 @@ public struct DockUsageWindow: Equatable, Sendable {
         let left = Double(showsUsed ? 100 - shown : shown)
         if left <= 0 { return .exhausted }
         return left <= DockUsageLevel.criticalThreshold ? .critical : .normal
+    }
+}
+
+/// Whether a quota window lasts until it resets if use goes on as it has, judged when the figures were fetched.
+public struct DockUsagePace: Equatable, Sendable {
+    /// When the quota runs out, before its reset. Nil when it lasts. A date, so the sentence stays right as it ages.
+    public var runsOutAt: Date?
+    /// How much of the quota an even pace would have used by now, `0...100`.
+    public var expectedPercentUsed: Double
+    /// The share of a weekly limit to use each day for it to last until its reset. Nil unless it runs out early.
+    public var dailyAllowance: Int?
+
+    public init(runsOutAt: Date? = nil, expectedPercentUsed: Double, dailyAllowance: Int? = nil) {
+        self.runsOutAt = runsOutAt
+        self.expectedPercentUsed = min(100, max(0, expectedPercentUsed.isFinite ? expectedPercentUsed : 0))
+        self.dailyAllowance = dailyAllowance
+    }
+}
+
+/// A model's own weekly limit.
+public struct DockModelLimit: Equatable, Sendable {
+    /// The model's name, as written: "Fable".
+    public var model: String
+    public var window: DockUsageWindow
+
+    public init(model: String, window: DockUsageWindow) {
+        self.model = model
+        self.window = window
+    }
+}
+
+/// A credit balance, shown when a provider reports no session or weekly limit. The host formats both amounts.
+public struct DockCreditBalance: Equatable, Sendable {
+    /// The amount in full, for hover text and VoiceOver: "1250.5".
+    public var amount: String
+    /// The amount as drawn: "1.3K".
+    public var shortAmount: String
+
+    public init(amount: String, shortAmount: String) {
+        self.amount = amount
+        self.shortAmount = shortAmount
+    }
+}
+
+/// What a provider has used today, from this Mac's own logs. The host formats the amounts.
+public struct DockUsageToday: Equatable, Sendable {
+    public var tokens: String
+    /// The estimated cost at API prices. Nil when unknown.
+    public var cost: String?
+    /// Only part of today's logs were read, so the tokens are a lower bound and the cost is left out.
+    public var isPartial: Bool
+    /// The day counted. Outside it the figures are not today's and are not shown.
+    public var day: DateInterval
+
+    public init(tokens: String, cost: String? = nil, isPartial: Bool = false, day: DateInterval) {
+        self.tokens = tokens
+        self.cost = cost
+        self.isPartial = isPartial
+        self.day = day
     }
 }
 
@@ -102,6 +164,18 @@ public struct DockProviderUsage: Identifiable {
     public var weeklySpokenName: String?
     /// The model whose week stands in for this row's weekly window, named after it: "weekly (Fable)".
     public var weeklySpokenModel: String?
+    /// A model's weekly limit with less left than the week, named in the hover text and VoiceOver.
+    public var modelWeek: DockModelLimit?
+    /// The balance to show while neither window is reported.
+    public var credits: DockCreditBalance?
+    /// The provider answered and said that it sets no session or weekly limit, so there is no reading to date.
+    public var reportsNoLimits = false
+    /// What stands in the way of a first reading, such as "Install the Codex CLI to see usage". Said only while
+    /// there are no figures.
+    public var notice: String?
+    public var today: DockUsageToday?
+    /// Figures at least this old count as out of date. Longer than usual where the user chose slow refreshes.
+    public var outdatedAge: TimeInterval = DockUsageFormatting.outdatedAge
 
     public init(
         id: String,
@@ -134,11 +208,21 @@ public struct DockProviderUsage: Identifiable {
     }
 
     /// Whether the row should look out of date: the last refresh failed, or the figures are older than
-    /// ``DockUsageFormatting/outdatedAge``. The panel dims such rows and says why in its description.
+    /// ``outdatedAge``. The panel dims such rows and says why in its description.
     public func isOutdated(now: Date = Date()) -> Bool {
         if self.isStale { return true }
         guard let updatedAt else { return false }
-        return now.timeIntervalSince(updatedAt) >= DockUsageFormatting.outdatedAge
+        return now.timeIntervalSince(updatedAt) >= self.outdatedAge
+    }
+
+    /// Whether the row has anything to show: a window, or a credit balance.
+    var hasFigures: Bool {
+        self.session != nil || self.weekly != nil || self.credits != nil
+    }
+
+    /// Whether the last answer held neither window, and was an answer rather than a failure.
+    var omitsBothWindows: Bool {
+        self.session == nil && self.weekly == nil && !self.isStale && (self.updatedAt != nil || self.reportsNoLimits)
     }
 }
 
@@ -152,6 +236,8 @@ public struct DockPanelSnapshot {
     public var emptyText: String
     /// The Orca AGENTS section. Nil hides it (the setting is off, or Orca is not installed).
     public var agents: DockAgentsSummary?
+    /// Marks on each quota bar where an even pace would be by now. Off by default (Settings → Dock).
+    public var showsExpectedPace = false
 
     public init(
         providers: [DockProviderUsage],
@@ -185,12 +271,17 @@ enum DockUsageCell: Equatable {
     /// A fresh reading reported the other window but not this one, and the windows are a session and a week: the
     /// provider sets no such limit right now.
     case noLimit
+    /// Neither window was reported, but a credit balance was. It takes both positions.
+    case credits(DockCreditBalance)
     /// Nothing to go on: no reading yet, the one held failed or is out of date, or the missing window is something
     /// like a balance, whose absence does not mean there is no limit.
     case unavailable
 
     var showsTrack: Bool {
-        self != .noLimit
+        switch self {
+        case .measured, .unavailable: true
+        case .noLimit, .credits: false
+        }
     }
 }
 
@@ -204,6 +295,7 @@ extension DockProviderUsage {
 
     func cell(_ kind: DockUsageWindowKind, now: Date) -> DockUsageCell {
         if let window = self.window(kind) { return .measured(window) }
+        if self.session == nil, self.weekly == nil, let credits { return .credits(credits) }
         return self.omitsWindow(kind, now: now) && self.hasSessionAndWeeklyWindows ? .noLimit : .unavailable
     }
 
@@ -221,8 +313,9 @@ extension DockProviderUsage {
 }
 
 public enum DockUsageFormatting {
-    /// Figures older than this are dimmed and described as out of date. Providers refresh every few minutes
-    /// at most, so ten minutes without one means refreshes are being skipped or failing.
+    /// Figures older than this are dimmed and described as out of date. While the panel is in view the host refreshes
+    /// at least every five minutes, so ten without one means refreshes are being skipped or failing. A row whose
+    /// user chose slower refreshes has its own ``DockProviderUsage/outdatedAge``.
     public static let outdatedAge: TimeInterval = 10 * 60
 
     // Two duration styles: compact where the panel draws (`2h 14m`), words in hover text and VoiceOver
@@ -316,48 +409,144 @@ public enum DockUsageFormatting {
         }
     }
 
-    /// One line per provider for the tooltip and the accessibility value.
+    /// One line per provider for the tooltip and the accessibility value. Each line goes from what is left, through
+    /// where that leads, to how fresh it is: limits, limits not reported, pace, today's use, age.
     public static func summary(for snapshot: DockPanelSnapshot, now: Date = Date()) -> String {
         guard !snapshot.providers.isEmpty else { return snapshot.emptyText }
-        let amountKey = snapshot.showsUsed ? "dock_usage_used" : "dock_usage_left"
-        return snapshot.providers.map { provider in
-            let columns: [(DockUsageWindowKind, String)] = [
-                (.session, snapshot.sessionTitle),
-                (.weekly, snapshot.weeklyTitle),
-            ]
-            var limits: [String] = []
-            var omissions: [String] = []
-            for (kind, title) in columns {
-                switch provider.cell(kind, now: now) {
-                case let .measured(window):
-                    let value = window.displayPercent(showsUsed: snapshot.showsUsed)
-                    let ownName = kind == .session ? provider.sessionSpokenName : provider.weeklySpokenName
-                    var name = Self.spokenTitle(ownName ?? title)
-                    if kind == .weekly, let model = provider.weeklySpokenModel {
-                        // "weekly (Fable)", the model's name as written.
-                        name = DockUsageText.format("dock_usage_with_reset", name, model)
-                    }
-                    var text = DockUsageText.format(amountKey, name, Int(value.rounded()))
-                    if let resetsAt = window.resetsAt {
-                        text = DockUsageText.format(
-                            "dock_usage_with_reset", text, Self.resetDescription(at: resetsAt, now: now))
-                    }
-                    limits.append(text)
-                case .noLimit, .unavailable:
-                    if provider.omitsWindow(kind, now: now) {
-                        omissions.append(Self.noLimitDescription(kind, provider: provider))
-                    }
-                }
+        return snapshot.providers
+            .map { self.summary(for: $0, in: snapshot, now: now) }
+            .joined(separator: "\n")
+    }
+
+    private static func summary(
+        for provider: DockProviderUsage,
+        in snapshot: DockPanelSnapshot,
+        now: Date) -> String
+    {
+        guard provider.hasFigures || provider.omitsBothWindows else {
+            return self.missingSummary(for: provider, now: now)
+        }
+        let windows: [DockUsageWindowKind] = [.session, .weekly]
+        var limits = windows.compactMap { kind in
+            provider.window(kind).map {
+                self.limitText($0, name: self.limitName(kind, provider: provider, in: snapshot), in: snapshot, now: now)
             }
-            let detail = limits.dropFirst().reduce(limits.first) { list, next in
-                list.map { DockUsageText.format("dock_usage_list", $0, next) }
-            } ?? DockUsageText.string("dock_usage_no_data")
-            let freshness = Self.freshness(of: provider, now: now)
-            let notes = omissions + [freshness].filter { !$0.isEmpty }
-            let reading = DockUsageText.format("dock_usage_reading", provider.name, detail)
-            return notes.isEmpty ? reading
-                : DockUsageText.format("dock_usage_sentences", reading, notes.joined(separator: " "))
-        }.joined(separator: "\n")
+        }
+        if let model = provider.modelWeek {
+            let name = DockUsageText.format(
+                "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
+            limits.append(self.limitText(model.window, name: name, in: snapshot, now: now))
+        }
+        if limits.isEmpty, let credits = provider.credits {
+            limits.append(DockUsageText.format("dock_usage_credits_left", credits.amount))
+        }
+
+        let reading = limits.first.map { first in
+            let list = limits.dropFirst().reduce(first) { DockUsageText.format("dock_usage_list", $0, $1) }
+            return DockUsageText.format("dock_usage_reading", provider.name, list)
+        }
+        var notes: [String] = []
+        if provider.omitsBothWindows {
+            let key = provider.hasSessionAndWeeklyWindows ? "dock_usage_no_limits" : "dock_usage_no_limits_any"
+            notes.append(DockUsageText.format(key, provider.name))
+            if provider.credits != nil { notes.append(DockUsageText.string("dock_usage_click_for_credits")) }
+        } else {
+            notes += windows.filter { provider.omitsWindow($0, now: now) }
+                .map { self.noLimitDescription($0, provider: provider) }
+        }
+        notes += self.paceSentences(for: provider, in: snapshot, now: now)
+        if let today = self.todaySentence(for: provider, now: now) { notes.append(today) }
+        notes.append(self.freshness(of: provider, now: now))
+        let detail = notes.filter { !$0.isEmpty }.joined(separator: " ")
+        guard let reading else { return detail }
+        return detail.isEmpty ? reading : DockUsageText.format("dock_usage_sentences", reading, detail)
+    }
+
+    /// The line of a provider with nothing to show: what to do about it, or that there is no reading yet. It never
+    /// speaks of figures being old, because there are none.
+    private static func missingSummary(for provider: DockProviderUsage, now: Date) -> String {
+        let detail = provider.notice
+            ?? DockUsageText.string(provider.isStale ? "dock_usage_failed_no_figures" : "dock_usage_no_data")
+        let reading = DockUsageText.format("dock_usage_reading", provider.name, detail)
+        guard let today = self.todaySentence(for: provider, now: now) else { return reading }
+        let ended = detail.last.map { ".。।".contains($0) } == true
+        return ended ? "\(reading) \(today)" : DockUsageText.format("dock_usage_sentences", reading, today)
+    }
+
+    /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose
+    /// week stands in, as written ("weekly (Fable)").
+    private static func limitName(
+        _ kind: DockUsageWindowKind,
+        provider: DockProviderUsage,
+        in snapshot: DockPanelSnapshot) -> String
+    {
+        let name = switch kind {
+        case .session: self.spokenTitle(provider.sessionSpokenName ?? snapshot.sessionTitle)
+        case .weekly: self.spokenTitle(provider.weeklySpokenName ?? snapshot.weeklyTitle)
+        }
+        guard kind == .weekly, let model = provider.weeklySpokenModel else { return name }
+        return DockUsageText.format("dock_usage_with_reset", name, model)
+    }
+
+    /// "weekly 41% left (resets in 2 days)".
+    private static func limitText(
+        _ window: DockUsageWindow,
+        name: String,
+        in snapshot: DockPanelSnapshot,
+        now: Date) -> String
+    {
+        let text = DockUsageText.format(
+            snapshot.showsUsed ? "dock_usage_used" : "dock_usage_left",
+            name,
+            window.shownPercent(showsUsed: snapshot.showsUsed))
+        guard let resetsAt = window.resetsAt else { return text }
+        return DockUsageText.format("dock_usage_with_reset", text, self.resetDescription(at: resetsAt, now: now))
+    }
+
+    // MARK: - Pace
+
+    /// Whether the limits last at this pace: the one that runs out first, or that those with a forecast last. Empty
+    /// when nothing is known, and for figures that are out of date. An early end of a weekly limit is followed by
+    /// what to use each day for it to last.
+    static func paceSentences(
+        for provider: DockProviderUsage,
+        in snapshot: DockPanelSnapshot,
+        now: Date) -> [String]
+    {
+        guard !provider.isOutdated(now: now) else { return [] }
+        let windows: [DockUsageWindowKind] = [.session, .weekly]
+        let forecasts = windows.compactMap { kind -> (name: String, pace: DockUsagePace, resetsAt: Date)? in
+            guard let window = provider.window(kind), let pace = window.pace,
+                  let resetsAt = window.resetsAt, resetsAt > now
+            else { return nil }
+            return (self.limitName(kind, provider: provider, in: snapshot), pace, resetsAt)
+        }
+        let runningOut = forecasts.filter { $0.pace.runsOutAt != nil }
+            .min { ($0.pace.runsOutAt ?? .distantFuture) < ($1.pace.runsOutAt ?? .distantFuture) }
+        if let runningOut, let runsOutAt = runningOut.pace.runsOutAt {
+            // Already past: the figures predate it, and only the next refresh can say more.
+            guard runsOutAt > now else { return [] }
+            let sentence = DockUsageText.format(
+                "dock_usage_pace_runs_out",
+                runningOut.name,
+                self.wordCountdown(runsOutAt.timeIntervalSince(now)),
+                self.wordCountdown(runningOut.resetsAt.timeIntervalSince(runsOutAt)))
+            let daily = runningOut.pace.dailyAllowance.map { DockUsageText.format("dock_usage_pace_daily", $0) }
+            return [sentence] + (daily.map { [$0] } ?? [])
+        }
+        switch forecasts.count {
+        case 0: return []
+        case 1: return [DockUsageText.format("dock_usage_pace_lasts", forecasts[0].name)]
+        default: return [DockUsageText.string("dock_usage_pace_both_last")]
+        }
+    }
+
+    /// "Today: 84M tokens, about $62 at API prices." Nil once the day counted is over.
+    static func todaySentence(for provider: DockProviderUsage, now: Date) -> String? {
+        guard let today = provider.today, now >= today.day.start, now < today.day.end else { return nil }
+        if today.isPartial { return DockUsageText.format("dock_usage_today_partial", today.tokens) }
+        guard let cost = today.cost else { return DockUsageText.format("dock_usage_today", today.tokens) }
+        return DockUsageText.format("dock_usage_today_cost", today.tokens, cost)
     }
 
     /// Why a window a fresh reading left out is missing. The session and weekly sentences are only used for windows
