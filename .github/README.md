@@ -43,6 +43,16 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 
 Best Dock Energy does not update itself. To update, quit it, download the new version and replace the app in Applications.
 
+### First steps
+
+- **Read the usage panel**, beside the Dock. Each row is one provider, with its shorter limit (usually the session) on
+  the left and its longer one (usually the week) on the right. The number is the percentage you have **left**, and the
+  time beside it, when there is room, is how long until that limit resets.
+- **Click a row** for that provider's details.
+- **Right-click a panel** for its options, such as Refresh Now, Width and Side.
+- **Drag a panel** to move it. Drop it near either end of the Dock to attach it there again.
+- **Choose widgets** (CPU, memory, calendar and more) and the panels' look in **Settings → Dock**.
+
 ### Check who signed it
 
 The checksum file comes from the same page as the download, so it cannot show that the download is really from this
