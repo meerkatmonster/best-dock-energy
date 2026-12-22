@@ -18,6 +18,8 @@ struct TokenBarAboutTests {
         "tokenbar_about_not_affiliated",
         "tokenbar_about_privacy",
         "tokenbar_about_license",
+        "tokenbar_about_no_self_update",
+        "tokenbar_about_latest_version",
     ]
 
     // MARK: - About
@@ -45,6 +47,19 @@ struct TokenBarAboutTests {
                 #expect(!link.url.contains("twitter.com"))
                 #expect(!link.url.contains("codexbar.app"))
             }
+        }
+    }
+
+    /// GitHub's address for the newest release, opened by a click like every other link here.
+    @Test
+    func `about says the app does not update itself and links the latest version`() {
+        CodexBarLocalizationOverride.$appLanguage.withValue("en") {
+            #expect(TokenBarAbout.noSelfUpdate(appName: "Best Dock Energy") ==
+                "Best Dock Energy does not update itself or look for new versions.")
+            #expect(TokenBarAbout.latestVersionLink() == TokenBarAbout.Link(
+                icon: "arrow.down.circle",
+                title: "See the latest version",
+                url: "https://github.com/meerkatmonster/best-dock-energy/releases/latest"))
         }
     }
 
@@ -83,6 +98,7 @@ struct TokenBarAboutTests {
                 let changes = TokenBarAbout.changesCopyright(appName: "Best Dock Energy")
                 #expect(changes.components(separatedBy: "Best Dock Energy").count == 3, "\(identifier): \(changes)")
                 #expect(changes.contains("© 2026"), "\(identifier)")
+                #expect(TokenBarAbout.noSelfUpdate(appName: "Best Dock Energy").contains("Best Dock Energy"))
                 #expect(L("tokenbar_about_not_affiliated", "CodexBar").contains("CodexBar"), "\(identifier)")
             }
         }

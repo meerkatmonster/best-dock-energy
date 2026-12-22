@@ -3309,3 +3309,5 @@
 "tokenbar_codex_install_detail" = "Codex CLI не установлен. Установите его с https://github.com/openai/codex, запустите codex один раз для входа, затем обновите.";
 "dock_temp_show_title" = "Показывать температуру процессора (используется недокументированный интерфейс macOS)";
 "dock_temp_show_subtitle" = "Пока выключено, датчики температуры не опрашиваются.";
+"tokenbar_about_no_self_update" = "%@ не обновляется самостоятельно и не ищет новые версии.";
+"tokenbar_about_latest_version" = "Посмотреть последнюю версию";

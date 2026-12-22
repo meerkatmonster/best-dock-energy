@@ -7,6 +7,8 @@ public enum ProjectLinks {
     public static let upstreamRepository = "https://github.com/steipete/CodexBar"
     public static let tokenBarRepository = "https://github.com/meerkatmonster/best-dock-energy"
     public static let tokenBarIssues = tokenBarRepository + "/issues"
+    /// GitHub forwards this to the newest published release. The app opens it only on a click.
+    public static let tokenBarLatestRelease = tokenBarRepository + "/releases/latest"
     /// The MIT licence and the privacy statement, as published on the fork's `main`.
     public static let tokenBarLicense = tokenBarRepository + "/blob/main/LICENSE"
     public static let tokenBarPrivacy = tokenBarRepository + "/blob/main/PRIVACY.md"

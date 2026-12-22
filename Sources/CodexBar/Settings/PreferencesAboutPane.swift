@@ -7,11 +7,12 @@ struct AboutPane: View {
     let updater: UpdaterProviding
     @Bindable var selection: PreferencesSelection
     @State private var iconHover = false
-    @AppStorage("autoUpdateEnabled") private var autoUpdateEnabled: Bool = true
+    @AppStorage(TokenBarUpdates.automaticChecksKey())
+    private var autoUpdateEnabled: Bool = TokenBarUpdates.automaticDefault()
     @AppStorage(UpdateChannel.userDefaultsKey)
     private var updateChannelRaw: String = UpdateChannel.defaultChannel.rawValue
     @State private var didLoadUpdaterState = false
-    @AppStorage("SUAutomaticallyUpdate") private var automaticInstallEnabled = true
+    @AppStorage("SUAutomaticallyUpdate") private var automaticInstallEnabled = TokenBarUpdates.automaticDefault()
 
     private var buildTimestamp: String? {
         guard let raw = Bundle.main.object(forInfoDictionaryKey: "CodexBuildTimestamp") as? String else { return nil }
@@ -93,7 +94,7 @@ struct AboutPane: View {
         .onAppear {
             guard !self.didLoadUpdaterState else { return }
             // Align Sparkle's check flag with the persisted preference on first load.
-            UpdaterPreferenceSync.applyAutomaticChecks(self.autoUpdateEnabled, to: self.updater)
+            UpdaterPreferenceSync.applySavedChecks(self.autoUpdateEnabled, to: self.updater)
             self.didLoadUpdaterState = true
         }
         .onChange(of: self.autoUpdateEnabled) { _, newValue in
@@ -122,12 +123,14 @@ struct AboutPane: View {
                 }
                 // Installs need a background check to find the update, so the choice is moot while checks are off.
                 .disabled(!self.autoUpdateEnabled)
-                Picker(selection: self.updateChannelBinding) {
-                    ForEach(UpdateChannel.allCases) { channel in
-                        Text(channel.displayName).tag(channel)
+                if !TokenBarFeatures.isEnabled {
+                    Picker(selection: self.updateChannelBinding) {
+                        ForEach(UpdateChannel.allCases) { channel in
+                            Text(channel.displayName).tag(channel)
+                        }
+                    } label: {
+                        SettingsRowLabel(L("update_channel"), subtitle: self.updateChannel.description)
                     }
-                } label: {
-                    SettingsRowLabel(L("update_channel"), subtitle: self.updateChannel.description)
                 }
             }
 
@@ -140,6 +143,8 @@ struct AboutPane: View {
             }
             if let homebrewUpdater = self.homebrewUpdater {
                 AboutHomebrewUpdateStatusView(updater: homebrewUpdater)
+            } else if !self.updater.isAvailable, TokenBarFeatures.isEnabled {
+                TokenBarAboutUpdateRows()
             } else if !self.updater.isAvailable {
                 AboutUpdatesUnavailableView(
                     reason: self.updater.unavailableReason ?? L("updates_unavailable"))

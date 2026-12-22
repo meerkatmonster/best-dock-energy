@@ -1,6 +1,6 @@
 # Best Dock Energy privacy statement
 
-Last updated: 16 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
+Last updated: 21 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
 [this repository's Releases](https://github.com/meerkatmonster/best-dock-energy/releases).
 
 Best Dock Energy is a free, open-source Mac app. This statement says, in plain language, what it reads, where it connects
@@ -21,7 +21,7 @@ and what it keeps. Its [source code](https://github.com/meerkatmonster/best-dock
 | **The AI providers you turn on** (for example Anthropic, OpenAI, Google, GitHub, Cursor) | Each time it refreshes your usage, for each provider turned on | Your sign-in for that provider (token, cookie or API key) and a request for your usage. Your IP address is visible to the provider, as with any connection. |
 | **Their public status pages** (for example `status.openai.com`, `status.claude.com`, Google's status feed) | Regularly, for each provider turned on, unless you turn off status checks in Settings → General | A plain request with no account data; the page sees your IP address. |
 | **open.er-api.com** (exchange rates) | Only if you choose a currency other than US dollars or Auto; at most once a day | A plain request with no account data. |
-| **models.dev** (public model price list) | Only with cost tracking turned on, when a price is missing | A plain request with no account data. |
+| **models.dev** (public model price list) | Only with cost tracking turned on (it is off by default), when the saved price list is out of date or a price is missing | A plain request with no account data. |
 | **GitHub** | Only when you click a link (About, Help, an error message) | Opens in your browser. |
 | **Hosts you add for remote agent sessions** | Only if you turn on Agent sessions and Remote sessions in Settings | An SSH connection made with your own `ssh` and keys, which runs `codexbar sessions` on that host. To find hosts it may also run your own `tailscale status --json`. |
 | **Local HTTP server** | Only if you enable it in Settings → Advanced | Listens on this Mac only (`127.0.0.1`) unless you choose another address and accept its unencrypted-HTTP warning. It answers requests that carry the token you set with your usage figures. |
@@ -53,8 +53,9 @@ The providers' own privacy policies apply to what they receive, for example
 It reads these only to show them to you, and does not send them anywhere unless the table above says so:
 
 - **Provider sign-in data you have enabled**: the output of `claude` and `codex`. By default it reads only your Codex
-  account's email and plan from `~/.codex/auth.json`, on your Mac, to label the account; it never sends that file's
-  tokens anywhere unless you choose Codex's OAuth source. Only for sources you choose: Claude Code's Keychain item,
+  account's email and plan from `~/.codex/auth.json`, on your Mac, to label the account. It sends a Codex sign-in
+  token only to OpenAI, and only if you choose Codex's OAuth source, or add or switch a Codex account: it then asks
+  OpenAI (`chatgpt.com`) for that account's workspaces. Only for sources you choose: Claude Code's Keychain item,
   the rest of Codex's sign-in, the Gemini CLI's and Antigravity's sign-in files, and browser cookies (or the Claude
   desktop app's) for the provider's website.
 - **Local usage logs** written by Claude Code, Codex and similar tools, to estimate token costs when cost tracking is
@@ -80,8 +81,13 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist` |
 | Memory and swap history, temperature history, agent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
 | Diagnostic logs | `~/Library/Logs/Best Dock Energy/` and the macOS unified log |
-| Shared with CodexBar: provider settings, usage history, cost caches | `~/.config/codexbar/`, `~/Library/Application Support/CodexBar/`, `~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/` |
-| Saved cookies, tokens and API keys you entered | Your login Keychain (items `com.steipete.codexbar.cache` and `com.steipete.CodexBar`) |
+| Web cache and web storage that macOS keeps for the app; with OpenAI web extras on, also its ChatGPT web session | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
+| A copy of the latest usage and cost figures, with account names (often email addresses) if you turn on account widgets | `~/Library/Group Containers/<Team ID>.com.steipete.codexbar/` |
+| Shared with CodexBar: provider settings, and any API keys, tokens or cookies you entered there | `~/.config/codexbar/` (`~/.codexbar/` for an older CodexBar installation; Antigravity's session record, and its Google sign-in if you sign in from the app, are always there) |
+| Shared with CodexBar: usage history by provider and, with OpenAI web extras on, the ChatGPT usage page's figures | `~/Library/Application Support/com.steipete.codexbar/` |
+| Shared with CodexBar: the latest figures for each Codex account with its **email address**, a separate Codex sign-in for each account you add, and other working files | `~/Library/Application Support/CodexBar/` |
+| Shared with CodexBar: cost caches and logs | `~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/` |
+| Saved cookies and tokens | Your login Keychain (items `com.steipete.codexbar.cache` and `com.steipete.CodexBar`) |
 
 None of this is uploaded. iCloud sync, which CodexBar offers, does not work in Best Dock Energy builds.
 
@@ -89,7 +95,7 @@ None of this is uploaded. iCloud sync, which CodexBar offers, does not work in B
 
 - Turn providers, status checks, cost tracking and widgets on or off in Settings.
 - Refuse or withdraw Accessibility, Calendar, Notifications or Automation in System Settings → Privacy & Security.
-- Delete everything by following [Uninstall](.github/README.md#uninstall) in the README.
+- Delete all of it by following [Uninstall](.github/README.md#uninstall) in the README.
 
 ## Children
 

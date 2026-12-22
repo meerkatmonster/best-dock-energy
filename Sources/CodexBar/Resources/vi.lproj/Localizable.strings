@@ -3309,3 +3309,5 @@
 "tokenbar_codex_install_detail" = "Chưa cài Codex CLI. Cài từ https://github.com/openai/codex, chạy codex một lần để đăng nhập, rồi làm mới.";
 "dock_temp_show_title" = "Hiện nhiệt độ CPU (dùng giao diện macOS không được công bố)";
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
+"tokenbar_about_no_self_update" = "%@ không tự cập nhật và không tìm phiên bản mới.";
+"tokenbar_about_latest_version" = "Xem phiên bản mới nhất";

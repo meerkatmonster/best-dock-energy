@@ -13,6 +13,9 @@ import TokenBarDock
 //       [--no-attention] [--a11y reduce-motion,increase-contrast,reduce-transparency]
 //       [--attention-tour <folder>] [--switch-agents-after SECONDS SAMPLE]
 //       [--temperature-sample] [--temperature-tour <folder>]
+//   swift run --disable-sandbox TokenBarDockDemo --readme-image docs/screenshots/dock-panels.png
+//
+// `--readme-image`, given first, draws the README's picture from made-up data to the file and quits; no window opens.
 //
 // With only Command Line Tools installed, add `--build-system native` after `swift run`. `--dock-tile-size`
 // previews another Dock size on the Dock's real edge, bottom or side. Usage numbers are sample data; the widget
@@ -454,6 +457,16 @@ final class ClosureMenuItem: NSMenuItem {
 
     @objc private func fire() {
         self.handler()
+    }
+}
+
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--readme-image" {
+    do {
+        try ReadmeImage.write(to: CommandLine.arguments[2])
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data("Cannot write the picture: \(error)\n".utf8))
+        exit(1)
     }
 }
 

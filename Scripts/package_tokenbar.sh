@@ -3,7 +3,7 @@
 #
 # Builds with the upstream packaging script, then rebrands the result so it can live beside an
 # official CodexBar install: its own bundle identifier, its own app-group prefix, no widget
-# extension, no test or widget resources, no update feed, and a stable local signature so Keychain
+# extension, no test or widget resources, no update feed unless given our own, and a stable local signature so Keychain
 # and Accessibility grants survive rebuilds. It also marks the bundle with `TokenBarFeatures`, which
 # is what turns the Dock panels on: other builds of this source behave like CodexBar.
 # Everything happens in a stage under .build; the previous output is replaced only after the
@@ -34,6 +34,9 @@
 #   TOKENBAR_GROUP_PREFIX    app-group fallback prefix for teamless signatures (default: TOKENBAR01)
 #   TOKENBAR_VERSION         marketing version shown in the app (default: DEFAULT_VERSION below)
 #   TOKENBAR_BUILD           build number (default: the number of commits at HEAD, so it grows with every release)
+#   TOKENBAR_FEED_URL        https address of our own signed update feed, and
+#   TOKENBAR_FEED_PUBLIC_KEY the public half of our own Sparkle key: both, or (default) neither, for an app that
+#                            never looks for updates. See "Signed updates" in docs/token-bar.md
 #   TOKENBAR_SKIP_BUILD      1 reuses an existing CodexBar.app; 0 (default) builds one
 #   TOKENBAR_INPUT_APP       path to the existing bundle when skipping the build
 #   TOKENBAR_PAUSE_HELPER    path to a built TokenBarPauseHelper to embed (default: build it with SwiftPM)
@@ -47,7 +50,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CONF="${1:-release}"
 # The app's name and the marketing version are set here and nowhere else in this script.
 APP_NAME="Best Dock Energy"
-DEFAULT_VERSION="1.0.0"
+DEFAULT_VERSION="1.0.2"
 FILE_NAME="${APP_NAME// /}"
 [[ "$CONF" == debug || "$CONF" == release ]] || die "Invalid configuration '$CONF' (expected debug or release)."
 IDENTITY="${TOKENBAR_IDENTITY-Token Bar Dev}"
@@ -56,6 +59,8 @@ GROUP_PREFIX="${TOKENBAR_GROUP_PREFIX-TOKENBAR01}"
 VERSION="${TOKENBAR_VERSION-$DEFAULT_VERSION}"
 BUILD="${TOKENBAR_BUILD-}"
 DMG="${TOKENBAR_DMG:-0}"
+FEED_URL="${TOKENBAR_FEED_URL-}"
+FEED_KEY="${TOKENBAR_FEED_PUBLIC_KEY-}"
 DIST="$ROOT/dist"
 SKIP_BUILD="${TOKENBAR_SKIP_BUILD:-0}"
 SOURCE_APP="${TOKENBAR_INPUT_APP-$ROOT/CodexBar.app}"
@@ -102,6 +107,21 @@ fi
 [[ "$NOTARIZE" == 0 || "$NOTARIZE" == 1 ]] || die "Invalid TOKENBAR_NOTARIZE (expected 0 or 1)."
 [[ "$DMG" == 0 || "$DMG" == 1 ]] || die "Invalid TOKENBAR_DMG (expected 0 or 1)."
 [[ "$DMG" == 0 || "$NOTARIZE" == 1 ]] || die "TOKENBAR_DMG=1 needs TOKENBAR_NOTARIZE=1."
+[[ -n "$FEED_URL" && -n "$FEED_KEY" || -z "$FEED_URL$FEED_KEY" ]] ||
+  die "Set both TOKENBAR_FEED_URL and TOKENBAR_FEED_PUBLIC_KEY, or neither."
+if [[ -n "$FEED_URL" ]]; then
+  feed_pattern='^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/%-]+$'
+  # 32 bytes in base64: an Ed25519 public key.
+  key_pattern='^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$'
+  [[ "$FEED_URL" =~ $feed_pattern ]] || die "Invalid TOKENBAR_FEED_URL (expected a plain https address)."
+  [[ "$FEED_KEY" =~ $key_pattern ]] || die "Invalid TOKENBAR_FEED_PUBLIC_KEY (expected 32 bytes in base64)."
+  # Upstream's feed would replace this app with CodexBar, and only upstream can sign with its key.
+  upstream_key=$(sed -n 's/.*"sparkle_public_key": "\(.*\)".*/\1/p' "$ROOT/.github/release.json")
+  [[ -n "$upstream_key" ]] || die "Cannot read upstream's update key from .github/release.json to rule it out."
+  feed_url_lower=$(printf '%s' "$FEED_URL" | tr '[:upper:]' '[:lower:]')
+  [[ "$FEED_KEY" != "$upstream_key" && "$feed_url_lower" != *steipete* && "$feed_url_lower" != *codexbar* ]] ||
+    die "The update feed and key must be Best Dock Energy's own, never CodexBar's."
+fi
 [[ -f "$ICON_SOURCE" && ! -L "$ICON_SOURCE" ]] ||
   die "Missing Best Dock Energy's icon at $ICON_SOURCE (regenerate it with Scripts/tokenbar_icon.sh)."
 [[ -f "$ROOT/LICENSE" && ! -L "$ROOT/LICENSE" ]] || die "Missing repository LICENSE."
@@ -263,7 +283,8 @@ elif [[ "$NOTARIZE" == 0 ]]; then
   printf 'Note: Developer ID signature, not notarized; Gatekeeper on other Macs will block it until it is notarized (TOKENBAR_NOTARIZE=1).\n' >&2
 fi
 if [[ "$SKIP_BUILD" != "1" ]]; then
-  TOKENBAR_PACKAGE=1 CODEXBAR_SIGNING=adhoc APP_TEAM_ID="$GROUP_PREFIX" "$ROOT/Scripts/package_app.sh" "$CONF"
+  # The rebrand removes the widget extension, so it is not built.
+  TOKENBAR_PACKAGE=1 CODEXBAR_SKIP_WIDGET_EXTENSION=1 CODEXBAR_SIGNING=adhoc APP_TEAM_ID="$GROUP_PREFIX" "$ROOT/Scripts/package_app.sh" "$CONF"
 fi
 
 # The pause helper: built for the same architectures as the app (ARCHES, default the host's).
@@ -448,7 +469,8 @@ for icon in Icon.icns Icon-classic.icns; do
 done
 
 package_plists() {
-  python3 - "$1" "$APP" "$BUNDLE_ID" "${TEAM:-$GROUP_PREFIX}" "$VERSION" "$BUILD" "$APP_NAME" <<'PY'
+  python3 - "$1" "$APP" "$BUNDLE_ID" "${TEAM:-$GROUP_PREFIX}" "$VERSION" "$BUILD" "$APP_NAME" \
+    "$FEED_URL" "$FEED_KEY" <<'PY'
 import os
 import plistlib
 import re
@@ -458,7 +480,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-mode, bundle, bundle_id, team_id, version, build, app_name = sys.argv[1:]
+mode, bundle, bundle_id, team_id, version, build, app_name, feed_url, feed_key = sys.argv[1:]
 app = Path(bundle).resolve(strict=True)
 info_path = app / "Contents/Info.plist"
 expected = {
@@ -474,12 +496,19 @@ expected = {
     "CFBundleIconFile": "Icon",
     "NSCalendarsFullAccessUsageDescription": f"{app_name} shows your next calendar event beside the Dock.",
     "NSAppleEventsUsageDescription": f"{app_name} opens your terminal app to run the command you chose.",
-    "SUEnableAutomaticChecks": False,
     "SUAutomaticallyUpdate": False,
     "TokenBarFeatures": True,
 }
-# No update feed, and no key to verify updates from upstream's feed.
-absent = ("SUFeedURL", "SUPublicEDKey")
+if feed_url:
+    # Our own feed. SUEnableAutomaticChecks is left out: Sparkle then checks nothing until the user has answered
+    # its question. The feed itself, not only the download, must carry our signature.
+    expected.update({"SUFeedURL": feed_url, "SUPublicEDKey": feed_key, "SURequireSignedFeed": True,
+                     "SUVerifyUpdateBeforeExtraction": True})
+    absent = ("SUEnableAutomaticChecks",)
+else:
+    # No update feed, and no key to verify updates from upstream's feed.
+    expected["SUEnableAutomaticChecks"] = False
+    absent = ("SUFeedURL", "SUPublicEDKey", "SURequireSignedFeed", "SUVerifyUpdateBeforeExtraction")
 
 
 def load_plist(path):
@@ -608,8 +637,10 @@ if leftovers:
     sys.exit(f"ERROR: Test or widget resources are still in the staged app: {', '.join(leftovers)}")
 if mode == "verify":
     print(f"Verified Info.plist for {bundle_id} version {version} (build {build}): "
-          "defaults domain, Calendar purpose, Best Dock Energy features on, no update feed or key, "
-          "automatic updates off, and no test or widget resources.")
+          "defaults domain, Calendar purpose, Best Dock Energy features on, "
+          + (f"our own update feed {feed_url}, no checks until the user agrees, "
+             if feed_url else "no update feed or key, automatic updates off, ")
+          + "and no test or widget resources.")
 PY
 }
 
@@ -874,10 +905,11 @@ if [[ "$NOTARIZE" == 1 ]]; then
   DOWNLOADS+=("$FILE_NAME-$VERSION.zip")
 
   if [[ "$DMG" == 1 ]]; then
-    # The app beside its notices and an Applications link, to drag one onto the other.
+    # The app beside its notices and an Applications link, to drag one onto the other. ULMO (LZMA) opens on
+    # macOS 10.15 and later, and is smaller than UDZO.
     ln -s /Applications "$STAGE/share/Applications"
     IMAGE="$STAGE/downloads/$FILE_NAME-$VERSION.dmg"
-    hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE/share" -fs HFS+ -format UDZO "$IMAGE" ||
+    hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE/share" -fs HFS+ -format ULMO "$IMAGE" ||
       die "Unable to create the disk image."
     codesign --force --timestamp --sign "$CODESIGN_ID" "$IMAGE" || die "Unable to sign the disk image."
     codesign --verify --strict "$IMAGE" || die "The disk image's signature does not verify."

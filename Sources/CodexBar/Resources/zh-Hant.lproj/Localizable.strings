@@ -3286,3 +3286,5 @@
 "tokenbar_codex_install_detail" = "尚未安裝 Codex CLI。請從 https://github.com/openai/codex 安裝，執行一次 codex 登入，然後重新整理。";
 "dock_temp_show_title" = "顯示 CPU 溫度（使用未公開的 macOS 介面）";
 "dock_temp_show_subtitle" = "關閉時不會讀取溫度感測器。";
+"tokenbar_about_no_self_update" = "%@ 不會自行更新，也不會尋找新版本。";
+"tokenbar_about_latest_version" = "查看最新版本";

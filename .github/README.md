@@ -19,10 +19,9 @@ Best Dock Energy is an **unofficial fork of [CodexBar](https://github.com/steipe
 (MIT License). It keeps what CodexBar does in the menu bar and adds the Dock panels. It is not affiliated with,
 endorsed by or supported by CodexBar or its author: please report Best Dock Energy problems here, not upstream.
 
-<!-- TODO(coordinator): add a screenshot of the Dock panels here, saved under docs/ with a name that does not
-     include the product name (for example docs/screenshots/dock-panels.png). Use synthetic or your own usage data,
-     and keep provider logos out of it: no marketing image should carry another company's marks. Then replace this
-     comment with: ![The usage panel and widget strip beside the Dock](/docs/screenshots/dock-panels.png) -->
+![The widget strip and the usage panel at either end of the Dock, drawn with sample data](/docs/screenshots/dock-panels.png)
+
+*Drawn by the app's own code with made-up figures and providers.*
 
 ## Requirements
 
@@ -34,13 +33,38 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 ## Install
 
 1. Download the latest `.dmg` from [Releases](https://github.com/meerkatmonster/best-dock-energy/releases/latest).
-   You can check it against the `SHA256SUMS.txt` file on the same page: download both into one folder, then run
-   `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there.
+   To check that the download is complete, put `SHA256SUMS.txt` from the same page in the same folder and run
+   `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there. To check who made it, see
+   [Check who signed it](#check-who-signed-it).
 2. Open the disk image and drag **Best Dock Energy** into **Applications**.
 3. Open Best Dock Energy from Applications. macOS asks whether to open an app downloaded from the Internet; choose
    **Open**. Best Dock Energy lives in the menu bar and beside the Dock; it has no Dock icon of its own.
 
-Best Dock Energy does not update itself. To update, quit it, download the new version and replace the app in Applications.
+Best Dock Energy does not update itself or look for new versions. **Settings → About → See the latest version** opens the releases page in your browser. To hear about new versions, choose **Watch → Custom → Releases** at the top of this repository on GitHub. To update, quit the app, download the new version and replace the app in Applications.
+
+### First steps
+
+- **Read the usage panel**, beside the Dock. Each row is one provider, with its shorter limit (usually the session) on
+  the left and its longer one (usually the week) on the right. The number is the percentage you have **left**, and the
+  time beside it, when there is room, is how long until that limit resets.
+- **Click a row** for that provider's details.
+- **Right-click a panel** for its options, such as Refresh Now, Width and Side.
+- **Drag a panel** to move it. Drop it near either end of the Dock to attach it there again.
+- **Choose widgets** (CPU, memory, calendar and more) and the panels' look in **Settings → Dock**.
+
+### Check who signed it
+
+The checksum file comes from the same page as the download, so it cannot show that the download is really from this
+project. The signature can. After copying the app to Applications, run in Terminal:
+
+```bash
+codesign --verify --deep --strict "/Applications/Best Dock Energy.app" && echo intact
+codesign -dv --verbose=2 "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier
+spctl -a -vv "/Applications/Best Dock Energy.app"
+```
+
+Expect `intact`, then `TeamIdentifier=QL335LQ4J8`, then `accepted` with `source=Notarized Developer ID`. If the team is
+different, do not open the app: it was not signed by this project.
 
 ### What it asks permission for, and why
 
@@ -63,9 +87,10 @@ By default Best Dock Energy asks the tools you already use:
 - **Claude**: it runs your own `claude` command and reads its `/usage` screen.
 - **Codex**: it asks your own `codex` command.
 
-**No saved sign-in is used to reach a provider until you turn it on.** By default it reads only your Codex account's
-email and plan from `~/.codex/auth.json`, on your Mac, to label the account; it never sends that file's tokens anywhere
-unless you choose Codex's OAuth source. It does not read Claude Code's saved sign-in unless you choose such a source,
+**No saved sign-in is used to reach a provider until you choose something that needs it.** By default it reads only your Codex account's
+email and plan from `~/.codex/auth.json`, on your Mac, to label the account. It sends a Codex sign-in token only to
+OpenAI, and only if you choose Codex's OAuth source, or add or switch a Codex account, when it asks OpenAI for that
+account's workspaces. It does not read Claude Code's saved sign-in unless you choose such a source,
 never renews Claude Code's sign-in token, and does not turn on by itself any provider that would read one. Other sources are still there, off until you pick them in
 Settings → Providers:
 
@@ -88,6 +113,7 @@ Settings → Providers:
   with your own sign-in, to fetch your usage. Their privacy policies apply to those requests.
 - By default it also checks the public **status pages** of the providers you use (for example
   `status.openai.com`); turn that off in Settings → General.
+- With cost tracking on (it is off by default) it also downloads a public model price list from models.dev.
 - Everything else stays on your Mac: settings, usage history, temperature history, calendar events and the Orca
   agent list.
 
@@ -100,8 +126,9 @@ failed) by reading Orca's local runtime on your Mac, using the local access toke
 states, times and workspace names, never your prompts or replies. Choose an agent to open it in Orca.
 
 **Pause All Agents** freezes the processes of Orca's Claude Code and Codex agents (so they stop using CPU) until you
-resume them. It only ever runs when you choose it, shows what it will freeze first, and resumes them if Best Dock Energy
-quits or crashes. Pausing can interrupt work: a reply that was streaming may fail, command timeouts can fire right
+resume them. It only ever runs when you choose it, and shows what it will freeze first. If Best Dock Energy crashes, a
+small helper resumes them about a minute later; if you quit while agents are paused, it asks whether to resume them or
+keep them paused. Pausing can interrupt work: a reply that was streaming may fail, command timeouts can fire right
 after resuming, and a frozen `git` command keeps its lock until resumed. See
 [docs/token-bar.md](/docs/token-bar.md#pause-all-agents) for the details.
 
@@ -112,24 +139,28 @@ Best Dock Energy is not affiliated with Orca or Stably AI, and Orca may change h
 1. If agents are paused, resume them first (right-click a panel → **Resume All Agents**).
 2. Quit Best Dock Energy (menu bar icon → **Quit**), and remove it from **System Settings → General → Login Items** if
    you added it there.
-3. Delete `/Applications/Best Dock Energy.app`.
-4. Remove its settings and data in Terminal:
+3. Remove its shared app-group folder. Its name starts with the Team ID that signed the app, which only the app can
+   tell you, so do this **before** deleting the app. In Finder choose **Go → Go to Folder…**, open
+   `~/Library/Group Containers/`, and delete the folder named `<Team ID>.com.steipete.codexbar`. The Team ID is
+   `QL335LQ4J8` for downloads from this page; for any other build, this shows it:
+   `codesign -dv "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier`.
+4. Delete `/Applications/Best Dock Energy.app`.
+5. Remove its settings and data in Terminal:
 
    ```bash
    defaults delete io.github.meerkatmonster.BestDockEnergy
    rm -rf ~/Library/Application\ Support/Best\ Dock\ Energy ~/Library/Logs/Best\ Dock\ Energy
+   rm -rf ~/Library/{Caches,HTTPStorages,WebKit}/io.github.meerkatmonster.BestDockEnergy
    tccutil reset All io.github.meerkatmonster.BestDockEnergy   # forgets the permissions you granted
    ```
 
-5. Its shared app-group folder is in `~/Library/Group Containers/`, named `<Team ID>.com.steipete.codexbar`, where
-   the Team ID is the one shown by `codesign -dv "/Applications/Best Dock Energy.app"` before you delete the app. Delete that
-   folder.
 6. **Only if CodexBar is not installed either** (these are shared with it, because Best Dock Energy runs CodexBar's code):
-   `~/.config/codexbar/`, `~/Library/Application Support/CodexBar/`, `~/Library/Caches/CodexBar/`,
+   `~/.config/codexbar/`, `~/.codexbar/`, `~/Library/Application Support/CodexBar/`,
+   `~/Library/Application Support/com.steipete.codexbar/` (usage history), `~/Library/Caches/CodexBar/`,
    `~/Library/Logs/CodexBar/`, and the Keychain items named `com.steipete.codexbar.cache` and `com.steipete.CodexBar`
    (in Keychain Access).
 
-Best Dock Energy installs nothing outside these places: its helpers live inside the app.
+Best Dock Energy keeps nothing outside these places: its helpers live inside the app.
 
 ## Support
 

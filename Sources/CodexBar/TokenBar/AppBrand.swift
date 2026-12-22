@@ -38,13 +38,17 @@ enum TokenBarFeatures {
     }
 }
 
-/// Whether the bundle names an update feed. Token Bar's packaging removes `SUFeedURL`, so without this check a
+/// Whether the bundle names an update feed. Token Bar's packaging removes `SUFeedURL` unless given our own, so without
+/// this check a
 /// Developer ID–signed Token Bar would start Sparkle with nothing to check and report that the updater failed.
 enum UpdateFeed {
-    static func isConfigured(infoDictionary: [String: Any]?) -> Bool {
+    static func isConfigured(
+        infoDictionary: [String: Any]?,
+        isTokenBar: Bool = TokenBarFeatures.isEnabled) -> Bool
+    {
         guard let feed = (infoDictionary?["SUFeedURL"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               let url = URL(string: feed), url.scheme != nil
         else { return false }
-        return true
+        return !isTokenBar || TokenBarUpdates.isOwnFeed(url, infoDictionary: infoDictionary)
     }
 }

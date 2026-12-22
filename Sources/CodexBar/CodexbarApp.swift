@@ -237,7 +237,7 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
     init(savedAutoCheck: Bool, startingUpdater: Bool = true) {
         super.init()
         guard startingUpdater else { return }
-        UpdaterPreferenceSync.applyAutomaticChecks(savedAutoCheck, to: self)
+        UpdaterPreferenceSync.applySavedChecks(savedAutoCheck, to: self)
         self.controller.startUpdater()
     }
 
@@ -344,7 +344,7 @@ final class SparkleUpdaterController: NSObject, UpdaterProviding, SPUUpdaterDele
     }
 
     nonisolated func allowedChannels(for updater: SPUUpdater) -> Set<String> {
-        UpdateChannel.current.allowedSparkleChannels
+        TokenBarUpdates.allowedChannels()
     }
 }
 

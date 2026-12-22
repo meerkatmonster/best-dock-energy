@@ -234,10 +234,11 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock` | AppKit-only module with no package dependencies: panels, placement math, widgets, system readers, calendar, capacity advisor. |
 | `Sources/TokenBarDock/TemperatureRecorder.swift`, `TemperatureHistory.swift`, `DockTemperatureText.swift` | The temperature history: spike rejection and storage; the per-day records; and its words (with catalog keys), formatting and the gauge's peak marker. |
 | `Sources/TokenBarPauseKit`, `Sources/TokenBarPauseHelper` | Pause All Agents: the pause journal, kernel process lookup and resume logic (Foundation and Darwin only), and the crash helper embedded in `Contents/Helpers`. See "Pause All Agents" below. |
-| `Sources/TokenBarDockDemo` | Runs the panels with sample usage data, for checking layout without the full app. |
+| `Sources/TokenBarDockDemo` | Runs the panels with sample usage data, for checking layout without the full app. `ReadmeImage.swift` draws the README's picture, with `Sources/TokenBarDock/DockPanelStillImage.swift`. |
 | `Sources/CodexBar/TokenBar` | The app-side glue: coordinator, shared settings object, Settings pane, app name, feature gate, usage-menu lookup, `TokenBarAgentsController` (Orca agents and Pause All Agents), and `TokenBarCleanLaunch` (relaunches a copy an agent started; see "Things that will surprise you"). |
 | `Sources/CodexBarCore/TokenBar` | `AgentSessionEnvironment`: which environment variables an Orca or Claude Code agent session sets. `TokenBarBuild` and `TokenBarCredentialPolicy`: whether this is a Best Dock Energy build (the `TokenBarFeatures` gate, including bundled helpers), and its credential defaults. `ProjectLinks.swift`: the web addresses the app shows. |
 | `Sources/CodexBar/TokenBar/TokenBarAbout.swift` | Settings → About's links and footer, the notices it lists, and what a Best Dock Energy build does where upstream points at CodexBar. See "About, notices and upstream pointers". |
+| `Sources/CodexBar/TokenBar/TokenBarUpdates.swift` | What a build with an update feed of our own does with Sparkle: which feed counts, and that nothing is checked or installed before the user agrees. See "Signed updates". |
 | `Sources/CodexBar/Resources/TokenBar`, `Scripts/tokenbar_notices.py` | CodexBar's licence for Acknowledgements and the plain-text notices, and the script that writes both. |
 | `Sources/CodexBar/TokenBar/TokenBarCredentialNotices.swift` | The warnings beside sources that read a sign-in, and the "install Claude Code" notice. |
 | `Sources/TokenBarDock/DockGeometry.swift`, `DockGeometryMonitor.swift`, `DockBarReader.swift` | Reading the Dock: Accessibility reads and why they fail, the shared monitor and its triggers, frame plausibility and resting thickness, and the helper process that reads the Dock when the Dock refuses Best Dock Energy (see "Things that will surprise you"). |
@@ -251,11 +252,14 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Tests/TokenBarDockTests` | Swift Testing suites for the module. |
 | `Tests/CodexBarTests/TokenBarAppGlueTests.swift` | The feature gate, the update-feed check, the usage-menu choice and the app name. |
 | `Tests/CodexBarTests/TokenBarAboutTests.swift` | About's links and strings, the notices, documentation links, and the Homebrew and CLI gates. |
+| `Tests/CodexBarTests/TokenBarUpdatesTests.swift` | The feed check, the unanswered question and the hidden beta channel. |
 | `Tests/CodexBarTests/TokenBarDockUsageRowTests.swift` | The usage panel's rows, the stand-in week and the halves' titles. |
 | `Tests/CodexBarTests/TokenBarDockMenuTests.swift` | The right-click menus and the words they share with Settings. |
 | `Tests/CodexBarTests/TokenBarCredentialDefaultsTests.swift` | The credential defaults, in Best Dock Energy and upstream builds. |
 | `Tests/CodexBarTests/ClaudeOAuthDefaultsDomainResolutionTests.swift` | Which defaults domain each build reads Claude consent from. |
 | `Scripts/package_tokenbar.sh`, `Scripts/test_package_tokenbar.sh` | Packaging and signing, and its stubbed test. |
+| `.github/scripts/tokenbar-release.py`, `test_tokenbar_release.py` | Checking and publishing a release, and its tests against a fake GitHub. See "GitHub Releases". |
+| `.github/workflows/tokenbar-ci.yml`, `tokenbar-release.yml` | The fork's CI, and the manual release workflow. |
 | `Resources/TokenBar/AppIcon` | The app icon, "The Regular": `TokenBar.svg` (the source), `BestDockEnergy-1024.png` and `TokenBar.icns`. See "The icon" below. |
 | `Scripts/tokenbar_icon.sh`, `Scripts/tokenbar_icon.swift` | Regenerate the icon's PNG and `.icns`, `docs/token-bar-icon.png` and `docs/social-preview.png` from the SVG. |
 | `Scripts/tokenbar_dock_test.sh` | Runs the module's tests, with or without Xcode. |
@@ -295,12 +299,18 @@ Hooks in upstream files, to re-check after every upstream merge:
   one-time rename migration (see "The name, and what keeps the old one"); `startTokenBarDock`, which runs only when `TokenBarFeatures.isEnabled`;
   one line at the top of `applicationShouldTerminate` that asks `tokenBarDockCoordinator?.terminationReply()` first,
   so a deliberate quit while Orca agents are paused can ask to resume them (nil, the default, lets upstream's quit
-  path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`
-  (Best Dock Energy's packaging removes it, so even a Developer ID–signed Best Dock Energy gets the disabled updater). It asks
+  path run unchanged); and `makeUpdaterController`, which starts Sparkle only when `UpdateFeed.isConfigured` finds an `SUFeedURL`, in a fork
+  build only one with our own key (packaging removes the feed unless given ours, so even a Developer ID–signed Best Dock
+  Energy gets the disabled updater). `SparkleUpdaterController` calls `UpdaterPreferenceSync.applySavedChecks` and
+  `TokenBarUpdates.allowedChannels` (see "Signed updates"). `makeUpdaterController` asks
   `TokenBarUpstreamPointers.usesHomebrewUpdater` before choosing the Homebrew updater, and the Help menu's address
   comes from `ProjectLinks`.
-- `PreferencesAboutPane.swift`: Best Dock Energy's link rows, footer and notices in place of upstream's, and the icon's
-  address. `PreferencesAcknowledgements.swift`: an optional line above the list, and a resource name for `load`.
+- `Scripts/package_app.sh`: one line; `CODEXBAR_SKIP_WIDGET_EXTENSION=1` skips building the widget extension.
+- `.github/workflows/ci.yml`: a repository guard on `changes`, `lint`, `prune-swiftpm-caches` and `lint-build-test`; the
+  other jobs need `changes`, so they are skipped with it. See "Continuous integration".
+- `PreferencesAboutPane.swift`: Best Dock Energy's link rows, footer and notices in place of upstream's, the icon's
+  address, the rows shown while there are no updates (`TokenBarAboutUpdateRows`), the two update switches' keys and
+  defaults (`TokenBarUpdates`), and no update channel. `PreferencesAcknowledgements.swift`: an optional line above the list, and a resource name for `load`.
 - `PreferencesAdvancedPane.swift` (the CLI section is left out, and its help address), `KeychainPromptCoordinator.swift`
   and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift` (one call that renames
   "update CodexBar" in provider errors).
@@ -386,8 +396,13 @@ With only Command Line Tools installed, add `--build-system native` to the `swif
 frames once the first layout has settled. Use `--weekly-only-claude` to preview an omitted session limit
 beside a Codex session with 21% remaining.
 
-`swiftformat` and `swiftlint` are not installed on the original development Mac, so `make check` has not been run
-against the fork's code.
+`swift run --disable-sandbox TokenBarDockDemo --readme-image docs/screenshots/dock-panels.png` draws the README's
+picture again (`Sources/TokenBarDockDemo/ReadmeImage.swift`): the panels' real drawing with made-up figures and
+fictitious providers. It opens no window and reads no screen, Dock, sensor or calendar. Keep it that way: no provider
+logo, desktop or real name belongs in that picture.
+
+`Scripts/install_lint_tools.sh` installs the pinned `swiftformat` and `swiftlint` into `.build/lint-tools/bin`. The
+fork's code is formatted with that SwiftFormat; run both on the files you touch.
 
 ## About, notices and upstream pointers
 
@@ -396,6 +411,9 @@ against the fork's code.
 [licence](../LICENSE) on GitHub, says "Based on CodexBar by Peter Steinberger (MIT)"
 with a link to upstream, and ends with the two copyright lines and a not-affiliated statement. Upstream's website,
 Twitter and email links are not shown. The icon opens the repository. Other builds keep upstream's About pane.
+Under **Updates** it says that Best Dock Energy does not update itself or look for new versions, and **See the latest
+version** opens <https://github.com/meerkatmonster/best-dock-energy/releases/latest> in the browser; the app itself asks
+nothing. The two strings, `tokenbar_about_no_self_update` and `tokenbar_about_latest_version`, are in all 23 locales.
 
 **Acknowledgements** (from About) shows "Best Dock Energy changes © 2026 the Best Dock Energy contributors", then CodexBar's whole
 MIT licence, a conservative
@@ -565,16 +583,18 @@ Scripts/package_tokenbar.sh release
 The argument is `debug` or `release` (the default); anything else is refused before any work starts.
 
 This wraps upstream's `Scripts/package_app.sh`, then rebrands the result as `Best Dock Energy.app` in the repository
-root: bundle identifier `io.github.meerkatmonster.BestDockEnergy`, version 1.0.0 (see "Version and build number" below), its own
+root: bundle identifier `io.github.meerkatmonster.BestDockEnergy`, the newest release's version (see "Version and build number" below), its own
 app-group prefix, the `TokenBarFeatures`
-marker, no widget extension, no test or widget resource bundles, no update feed or update key, and user-facing
+marker, no widget extension, no test or widget resource bundles, no update feed or update key unless given our own (see
+"Signed updates"), and user-facing
 "CodexBar" text renamed in every language. The rename also catches the name right next to Chinese, Japanese or
 Korean text, in hyphenated compounds ("CodexBar-owned") and in the Swedish genitive ("CodexBars"). Technical
 names such as `CodexBarCLI`, `CodexBar_CodexBarCore`, `CodexBar.app`, paths and repository URLs are left alone.
 
-Upstream's pipeline runs in full, so expect about 11–12 minutes on an Apple-silicon laptop. It needs full Xcode
-and `python3`; it builds the widget extension with `xcodebuild` (needing `xcodegen` if the generated project is
-missing) even though the rebrand then removes it; it runs `Scripts/verify_packaged_app_launch.sh`, which starts
+Upstream's pipeline runs except for the widget extension, which the rebrand would remove: packaging sets
+`CODEXBAR_SKIP_WIDGET_EXTENSION=1`, so neither `xcodegen` nor the widget's `xcodebuild` run is needed. Before that a build
+took about 11–12 minutes on an Apple-silicon laptop. It needs full Xcode
+and `python3`; it runs `Scripts/verify_packaged_app_launch.sh`, which starts
 the packaged binary several times in a sandbox with a throwaway home folder (with `SWIFT_TESTING=1`, so no panels
 appear and nothing is requested); and it leaves an upstream-branded `CodexBar.app` in the repository root, which
 `TOKENBAR_SKIP_BUILD=1` can reuse.
@@ -584,7 +604,8 @@ check does it replace `Best Dock Energy.app` in a single atomic swap, so a faile
 package untouched. The checks are: a strict deep signature verification, the designated requirement (bundle
 identifier and certificate fingerprint), the Info.plist postconditions (bundle identifier, version, build,
 `CodexBarDefaultsDomain`, `CodexBarTeamID`, the icon file, the Calendar and Apple Events usage descriptions,
-`TokenBarFeatures`, no `SUFeedURL` or `SUPublicEDKey`, automatic update checks and updates off), no `*Tests.bundle`
+`TokenBarFeatures`, automatic updates off, and no update feed or key with automatic checks off, or exactly the feed and
+key packaging was given), no `*Tests.bundle`
 or widget resource bundle left in the app, the signed entitlements, the Hardened Runtime and timestamp when a Team
 ID signs, both icon files, and the licence notices. `NSHumanReadableCopyright` names the Best Dock Energy contributors and
 Peter Steinberger, and the exported type's description is renamed. The app's name is `APP_NAME` in the script, which
@@ -601,7 +622,7 @@ ad-hoc signing.
 
 ### Signing on your own Mac
 
-Best Dock Energy has no public download (to hand a build to someone else, see "Share a build"), so each Mac that builds it
+The public downloads are signed with the owner's Developer ID (see "GitHub Releases"). A Mac that builds its own copy
 signs it with its own identity:
 
 - **An Apple Development identity**, if you are in the Apple Developer Program: Xcode creates one
@@ -673,7 +694,7 @@ Not needed:
 - Nothing for the pause engine or the Dock: it signals processes and reads them through libproc and the
   Security framework's `SecCode`, never task ports; Accessibility is a privacy grant, not an entitlement.
 - No network entitlement (Best Dock Energy is not sandboxed), and none on the helpers. Sparkle's XPC services lose their
-  own entitlements when upstream's packaging re-signs them; they never run, because Best Dock Energy has no update feed.
+  own entitlements when upstream's packaging re-signs them; they are for sandboxed apps, and Best Dock Energy is not one.
 
 **The two identity kinds.** `Developer ID Application` is the release identity: with it, and only with it,
 `TOKENBAR_NOTARIZE=1` notarizes and staples the build (see "Share a build"). It is off by default; a Developer ID
@@ -725,7 +746,8 @@ verified.
 `security`, and `otool`, so it needs no certificate and makes no Keychain access. Its certificates are generated
 with `openssl`. It covers the Team ID path (runtime and timestamp flags, entitlements, signing order,
 `TOKENBAR_TIMESTAMP=0`, disagreeing Team IDs), the teamless path, the identity-kind notes, the icon, the version
-defaults, and notarization with stubbed `xcrun`, `spctl` and `hdiutil` (accepted, rejected with its log, stapling,
+defaults (never older than the newest file in `docs/release-notes`), our own update feed, the skipped widget build, and
+notarization with stubbed `xcrun`, `spctl` and `hdiutil` (accepted, rejected with its log, stapling,
 Gatekeeper's verdict, and the zip and disk image). It sends nothing to Apple.
 
 ### Install
@@ -768,7 +790,9 @@ the verification tool.
 
 ### Uninstall and where Best Dock Energy keeps data
 
-Quit Best Dock Energy (as above), then remove what you no longer want:
+Quit Best Dock Energy (as above), then remove what you no longer want. If you built it yourself, note its Team ID
+before deleting the app (`codesign -dv "/Applications/Best Dock Energy.app" 2>&1 | grep TeamIdentifier`): it names the app
+group container.
 
 | What | Where |
 | --- | --- |
@@ -777,12 +801,15 @@ Quit Best Dock Energy (as above), then remove what you no longer want:
 | Capacity, temperature and agent-peak history, pause journal | `~/Library/Application Support/Best Dock Energy/` (`paused.json`, its backup and the owner and helper records exist only while agents are paused; `pause.lock` and `pause-helper.lock` are empty lock files) |
 | Click trace | `~/Library/Logs/Best Dock Energy/` |
 | App group container | `~/Library/Group Containers/TOKENBAR01.com.steipete.codexbar` (your Team ID in place of `TOKENBAR01` when a team signed it) |
+| Web cache and storage macOS keeps for the app | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once OpenAI web extras were used, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
 | Permissions | `tccutil reset Accessibility io.github.meerkatmonster.BestDockEnergy` and `tccutil reset Calendar io.github.meerkatmonster.BestDockEnergy` |
 
 These are shared with CodexBar, because Best Dock Energy runs CodexBar's own code; delete them only if CodexBar is not
-installed either: `~/.config/codexbar/` (provider config), `~/Library/Application Support/CodexBar/`,
-`~/Library/Caches/CodexBar/`, `~/Library/Logs/CodexBar/`, and Keychain items whose service is
-`com.steipete.CodexBar`. If you packaged with a custom `TOKENBAR_BUNDLE_ID`, use it in place of
+installed either: `~/.config/codexbar/` (provider config), `~/.codexbar/` (an older config, and Antigravity's session
+and sign-in), `~/Library/Application Support/CodexBar/` (account snapshots, with email addresses, and managed Codex
+homes), `~/Library/Application Support/com.steipete.codexbar/` (usage history), `~/Library/Caches/CodexBar/`,
+`~/Library/Logs/CodexBar/`, and Keychain items whose service is `com.steipete.CodexBar` or
+`com.steipete.codexbar.cache`. If you packaged with a custom `TOKENBAR_BUNDLE_ID`, use it in place of
 `io.github.meerkatmonster.BestDockEnergy` above.
 
 ## Share a build
@@ -811,26 +838,28 @@ Apple-silicon Macs; without it the app runs only on the kind of Mac that built i
 
 **What it does:** after the usual signing and checks, it zips the app with `ditto`, submits it with `xcrun notarytool
 submit --wait`, staples and validates the ticket, and requires `spctl -a -t exec -vv` to answer "accepted" with
-source "Notarized Developer ID". The disk image is then made with `hdiutil` from the stapled app, signed with the
+source "Notarized Developer ID". The disk image is then made with `hdiutil` from the stapled app in the ULMO (LZMA)
+format, which macOS 10.15 and later open (the app needs macOS 14) and which is smaller than UDZO, signed with the
 same identity, notarized, stapled and assessed too. If Apple rejects a submission, the script prints
 `notarytool log` for it and stops. Any failure leaves the previous `Best Dock Energy.app` and `dist/` as they were; add
 `TOKENBAR_SKIP_BUILD=1` to try again without rebuilding.
 
 ### GitHub Releases (Best Dock Energy only)
 
-For the first release, **keep Developer ID and notarization credentials on the signing Mac**. Leave the
-Actions signing secrets unset. The owner runs the following in a fresh full checkout of the reviewed, already
-pushed fork main commit, after the rename, with reviewed `docs/release-notes/1.0.0.md` committed. Use full Xcode,
-Rosetta, xcodegen, a local notarytool profile and GitHub CLI authenticated to github.com with release write
-access to this fork. Set `TOKENBAR_IDENTITY` to the local certificate fingerprint and `TOKENBAR_NOTARY_PROFILE`
+**Keep Developer ID and notarization credentials on the signing Mac** and leave the Actions signing secrets unset. The
+owner runs the following in a fresh full checkout of the reviewed, already pushed fork main commit, with reviewed
+`docs/release-notes/<version>.md` committed and `tokenbar-ci.yml` green for that commit. Use full Xcode, Rosetta, a local
+notarytool profile and GitHub CLI authenticated to github.com with release write access to this fork. Set
+`TOKENBAR_VERSION` to the version, `TOKENBAR_IDENTITY` to the local certificate fingerprint and `TOKENBAR_NOTARY_PROFILE`
 to the existing local profile name in the shell. Never put credentials in the notes.
 
 ```bash
 (
   set -eu
+  : "${TOKENBAR_VERSION:?set the version to release}"
   : "${TOKENBAR_IDENTITY:?set the local Developer ID fingerprint}"
   : "${TOKENBAR_NOTARY_PROFILE:?set the local notarytool profile name}"
-  export TOKENBAR_IDENTITY TOKENBAR_NOTARY_PROFILE TOKENBAR_VERSION=1.0.0
+  export TOKENBAR_IDENTITY TOKENBAR_NOTARY_PROFILE TOKENBAR_VERSION
   unset TOKENBAR_SKIP_BUILD TOKENBAR_INPUT_APP TOKENBAR_BUILD TOKENBAR_TIMESTAMP
   test -z "$(git status --porcelain --untracked-files=all)"
   test "$(git rev-parse HEAD)" = "$(gh api repos/meerkatmonster/best-dock-energy/git/ref/heads/main --jq .object.sha)"
@@ -844,34 +873,98 @@ Stop on any failure. Test the resulting downloads on a clean Mac. From that same
 to **publish publicly**, run this separate command (no dry run).
 
 ```bash
-TOKENBAR_VERSION=1.0.0 python3 .github/scripts/tokenbar-release.py local-publish
+TOKENBAR_VERSION=<version> python3 .github/scripts/tokenbar-release.py local-publish
 ```
 
-This checks the clean checkout against pushed main, verifies the universal app in both downloads (including
-commit, version, build, signatures, stapling and notices), and stages only those downloads, notices,
-`SOURCE.json`, the reviewed notes and `SHA256SUMS.txt`. It creates a draft `bde-v1.0.0` targeting the full
-commit SHA with the reviewed notes as its body. It downloads every upload, verifies checksums and byte equality,
-then checks main, draft target and tag availability again before publishing as latest. Avoid concurrent writers.
-If interrupted, inspect the draft, tag and release before any retry. Existing releases and tags block publication.
+This checks the clean checkout against pushed main and requires the newest `tokenbar-ci.yml` push run for that exact
+commit to be green; `TOKENBAR_PUBLISH_WITHOUT_CI=1` publishes without that check and says so. It verifies the universal
+app in both downloads: commit, version, build, stapling, notices, and that the app, its three helpers and the disk image
+are signed by team `QL335LQ4J8`, the first four with the Hardened Runtime and exactly the entitlements listed under "Team
+ID and the Hardened Runtime". It stages only those downloads, notices, `SOURCE.json`, the reviewed notes and
+`SHA256SUMS.txt`, and creates a draft `bde-v<version>` targeting the full commit SHA with the reviewed notes as its body.
+It uploads one file at a time, small ones first and the checksums last, downloads every upload, verifies checksums and
+byte equality, then checks main, draft target and tag availability again before publishing as latest. Avoid concurrent
+writers.
+
+**If it is interrupted, run the same command again.** Each transfer has a time limit and is tried again after 5, 15, 45
+and 120 seconds. A later run goes on with its own draft: files already there with the right size and digest are kept, and
+half uploads are deleted and sent again. The two downloads of the first attempt are kept in `dist/release-<version>/`, so
+packaging again in between changes nothing. `main` may have moved on by then, if it still contains the release commit
+and that commit is checked out. The command stops, and changes nothing, at a draft for another commit or with other
+notes, title or files, at a tag without its release, and at a public release whose files differ. When the same files are
+already public it prints the address and succeeds. Nothing is changed after publication, so it also works when the
+repository uses immutable releases.
+
 After publication verify the tag SHA and download from <https://github.com/meerkatmonster/best-dock-energy/releases/latest>
 into an empty directory and run `shasum -a 256 -c SHA256SUMS.txt` there.
 
 Upstream workflow hooks in `.github/workflows/release.yml` guard validation, availability and publication for
 `steipete/CodexBar` only. The build jobs depend on successful validation. The same repository guard keeps
 `upstream-monitor.yml` from opening fork issues. Never use upstream's `v*` namespace. Neither a Best Dock Energy tag nor
-a release event dispatches any workflow here. There is no Best Dock Energy appcast, Homebrew or npm publication.
+a release event dispatches any workflow here. There is no Homebrew or npm publication, and no appcast until "Signed
+updates" is set up.
 
-The separate `tokenbar-release.yml` is manual and restricted to fork main. It requires signing secrets and an
-ephemeral Xcode 27 runner and checks for successful push CI on the exact commit before publishing. It uses the same
-committed `docs/release-notes/<version>.md` as the release body (its preflight fails without it). Leave it
-unconfigured for local releases. The local command does not require an Actions run.
+The separate `tokenbar-release.yml` is manual and restricted to fork main. It requires signing secrets
+(`TOKENBAR_SIGNING_IDENTITY`, the certificate's name, is one of them, so that logs mask it) and an
+ephemeral Xcode 27 runner and checks for successful `tokenbar-ci.yml` push CI on the exact commit before publishing. It
+uses the same committed `docs/release-notes/<version>.md` as the release body (its preflight fails without it). Leave it
+unconfigured for local releases.
+
+### Continuous integration
+
+`.github/workflows/tokenbar-ci.yml` runs on pushes to `main` and on pull requests, only in this repository, with
+read-only permission and no secrets: the release script's tests, the packaging test, the locale and formatting checks,
+the Dock tests, a build of the app, and the app's `TokenBar*` test suites. A newer push cancels the older run, so a commit
+that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
+so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
+
+### Signed updates
+
+**Not in use.** Best Dock Energy has no update feed, and a normal package contains none: Sparkle never starts and the app
+makes no request. The parts for a feed of our own are in place, and only packaging with both variables below turns them on.
+
+What changes in such a build: on its second launch Sparkle asks whether to check for updates automatically, and until the
+user agrees nothing is checked or installed (packaging leaves `SUEnableAutomaticChecks` out of Info.plist, and
+`TokenBarUpdates` keeps the app from answering for the user). About shows the two switches, off, and **Check for
+Updates…**, which works at once. No beta channel is shown or accepted. The feed itself must be signed, not only the
+download. Checking tells GitHub the Mac's IP address, so before the first such release change the statements that say
+there are no update checks: `PRIVACY.md`, the README's update paragraph and the release notes.
+
+**Set up once, by the owner, on the signing Mac.** No script here creates, exports or prints the private key.
+
+1. Build once, so that Sparkle's tools are in `.build/artifacts/sparkle/Sparkle/bin`.
+2. `generate_keys --account best-dock-energy` creates the key in the login keychain and prints the public half.
+   `generate_keys --account best-dock-energy -p` prints the public half again.
+3. Back the key up: `generate_keys --account best-dock-energy -x <file>` writes the private key to a file. Put it on
+   offline, encrypted storage, delete the copy on the Mac, and never commit it or give it to GitHub. **If the key is lost,
+   installed copies can no longer update**; people must download a new version by hand. If it leaks, whoever has it can
+   sign an update.
+
+**For every release after that**, set these for both the packaging and the publishing command:
+
+```bash
+export TOKENBAR_FEED_URL=https://github.com/meerkatmonster/best-dock-energy/releases/latest/download/appcast.xml
+export TOKENBAR_FEED_PUBLIC_KEY=<public half>
+```
+
+Packaging refuses one without the other, an address that is not https, and CodexBar's feed or key. Publishing checks that
+the app contains exactly these values and that the keychain's key is the one built in, then signs the zip and an
+`appcast.xml` for this version with Sparkle's `sign_update` (macOS may ask to allow it to use the key) and attaches the
+feed to the release. `TOKENBAR_SPARKLE_ACCOUNT` names another keychain account and `TOKENBAR_SPARKLE_BIN` another folder
+with the tools. Once a public version has the feed, a release published without the variables has no `appcast.xml`, and
+installed copies then report a failed check. `tokenbar-release.yml` does not pass them: publish these releases locally.
+
+Before relying on it, test one real update from a published version to the next on a spare Mac, once with Orca agents
+paused: the app must resume them, or offer to, before it is replaced. That has not been tried.
 
 ### Version and build number
 
-`TOKENBAR_VERSION` is the version people see (default `1.0.0`, set by `DEFAULT_VERSION` in the script).
+`TOKENBAR_VERSION` is the version people see (the default is `DEFAULT_VERSION` in the script).
 `TOKENBAR_BUILD` defaults to the number of commits at `HEAD`, so a later release from `main` has a higher number
 without anyone counting; set it yourself if there is no full git history. Release from `main`: another branch can
-have more commits than a later `main` build. Settings → About shows both, as "Version 1.0.0 (<build>)".
+have more commits than a later `main` build. Settings → About shows both, as "Version <version> (<build>)". Raise
+`DEFAULT_VERSION` in the commit that adds the next version's notes: `Scripts/test_package_tokenbar.sh` fails while it is
+older than the newest file in `docs/release-notes`.
 
 ### What a friend does
 
@@ -886,7 +979,7 @@ Best Dock Energy needs macOS 14 or later.
 5. For Claude usage, have **Claude Code** installed and signed in on that Mac. Other providers need their own
    sign-in, as in CodexBar.
 
-It does not update itself: send a new build, and they quit Best Dock Energy and replace the app in Applications. Before
+It does not update itself (see "Signed updates" for what is prepared): send a new build, and they quit Best Dock Energy and replace the app in Applications. Before
 sending a build, it is worth downloading it in a browser on another Mac or a virtual machine and opening it once.
 
 ## Accessibility and re-signing
@@ -1226,9 +1319,10 @@ Recording access for `capture` and for `click`'s screenshot. The tool finds the 
 Refresh Now is the action that may raise the Claude Keychain prompt.
 
 The panels are borderless, non-activating windows. Accessibility lists each as a window ("Best Dock Energy Usage",
-"Best Dock Energy Widgets") holding one labelled button whose value is the panel's readout, but that button has no
-press action, and the panels ignore events posted directly to the process, so the tool sends real clicks; the
-pointer jumps briefly and returns. The panels hide with the Dock in full-screen Spaces and on a locked screen.
+"Best Dock Energy Widgets") holding one labelled button whose value is the panel's readout. The button answers the press
+and show-menu actions like a click and a right-click, for VoiceOver and other assistive technologies, and offers the
+agents actions by name. The tool does not use them: it checks what a pointer does, and the panels ignore events posted
+directly to the process, so it sends real clicks; the pointer jumps briefly and returns. The panels hide with the Dock in full-screen Spaces and on a locked screen.
 `wait-visible` prints, for each panel, whether the window server lists it, whether its center is on a display,
 and whether it is uncovered there (and what covers it), and exits with code 2 if a panel never passes all three.
 It waits for both panels unless given `usage` or `widgets`, so with the widget strip switched off, pass `usage`.

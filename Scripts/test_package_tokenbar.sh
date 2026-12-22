@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,19 @@ import zipfile
 from pathlib import Path
 
 repo = Path(sys.argv[1])
+
+# The default version may be the next one, but never one older than the newest release notes.
+default = re.search(r'^DEFAULT_VERSION="([0-9.]+)"$', (repo / "Scripts/package_tokenbar.sh").read_text(), re.M).group(1)
+
+
+def version_parts(value):
+    return tuple(int(part) for part in value.split("."))
+
+
+released = max((path.stem for path in (repo / "docs/release-notes").glob("*.md")), key=version_parts)
+assert version_parts(default) >= version_parts(released), (
+    f"DEFAULT_VERSION {default} is older than the newest release notes, {released}")
+upstream_key = json.loads((repo / ".github/release.json").read_text())["sparkle_public_key"]
 
 with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".build") as temp:
     root = Path(temp)
@@ -31,6 +45,9 @@ with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".b
     icon_source.write_bytes(b"icns token bar icon")
     # The generated notices, which upstream's resources copy puts in the bundle.
     (root / "LICENSE").write_text("Test licence\n")
+    # Names upstream's update key, which packaging refuses.
+    (root / ".github").mkdir()
+    shutil.copy2(repo / ".github/release.json", root / ".github/release.json")
     notices_source = root / "Sources/CodexBar/Resources/TokenBar/THIRD_PARTY_NOTICES.txt"
     notices_source.parent.mkdir(parents=True)
     notices_source.write_text("Test notices\n")
@@ -282,7 +299,7 @@ elif tool == "hdiutil":
     assert (folder / "LICENSE.txt").read_text() == "Test licence\n"
     assert (folder / "THIRD_PARTY_NOTICES.txt").read_text() == "Test notices\n"
     assert args[:-1] == ["create", "-volname", "Best Dock Energy", "-srcfolder", str(folder),
-                         "-fs", "HFS+", "-format", "UDZO"], args
+                         "-fs", "HFS+", "-format", "ULMO"], args
     if failure == "hdiutil":
         sys.exit("mock hdiutil failure")
     target.write_text(json.dumps({
@@ -539,7 +556,7 @@ else:
     run("Expected a real directory for the downloads", **notarized)
     dist.unlink()
     dist.mkdir()
-    earlier_download = dist / "BestDockEnergy-1.0.0.zip"
+    earlier_download = dist / f"BestDockEnergy-{default}.zip"
     earlier_download.write_text("earlier download")
 
     def verify_previous_downloads():
@@ -547,7 +564,7 @@ else:
         assert earlier_download.read_text() == "earlier download"
 
     # A rejected submission fetches and prints Apple's log, and nothing is stapled or published.
-    log = run("Notarization of BestDockEnergy-1.0.0-upload.zip failed (status: Invalid)",
+    log = run(f"Notarization of BestDockEnergy-{default}-upload.zip failed (status: Invalid)",
               MOCK_FAILURE="invalid-zip", MOCK_LOG=str(tool_log), **notarized)
     assert "Notarization log for submission 0000-zip:" in log
     assert "The signature does not include a secure timestamp." in log
@@ -566,11 +583,11 @@ else:
         ("rejected-app", "Gatekeeper rejects Best Dock Energy.app"),
         ("source-app", "does not report Best Dock Energy.app as accepted, source=Notarized Developer ID"),
         ("hdiutil", "Unable to create the disk image"),
-        ("invalid-dmg", "Notarization of BestDockEnergy-1.0.0.dmg failed (status: Invalid)"),
-        ("staple-dmg", "Unable to staple the notarization ticket to BestDockEnergy-1.0.0.dmg"),
-        ("validate-dmg", "The stapled ticket on BestDockEnergy-1.0.0.dmg does not validate"),
-        ("rejected-dmg", "Gatekeeper rejects BestDockEnergy-1.0.0.dmg"),
-        ("source-dmg", "does not report BestDockEnergy-1.0.0.dmg as accepted"),
+        ("invalid-dmg", f"Notarization of BestDockEnergy-{default}.dmg failed (status: Invalid)"),
+        ("staple-dmg", f"Unable to staple the notarization ticket to BestDockEnergy-{default}.dmg"),
+        ("validate-dmg", f"The stapled ticket on BestDockEnergy-{default}.dmg does not validate"),
+        ("rejected-dmg", f"Gatekeeper rejects BestDockEnergy-{default}.dmg"),
+        ("source-dmg", f"does not report BestDockEnergy-{default}.dmg as accepted"),
     ):
         run(expected, MOCK_FAILURE=failure, TOKENBAR_DMG="1", **notarized)
         verify_previous_output()
@@ -739,7 +756,44 @@ else:
     assert info["SUEnableAutomaticChecks"] is info["SUAutomaticallyUpdate"] is False
     assert_icons()
 
-    # Version defaults: 1.0.0, numbered by the commits at HEAD, so a later commit gives a higher build.
+    # Our own update feed: only when packaging is given both halves, never upstream's, and nothing is checked before
+    # the user agrees (Sparkle asks while SUEnableAutomaticChecks is missing).
+    feed = dict(TOKENBAR_FEED_URL="https://example.invalid/releases/latest/download/appcast.xml",
+                TOKENBAR_FEED_PUBLIC_KEY=base64.b64encode(bytes(32)).decode())
+    for key in feed:
+        run("Set both TOKENBAR_FEED_URL and TOKENBAR_FEED_PUBLIC_KEY, or neither", **{key: feed[key]})
+    for url in ("http://example.invalid/appcast.xml", "https://example.invalid", "https://example.invalid/a b",
+                "https://user@example.invalid/a.xml", "file:///appcast.xml"):
+        run("Invalid TOKENBAR_FEED_URL", **dict(feed, TOKENBAR_FEED_URL=url))
+    for key in ("short", base64.b64encode(bytes(31)).decode(), base64.b64encode(bytes(33)).decode()):
+        run("Invalid TOKENBAR_FEED_PUBLIC_KEY", **dict(feed, TOKENBAR_FEED_PUBLIC_KEY=key))
+    run("never CodexBar's", **dict(feed, TOKENBAR_FEED_PUBLIC_KEY=upstream_key))
+    run("never CodexBar's", **dict(feed, TOKENBAR_FEED_URL="https://codexbar.app/appcast.xml"))
+    log = run(None, **feed)
+    assert "our own update feed https://example.invalid/releases/latest/download/appcast.xml" in log, log
+    info = plistlib.loads((output / "Contents/Info.plist").read_bytes())
+    assert info["SUFeedURL"] == feed["TOKENBAR_FEED_URL"]
+    assert info["SUPublicEDKey"] == feed["TOKENBAR_FEED_PUBLIC_KEY"]
+    assert info["SURequireSignedFeed"] is info["SUVerifyUpdateBeforeExtraction"] is True
+    assert info["SUAutomaticallyUpdate"] is False and "SUEnableAutomaticChecks" not in info
+    for key in ("SUFeedURL", "SUPublicEDKey", "SURequireSignedFeed", "SUEnableAutomaticChecks",
+                "SUAutomaticallyUpdate"):
+        run(key, MOCK_FAILURE=f"plist:{key}", **feed)
+
+    # Building runs upstream's script without its widget extension, which the rebrand removes.
+    build_script = scripts / "package_app.sh"
+    build_script.write_text('#!/bin/bash\nenv | grep ^CODEXBAR_SKIP_WIDGET_EXTENSION= >&2\nexit 9\n')
+    build_script.chmod(0o755)
+    without_skip = {key: value for key, value in environment.items() if not key.startswith("TOKENBAR_")}
+    built = subprocess.run([str(scripts / "package_tokenbar.sh")], env=dict(without_skip, TOKENBAR_IDENTITY="-"),
+                           capture_output=True, text=True)
+    assert built.returncode == 9 and "CODEXBAR_SKIP_WIDGET_EXTENSION=1" in built.stderr, built.stderr
+    build_script.unlink()
+    upstream_script = (repo / "Scripts/package_app.sh").read_text().splitlines()
+    calls = [line for line in upstream_script if line.endswith("install_widget_extension")]
+    assert calls == ['[[ "${CODEXBAR_SKIP_WIDGET_EXTENSION:-0}" == 1 ]] || install_widget_extension'], calls
+
+    # Version defaults: the version is DEFAULT_VERSION, numbered by the commits at HEAD, so a later commit gives a higher build.
     def version_of(**overrides):
         log = run(None, **overrides)
         info = plistlib.loads((output / "Contents/Info.plist").read_bytes())
@@ -747,21 +801,21 @@ else:
         assert "Packaging Best Dock Energy %s (build %s)." % shown in log, log
         return shown
 
-    assert version_of() == ("1.0.0", "3")
+    assert version_of() == (default, "3")
     git("commit", "--quiet", "--allow-empty", "-m", "commit 3")
-    assert version_of() == ("1.0.0", "4")
+    assert version_of() == (default, "4")
     assert version_of(TOKENBAR_VERSION="1.2.0") == ("1.2.0", "4")
-    assert version_of(TOKENBAR_BUILD="900") == ("1.0.0", "900")
+    assert version_of(TOKENBAR_BUILD="900") == (default, "900")
     # A shallow clone, or a folder that is not its own checkout (this one sits inside the repository's .build),
     # would count the wrong history.
     shallow = root / ".git/shallow"
     shallow.write_text(git("rev-parse", "HEAD") + "\n")
     run("Cannot number the build from a shallow clone")
-    assert version_of(TOKENBAR_BUILD="7") == ("1.0.0", "7")
+    assert version_of(TOKENBAR_BUILD="7") == (default, "7")
     shallow.unlink()
     (root / ".git").rename(root / "git-aside")
     run("is not a git checkout; set TOKENBAR_BUILD")
-    assert version_of(TOKENBAR_BUILD="8") == ("1.0.0", "8")
+    assert version_of(TOKENBAR_BUILD="8") == (default, "8")
     (root / "git-aside").rename(root / ".git")
 
     # Without notarization nothing is written to dist/ and no notary, Gatekeeper or disk image tool runs.
@@ -794,12 +848,12 @@ else:
     # Notarized: submit, staple, validate, assess, then the zip.
     log = run(None, MOCK_LOG=str(tool_log), **notarized)
     assert steps(notary_calls()) == app_steps
-    assert "Notarization accepted BestDockEnergy-1.0.0-upload.zip (submission 0000-zip)." in log
+    assert f"Notarization accepted BestDockEnergy-{default}-upload.zip (submission 0000-zip)." in log
     assert "source=Notarized Developer ID" in log and "Notarized and stapled." in log
     assert "not notarized" not in log and "earlier run" not in log
-    assert sorted(path.name for path in dist.iterdir()) == ["BestDockEnergy-1.0.0.zip"]
-    assert_download(log, "BestDockEnergy-1.0.0.zip")
-    assert_zip("BestDockEnergy-1.0.0.zip")
+    assert sorted(path.name for path in dist.iterdir()) == [f"BestDockEnergy-{default}.zip"]
+    assert_download(log, f"BestDockEnergy-{default}.zip")
+    assert_zip(f"BestDockEnergy-{default}.zip")
     assert (output / "Contents/CodeResources").read_text() == "ticket"
 
     # With the disk image: the app first, then the image is made, signed, notarized, stapled and assessed.
@@ -810,7 +864,7 @@ else:
     assert image_signing.startswith("codesign --force --timestamp --sign " + "D" * 40 + " "), image_signing
     assert calls[len(app_steps) + 2].startswith("codesign --verify --strict "), calls
     assert sorted(path.name for path in dist.iterdir()) == [
-        "BestDockEnergy-1.0.0.zip", "BestDockEnergy-1.1.0.dmg", "BestDockEnergy-1.1.0.zip"]
+        f"BestDockEnergy-{default}.zip", "BestDockEnergy-1.1.0.dmg", "BestDockEnergy-1.1.0.zip"]
     for name in ("BestDockEnergy-1.1.0.zip", "BestDockEnergy-1.1.0.dmg"):
         assert_download(log, name)
     assert_zip("BestDockEnergy-1.1.0.zip")
