@@ -3379,3 +3379,5 @@
 "dock_capacity_advice_days" = "%d dagar";
 "dock_capacity_advice_months" = "%d månader";
 "dock_usage_side_dragged" = "Dit du drog den";
+"dock_size_large" = "Stor";
+"dock_size_large_footer" = "”Stor” gör texten större och kräver mer plats bredvid Dock.";

@@ -3372,3 +3372,5 @@
 "dock_capacity_advice_days" = "%d 天";
 "dock_capacity_advice_months" = "%d 个月";
 "dock_usage_side_dragged" = "你拖到的位置";
+"dock_size_large" = "大";
+"dock_size_large_footer" = "“大”会放大文字，并需要程序坞旁有更多空间。";

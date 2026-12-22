@@ -161,7 +161,7 @@ struct TokenBarDockMenuTests {
         let keys = [
             "dock_menu_refresh_now", "dock_menu_reorder_widgets", "dock_menu_hide_widgets", "dock_menu_settings",
             "dock_menu_quit", "dock_side_below", "dock_side_above", "dock_usage_side_after",
-            "dock_usage_side_before", "dock_usage_side_dragged",
+            "dock_usage_side_before", "dock_usage_side_dragged", "dock_size_large", "dock_size_large_footer",
         ]
         for language in TokenBarAgentsTextTests.locales {
             for key in keys {

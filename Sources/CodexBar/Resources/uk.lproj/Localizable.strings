@@ -3381,3 +3381,5 @@
 "dock_capacity_advice_days" = "%d дн.";
 "dock_capacity_advice_months" = "%d міс.";
 "dock_usage_side_dragged" = "Там, куди ви її перетягнули";
+"dock_size_large" = "Великий";
+"dock_size_large_footer" = "«Великий» збільшує текст і потребує більше місця поруч із Dock.";

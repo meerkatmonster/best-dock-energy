@@ -3384,3 +3384,5 @@
 "dock_capacity_advice_days" = "%d يومًا";
 "dock_capacity_advice_months" = "%d أشهر";
 "dock_usage_side_dragged" = "حيث سحبته";
+"dock_size_large" = "كبير";
+"dock_size_large_footer" = "يُكبّر خيار «كبير» النص ويحتاج إلى مساحة أكبر بجانب Dock.";

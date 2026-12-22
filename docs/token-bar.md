@@ -117,6 +117,12 @@ is. Size, style,
 crowding and full-screen behaviour are in **Settings → Dock** only, which is ordered: usage panel, Orca agents,
 widgets, appearance, then the two histories.
 
+**Size** in Settings is Standard (laid out for Dock icons of at least 48 pt), Large (at least 64 pt, so text is a third
+bigger) or Match Dock size (no minimum). A Dock with larger icons than the minimum is followed. Large takes more room
+beside the Dock, so more widgets wait for room and the usage panel narrows sooner. It is stored in
+`tokenBarDockUsesLargeSize`; `tokenBarDockMatchesDockSize` keeps its old meaning and wins, so an older version reads
+Standard. `TokenBarDockDemo --large` previews it.
+
 **Side** in Settings names the Dock's end the usage panel sits at. After a drag it adds and selects "Where you dragged
 it"; choosing an end puts the panel back there. The right-click menu ticks neither end meanwhile.
 

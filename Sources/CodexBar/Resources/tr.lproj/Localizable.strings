@@ -3383,3 +3383,5 @@
 "dock_capacity_advice_days" = "%d gün";
 "dock_capacity_advice_months" = "%d ay";
 "dock_usage_side_dragged" = "Sürüklediğiniz yerde";
+"dock_size_large" = "Büyük";
+"dock_size_large_footer" = "“Büyük”, metni büyütür ve Dock’un yanında daha fazla yer ister.";

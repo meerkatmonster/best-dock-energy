@@ -392,6 +392,39 @@ struct DockPanelPreferencesTests {
     }
 
     @Test
+    func `Large asks for bigger panels, and the sizes from before it are unchanged`() {
+        var preferences = DockPanelPreferences()
+        #expect(preferences.size == .standard)
+        preferences.size = .large
+        #expect(preferences.usageConfiguration.minimumTileSize == 64)
+        #expect(preferences.widgetConfiguration.minimumTileSize == 64)
+        #expect(!preferences.matchesDockSize)
+        preferences.size = .matchDock
+        #expect(preferences == DockPanelPreferences(matchesDockSize: true))
+        preferences.size = .standard
+        #expect(preferences == DockPanelPreferences())
+    }
+
+    @Test(arguments: [(nil, .standard), (false, .standard), (true, .matchDock)] as [(Bool?, DockPanelSize)])
+    func `a size saved before Large existed reads as it did`(stored: Bool?, size: DockPanelSize) throws {
+        let (defaults, suiteName) = try Self.makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        if let stored { defaults.set(stored, forKey: "tokenBarDockMatchesDockSize") }
+        #expect(DockPanelPreferences.load(from: defaults).size == size)
+    }
+
+    @Test(arguments: DockPanelSize.allCases)
+    func `every size is saved, and an earlier version finds one it knows`(size: DockPanelSize) throws {
+        let (defaults, suiteName) = try Self.makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var preferences = DockPanelPreferences()
+        preferences.size = size
+        preferences.save(to: defaults)
+        #expect(DockPanelPreferences.load(from: defaults) == preferences)
+        #expect(defaults.object(forKey: "tokenBarDockMatchesDockSize") as? Bool == (size == .matchDock))
+    }
+
+    @Test
     func `two panels keep to their own ends of the Dock`() {
         let both = DockPanelPreferences()
         #expect(!both.usageConfiguration.allowsAlternateEnd)

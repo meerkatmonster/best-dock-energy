@@ -1,5 +1,23 @@
 import AppKit
 
+/// How large the panels are drawn. Each is a smallest icon size to lay out for; a Dock with larger icons wins.
+public enum DockPanelSize: Hashable, Sendable, CaseIterable {
+    /// Readable beside a small Dock.
+    case standard
+    /// The Dock's own size, however small.
+    case matchDock
+    /// Bigger text, for more room beside the Dock.
+    case large
+
+    public var minimumTileSize: CGFloat {
+        switch self {
+        case .standard: DockPanelConfiguration.readableTileSize
+        case .matchDock: 0
+        case .large: DockPanelConfiguration.largeTileSize
+        }
+    }
+}
+
 /// The user's Dock panel choices, persisted in user defaults.
 public struct DockPanelPreferences: Equatable, Sendable {
     public var showsUsagePanel: Bool
@@ -26,6 +44,17 @@ public struct DockPanelPreferences: Equatable, Sendable {
     public var recordsTemperatureHistory: Bool
     /// Mark on each quota bar where an even pace would be by now.
     public var showsExpectedPace = false
+    /// Draw both panels larger. Stored apart from ``matchesDockSize``, which wins, so a version from before this
+    /// setting still reads the size it knows.
+    var usesLargeSize = false
+
+    public var size: DockPanelSize {
+        get { self.matchesDockSize ? .matchDock : self.usesLargeSize ? .large : .standard }
+        set {
+            self.matchesDockSize = newValue == .matchDock
+            self.usesLargeSize = newValue == .large
+        }
+    }
 
     public init(
         showsUsagePanel: Bool = true,
@@ -92,6 +121,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         static let showsOverFullScreenApps = "tokenBarDockShowsOverFullScreenApps"
         static let shrinksWhenCrowded = "tokenBarDockShrinksWhenCrowded"
         static let matchesDockSize = "tokenBarDockMatchesDockSize"
+        static let usesLargeSize = "tokenBarDockUsesLargeSize"
         static let widgetOrder = "tokenBarDockWidgetOrder"
         static let hiddenWidgets = "tokenBarDockHiddenWidgets"
         static let worldClockTimeZone = "tokenBarDockWorldClockTimeZone"
@@ -114,6 +144,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
             default: preferences.showsOverFullScreenApps)
         preferences.shrinksWhenCrowded = bool(Key.shrinksWhenCrowded, default: preferences.shrinksWhenCrowded)
         preferences.matchesDockSize = bool(Key.matchesDockSize, default: preferences.matchesDockSize)
+        preferences.usesLargeSize = bool(Key.usesLargeSize, default: preferences.usesLargeSize)
         preferences.recordsCapacityHistory = bool(
             Key.recordsCapacityHistory,
             default: preferences.recordsCapacityHistory)
@@ -184,6 +215,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         defaults.set(self.showsOverFullScreenApps, forKey: Key.showsOverFullScreenApps)
         defaults.set(self.shrinksWhenCrowded, forKey: Key.shrinksWhenCrowded)
         defaults.set(self.matchesDockSize, forKey: Key.matchesDockSize)
+        defaults.set(self.usesLargeSize, forKey: Key.usesLargeSize)
         defaults.set(self.widgetOrder.map(\.rawValue), forKey: Key.widgetOrder)
         defaults.set(self.hiddenWidgets.map(\.rawValue).sorted(), forKey: Key.hiddenWidgets)
         defaults.set(self.worldClockTimeZoneIdentifier, forKey: Key.worldClockTimeZone)
@@ -197,10 +229,6 @@ public struct DockPanelPreferences: Equatable, Sendable {
         self.usagePlacement == .dockLeading ? .dockTrailing : .dockLeading
     }
 
-    private var minimumTileSize: CGFloat {
-        self.matchesDockSize ? 0 : DockPanelConfiguration.readableTileSize
-    }
-
     public var usageConfiguration: DockPanelConfiguration {
         DockPanelConfiguration(
             widthInTiles: self.usageWidthInTiles,
@@ -210,7 +238,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
             // With both panels up, each keeps to its own end of the Dock.
             allowsAlternateEnd: !self.showsSystemStatsPanel,
             shrinksWhenCrowded: self.shrinksWhenCrowded,
-            minimumTileSize: self.minimumTileSize)
+            minimumTileSize: self.size.minimumTileSize)
     }
 
     public var widgetConfiguration: DockPanelConfiguration {
@@ -221,7 +249,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
             // The strip never jumps ends: it drops widgets instead.
             allowsAlternateEnd: false,
             shrinksWhenCrowded: self.shrinksWhenCrowded,
-            minimumTileSize: self.minimumTileSize,
+            minimumTileSize: self.size.minimumTileSize,
             widgetKinds: self.enabledWidgets,
             worldClockTimeZoneIdentifier: self.worldClockTimeZoneIdentifier)
     }

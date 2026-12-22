@@ -74,9 +74,10 @@ struct TokenBarDockPane: View {
             }
 
             Section {
-                Picker(L("dock_size"), selection: self.$model.preferences.matchesDockSize) {
-                    Text(L("dock_size_readable")).tag(false)
-                    Text(L("dock_size_match_dock")).tag(true)
+                Picker(L("dock_size"), selection: self.$model.preferences.size) {
+                    Text(L("dock_size_readable")).tag(DockPanelSize.standard)
+                    Text(L("dock_size_large")).tag(DockPanelSize.large)
+                    Text(L("dock_size_match_dock")).tag(DockPanelSize.matchDock)
                 }
                 .accessibilityLabel(Text(L("dock_size")))
                 Picker(L("dock_style"), selection: self.$model.preferences.style) {
@@ -98,9 +99,12 @@ struct TokenBarDockPane: View {
             } header: {
                 TokenBarSectionHeader(L("dock_section_appearance"))
             } footer: {
-                Text(L("dock_appearance_footer"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("dock_appearance_footer"))
+                    Text(L("dock_size_large_footer"))
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
 
             TokenBarCapacitySection(model: self.model)

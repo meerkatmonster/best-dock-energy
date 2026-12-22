@@ -3348,3 +3348,5 @@
 "dock_capacity_advice_days" = "%d일";
 "dock_capacity_advice_months" = "%d개월";
 "dock_usage_side_dragged" = "드래그한 위치";
+"dock_size_large" = "크게";
+"dock_size_large_footer" = "‘크게’는 글자를 키우며 Dock 옆에 더 넓은 공간이 필요합니다.";

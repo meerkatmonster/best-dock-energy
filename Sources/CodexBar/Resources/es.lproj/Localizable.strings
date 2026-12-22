@@ -3379,3 +3379,5 @@
 "dock_capacity_advice_days" = "%d días";
 "dock_capacity_advice_months" = "%d meses";
 "dock_usage_side_dragged" = "Donde lo arrastraste";
+"dock_size_large" = "Grande";
+"dock_size_large_footer" = "«Grande» aumenta el texto y necesita más espacio junto al Dock.";

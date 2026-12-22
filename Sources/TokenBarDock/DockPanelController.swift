@@ -35,6 +35,8 @@ public struct DockPanelConfiguration: Equatable, Sendable {
 
     /// The Dock's default icon size: small enough to sit beside any Dock, large enough to read.
     public static let readableTileSize: CGFloat = 48
+    /// The Large setting: text a third bigger than at ``readableTileSize``.
+    public static let largeTileSize: CGFloat = 64
 
     public init(
         widthInTiles: Int = 2,

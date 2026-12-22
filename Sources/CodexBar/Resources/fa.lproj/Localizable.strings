@@ -3384,3 +3384,5 @@
 "dock_capacity_advice_days" = "%d روز";
 "dock_capacity_advice_months" = "%d ماه";
 "dock_usage_side_dragged" = "جایی که آن را کشیده‌اید";
+"dock_size_large" = "بزرگ";
+"dock_size_large_footer" = "گزینهٔ «بزرگ» متن را درشت‌تر می‌کند و به فضای بیشتری کنار Dock نیاز دارد.";
