@@ -485,3 +485,87 @@ struct OrcaRuntimeClientTests {
         #expect(OrcaRuntimeError.sanitizedCode(String(repeating: "a", count: 65)) == "other")
     }
 }
+
+// MARK: - Splitting the stream into lines
+
+struct OrcaLineReaderTests {
+    /// A pipe standing in for the socket: the test writes a piece, then reads.
+    private final class Wire {
+        let reading: Int32
+        private let writing: Int32
+
+        init() throws {
+            var ends: [Int32] = [0, 0]
+            try #require(pipe(&ends) == 0)
+            (self.reading, self.writing) = (ends[0], ends[1])
+            _ = fcntl(self.reading, F_SETFL, O_NONBLOCK)
+        }
+
+        deinit {
+            close(self.reading)
+            close(self.writing)
+        }
+
+        func send(_ text: String) {
+            let bytes = Array(text.utf8)
+            #expect(write(self.writing, bytes, bytes.count) == bytes.count)
+        }
+    }
+
+    /// The lines read, or nil when none was complete before the short deadline.
+    private static func read(_ reader: inout OrcaRuntimeClient.LineReader, from wire: Wire) -> [String]? {
+        let lines = try? reader.read(from: wire.reading, deadline: OrcaRuntimeClient.Deadline(seconds: 0.05))
+        return lines?.map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    @Test
+    func `a line end is found before, at and after the edge of a piece`() throws {
+        for pieces in [["ab\nc", "d\n"], ["ab\n", "cd\n"], ["ab", "\ncd\n"]] {
+            let wire = try Wire()
+            var reader = OrcaRuntimeClient.LineReader(maximumSize: 100)
+            var lines: [String] = []
+            for piece in pieces {
+                wire.send(piece)
+                lines += Self.read(&reader, from: wire) ?? []
+            }
+            #expect(lines == ["ab", "cd"], "\(pieces)")
+        }
+    }
+
+    @Test
+    func `several lines in one piece come together, and blank keepalives are dropped`() throws {
+        let wire = try Wire()
+        var reader = OrcaRuntimeClient.LineReader(maximumSize: 100)
+        wire.send("\n one\n\r\n \t\ntwo\r\nthr")
+        #expect(Self.read(&reader, from: wire) == [" one", "two\r"])
+        wire.send("ee\n")
+        #expect(Self.read(&reader, from: wire) == ["three"])
+        #expect(reader.searchedCount == 0)
+    }
+
+    @Test
+    func `bytes already searched are not searched again`() throws {
+        let wire = try Wire()
+        var reader = OrcaRuntimeClient.LineReader(maximumSize: 10000)
+        for count in 1...3 {
+            wire.send(String(repeating: "x", count: 1000))
+            #expect(Self.read(&reader, from: wire) == nil)
+            #expect(reader.searchedCount == count * 1000)
+        }
+        wire.send("\nrest")
+        #expect(Self.read(&reader, from: wire)?.map(\.count) == [3000])
+        #expect(reader.searchedCount == 4)
+    }
+
+    @Test
+    func `more than the size limit is refused, however it is split`() throws {
+        let wire = try Wire()
+        var reader = OrcaRuntimeClient.LineReader(maximumSize: 8)
+        wire.send("12345\n")
+        #expect(Self.read(&reader, from: wire) == ["12345"])
+        wire.send("678")
+        #expect(throws: OrcaRuntimeError.responseTooLarge) {
+            _ = try reader.read(from: wire.reading, deadline: OrcaRuntimeClient.Deadline(seconds: 1))
+        }
+    }
+}
