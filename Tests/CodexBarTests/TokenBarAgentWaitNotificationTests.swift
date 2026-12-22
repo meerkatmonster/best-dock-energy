@@ -68,6 +68,104 @@ struct TokenBarAgentWaitNotificationTests {
         #expect(harness.orca.orcaOpened == 3)
     }
 
+    // MARK: - Before the first list of agents
+
+    private static let asking = Fixture.agent("codex:q1", .needsAnswer)
+
+    /// A controller that has just started: Orca has not answered yet.
+    private static func justStarted() -> Fixture.Harness {
+        let harness = Fixture.Harness()
+        harness.controller.start()
+        return harness
+    }
+
+    @Test
+    func `a click before the first list opens its agent when that arrives`() throws {
+        let (_, identifier) = try Self.announced([Self.asking])
+        let harness = Self.justStarted()
+        Self.click(identifier, in: harness)
+        #expect(harness.scheduled.map(\.delay) == [15])
+        // Orca did not answer the first time, and an old list is no answer either.
+        harness.feed.send(.unavailable(.unreachable, at: Fixture.now))
+        harness.feed.reading = OrcaAgentMonitor.Reading(source: .cli, lastSuccessAt: nil, isHeldOver: true)
+        Self.send([Self.asking], after: 1, to: harness)
+        #expect(harness.orca.opened.isEmpty)
+        #expect(harness.orca.orcaOpened == 0)
+
+        harness.feed.reading = .none
+        Self.send([Self.asking], after: 3, to: harness)
+        Self.send([Self.asking], after: 6, to: harness)
+        #expect(harness.orca.opened == ["codex:q1"])
+        #expect(harness.orca.orcaOpened == 0)
+        #expect(harness.scheduled.isEmpty)
+    }
+
+    @Test
+    func `a click before the first list brings Orca forward without its agent, or after fifteen seconds`() throws {
+        let (_, identifier) = try Self.announced([Self.asking])
+        for first in [
+            OrcaAgentsSnapshot(status: .ready, agents: [], takenAt: Fixture.now),
+            .unavailable(.notRunning, at: Fixture.now),
+        ] {
+            let harness = Self.justStarted()
+            Self.click(identifier, in: harness)
+            harness.feed.send(first)
+            #expect(harness.orca.orcaOpened == 1)
+            #expect(harness.scheduled.isEmpty)
+        }
+
+        let harness = Self.justStarted()
+        Self.click(identifier, in: harness)
+        harness.scheduled.removeFirst().action()
+        #expect(harness.orca.orcaOpened == 1)
+        // The list that comes after all opens nothing more.
+        Self.send([Self.asking], after: 20, to: harness)
+        #expect(harness.orca.opened.isEmpty)
+        #expect(harness.orca.orcaOpened == 1)
+    }
+
+    @Test
+    func `the latest click before the first list counts`() throws {
+        let other = Fixture.agent("codex:q2", .needsApproval)
+        let (_, first) = try Self.announced([Self.asking])
+        let (_, second) = try Self.announced([other])
+        let harness = Self.justStarted()
+        Self.click(first, in: harness)
+        harness.feed.send(.unavailable(.unreachable, at: Fixture.now))
+        Self.click(second, in: harness)
+        #expect(harness.scheduled.count == 1)
+        Self.send([Self.asking, other], after: 3, to: harness)
+        #expect(harness.orca.opened == ["codex:q2"])
+        #expect(harness.orca.orcaOpened == 0)
+    }
+
+    enum Leaving: CaseIterable {
+        case quit, stop, sectionOff
+    }
+
+    @Test(arguments: Leaving.allCases)
+    func `quitting or switching the section off drops a click before the first list`(leaving: Leaving) throws {
+        let (_, identifier) = try Self.announced([Self.asking])
+        let harness = Self.justStarted()
+        Self.click(identifier, in: harness)
+        #expect(harness.scheduled.count == 1)
+        switch leaving {
+        case .quit: _ = harness.quit()
+        case .stop: harness.controller.stop()
+        case .sectionOff:
+            harness.settings.showsAgents = false
+            harness.controller.settingsChanged()
+        }
+        #expect(harness.scheduled.isEmpty)
+        // Back again, a list with the agent opens nothing.
+        harness.settings.showsAgents = true
+        harness.controller.start()
+        harness.controller.settingsChanged()
+        Self.send([Self.asking], after: 3, to: harness)
+        #expect(harness.orca.opened.isEmpty)
+        #expect(harness.orca.orcaOpened == 0)
+    }
+
     @Test
     func `an identifier that names no listed agent opens none`() throws {
         let (harness, _) = try Self.announced([Fixture.agent("q", .needsAnswer)])

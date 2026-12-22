@@ -1449,9 +1449,11 @@ agent that crosses the limit then is announced once you are back; this does not 
 send notifications of its own, so the two may overlap.
 
 A click on it opens that agent, as the Agents menu does. It brings Orca forward when the notification spoke of several
-agents, and when the agent no longer waits or no current list has it. The notification carries no address: its
-identifier ends in a hash of the agent's ID, which is only compared with the agents in the present feed. It also shows
-while one of Best Dock Energy's own windows is in front.
+agents, and when the agent no longer waits or no current list has it. A click that starts the app comes before the first
+list, so it waits for one, at most 15 seconds, and then brings Orca forward. A later click replaces it; quitting or
+switching the section off drops it (`TokenBarAgentsController.openWaitingAgent`). The notification carries no address:
+its identifier ends in a hash of the agent's ID, which is only compared with the agents in the present feed. It also
+shows while one of Best Dock Energy's own windows is in front.
 
 ### Staying awake while agents work
 
