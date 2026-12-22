@@ -107,6 +107,55 @@ struct DockPanelRestoreTests {
     }
 
     @Test
+    func `a drag whose mouse-up was lost ends when the panels are suspended`() async {
+        let home = await self.settledFrame()
+        defer { self.controller.hide() }
+        var placements: [DockPanelPlacement] = []
+        self.controller.onPlacementChanged = { placements.append($0) }
+        let view = self.controller.contentViewForTesting
+        view.onDragBegan?()
+        view.onDragMoved?(CGSize(width: 200, height: 0))
+        self.monitor.isSuspended = true
+        // Dropped where it was, as a mouse-up there would have.
+        #expect(placements.count == 1)
+        #expect(self.controller.configuration.placement.isFree)
+        self.monitor.isSuspended = false
+        // Layout works again, and a mouse-up that comes after all changes nothing.
+        view.onDragEnded?()
+        #expect(placements.count == 1)
+        self.controller.configuration.placement = .dockTrailing
+        await Self.waitUntil { !self.controller.isAnimatingForTesting && self.controller.frame == home }
+        #expect(self.controller.frame == home)
+    }
+
+    @Test
+    func `a drag whose mouse-up was lost ends with the next press`() throws {
+        let view = DockUsageContentView(frame: CGRect(x: 0, y: 0, width: 128, height: 72))
+        var ended = 0
+        view.onDragEnded = { ended += 1 }
+        func event(_ type: NSEvent.EventType) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(
+                with: type,
+                location: .zero,
+                modifierFlags: [],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1))
+        }
+        try view.mouseDown(with: event(.leftMouseDown))
+        #expect(ended == 0)
+        view.beginDragForTesting()
+        try view.mouseDown(with: event(.leftMouseDown))
+        #expect(ended == 1)
+        // The new press is a press, not a drag.
+        try view.mouseDown(with: event(.leftMouseDown))
+        #expect(ended == 1)
+    }
+
+    @Test
     func `a hidden panel is left alone`() async {
         let home = await self.settledFrame()
         self.controller.hide()

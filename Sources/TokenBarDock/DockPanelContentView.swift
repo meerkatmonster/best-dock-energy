@@ -219,6 +219,8 @@ class DockPanelContentView: NSView {
                 + "eventAgeMs=\(DockClickTrace.ageMilliseconds(ofEventAt: event.timestamp)) "
                 + "windowVisible=\(self.window?.isVisible ?? false) appActive=\(NSApp?.isActive ?? false) "
                 + "previousStillDown=\(self.dragStartLocation != nil)")
+        // A new press while still dragging: the last drag never got its mouse-up.
+        if self.isDragging { self.onDragEnded?() }
         self.dragStartLocation = NSEvent.mouseLocation
         self.pressLocation = self.convert(event.locationInWindow, from: nil)
         self.isDragging = false
@@ -238,6 +240,11 @@ class DockPanelContentView: NSView {
             self.onDragBegan?()
         }
         self.onDragMoved?(delta)
+    }
+
+    /// The pointer cannot be moved in a test, so a test says that the press became a drag.
+    func beginDragForTesting() {
+        self.isDragging = true
     }
 
     override func mouseUp(with event: NSEvent) {

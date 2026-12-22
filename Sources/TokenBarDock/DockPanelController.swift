@@ -936,8 +936,14 @@ public final class DockPanelController {
     private func startObserving() {
         guard self.geometryObserver == nil else { return }
         let checkPlace: @MainActor () -> Void = { [weak self] in self?.restorePlace() }
+        // The mouse-up of a drag can be lost behind the lock screen, and layout waits for the drag to end.
+        let endDrag: @MainActor () -> Void = { [weak self] in self?.dragEnded() }
         let monitor = self.geometryMonitor
-        self.geometryObserver = monitor.addObserver(owner: self, onUnchangedRead: checkPlace) { [weak self] in
+        self.geometryObserver = monitor.addObserver(
+            owner: self,
+            onUnchangedRead: checkPlace,
+            onSuspend: endDrag)
+        { [weak self] in
             self?.relayout(animated: true)
             self?.onDockChanged?()
         }
