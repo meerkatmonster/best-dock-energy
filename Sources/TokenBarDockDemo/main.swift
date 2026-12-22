@@ -67,6 +67,8 @@ struct DemoOptions {
     /// Where the temperature tour saves its screenshots.
     var temperatureTourFolder: String?
 
+    // A flat list of flags, one case each; splitting it would only hide some of them.
+    // swiftlint:disable:next cyclomatic_complexity
     init(arguments: [String]) {
         var iterator = arguments.dropFirst().makeIterator()
         while let argument = iterator.next() {
@@ -278,13 +280,21 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
     /// A made-up week: a hot afternoon today, a quiet day, a day without readings, and one that ran hot.
     private static func sampleTemperatures(now: Date) -> TemperatureOverview {
         let calendar = Calendar.current
-        let samples: [(daysAgo: Int, peak: Double, hour: Int, minute: Int, warm: Double, hot: Double)] = [
-            (0, 98.2, 14, 5, 26 * 60, 12 * 60),
-            (1, 91.4, 16, 40, 4 * 60, 0),
-            (2, 72.8, 11, 15, 0, 0),
-            (4, 101.6, 15, 22, 71 * 60, 38 * 60),
-            (5, 84.0, 9, 3, 0, 0),
-            (6, 96.1, 20, 48, 9 * 60, 40),
+        struct Sample {
+            var daysAgo: Int
+            var peak: Double
+            var hour: Int
+            var minute: Int
+            var warm: Double
+            var hot: Double
+        }
+        let samples = [
+            Sample(daysAgo: 0, peak: 98.2, hour: 14, minute: 5, warm: 26 * 60, hot: 12 * 60),
+            Sample(daysAgo: 1, peak: 91.4, hour: 16, minute: 40, warm: 4 * 60, hot: 0),
+            Sample(daysAgo: 2, peak: 72.8, hour: 11, minute: 15, warm: 0, hot: 0),
+            Sample(daysAgo: 4, peak: 101.6, hour: 15, minute: 22, warm: 71 * 60, hot: 38 * 60),
+            Sample(daysAgo: 5, peak: 84.0, hour: 9, minute: 3, warm: 0, hot: 0),
+            Sample(daysAgo: 6, peak: 96.1, hour: 20, minute: 48, warm: 9 * 60, hot: 40),
         ]
         let days = samples.compactMap { sample -> TemperatureDay? in
             guard let date = calendar.date(byAdding: .day, value: -sample.daysAgo, to: now),
@@ -334,12 +344,39 @@ final class DemoDelegate: NSObject, NSApplicationDelegate {
         let now = Date()
         let low = self.options.low
         let weeklyOnlyClaude = self.options.weeklyOnlyClaude
-        let samples: [(id: String, name: String, color: NSColor, session: Double, weekly: Double)] = [
+        struct Sample {
+            var id: String
+            var name: String
+            var color: NSColor
+            var session: Double
+            var weekly: Double
+        }
+        let samples = [
             // Provider-specific by design: sample data for the layout demo.
-            ("codex", "Codex", NSColor(srgbRed: 73 / 255, green: 163 / 255, blue: 176 / 255, alpha: 1), 82, 41),
-            ("claude", "Claude", NSColor(srgbRed: 204 / 255, green: 124 / 255, blue: 94 / 255, alpha: 1), 97, 61),
-            ("gemini", "Gemini", NSColor(srgbRed: 171 / 255, green: 135 / 255, blue: 234 / 255, alpha: 1), 64, 88),
-            ("cursor", "Cursor", NSColor(srgbRed: 0, green: 191 / 255, blue: 165 / 255, alpha: 1), 100, 73),
+            Sample(
+                id: "codex",
+                name: "Codex",
+                color: NSColor(srgbRed: 73 / 255, green: 163 / 255, blue: 176 / 255, alpha: 1),
+                session: 82,
+                weekly: 41),
+            Sample(
+                id: "claude",
+                name: "Claude",
+                color: NSColor(srgbRed: 204 / 255, green: 124 / 255, blue: 94 / 255, alpha: 1),
+                session: 97,
+                weekly: 61),
+            Sample(
+                id: "gemini",
+                name: "Gemini",
+                color: NSColor(srgbRed: 171 / 255, green: 135 / 255, blue: 234 / 255, alpha: 1),
+                session: 64,
+                weekly: 88),
+            Sample(
+                id: "cursor",
+                name: "Cursor",
+                color: NSColor(srgbRed: 0, green: 191 / 255, blue: 165 / 255, alpha: 1),
+                session: 100,
+                weekly: 73),
         ]
         let providers = samples.prefix(max(0, self.options.providerCount)).enumerated().map { index, sample in
             let reproducesCodex = weeklyOnlyClaude && sample.id == "codex"
