@@ -261,15 +261,28 @@ final class TokenBarAgentsController {
     func receive(_ snapshot: OrcaAgentsSnapshot, peak: OrcaAgentsPeak) {
         guard self.isFeedRunning else { return }
         let orcaWasRunning = self.snapshot.map { Self.isOrcaRunning($0.status) } ?? false
+        let shown = self.summary.map(Self.withoutHiddenAge)
         self.snapshot = snapshot
         self.peak = peak
         self.reading = (self.feed as? OrcaAgentReadingProviding)?.reading ?? .none
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
-        self.onChange()
+        // Orca is read every few seconds and mostly says the same: redrawing the panel for that is wasted work.
+        if self.summary.map(Self.withoutHiddenAge) != shown {
+            self.onChange()
+        }
         if orcaWasRunning, !Self.isOrcaRunning(snapshot.status) {
             self.orcaQuit()
         }
+    }
+
+    /// `summary` without the reading's time where the panel does not show it: a fresh, complete answer. Every other
+    /// state shows how old its figures are.
+    private static func withoutHiddenAge(_ summary: DockAgentsSummary) -> DockAgentsSummary {
+        guard summary.status == .ready, !summary.isHeldOver else { return summary }
+        var summary = summary
+        summary.takenAt = .distantPast
+        return summary
     }
 
     private static func isOrcaRunning(_ status: OrcaFeedStatus) -> Bool {

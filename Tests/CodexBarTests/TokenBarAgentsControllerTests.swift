@@ -978,3 +978,47 @@ extension TokenBarAgentsControllerTests {
         #expect(resume?.isEnabled == true)
     }
 }
+
+// MARK: - Telling the panel
+
+extension TokenBarAgentsControllerTests {
+    @Test
+    func `an unchanged reading does not redraw the panel, and every visible change does`() {
+        let harness = Harness()
+        harness.controller.start()
+        /// How many times the panel was told about one more reading.
+        func changes(
+            _ agents: [OrcaAgent],
+            status: OrcaFeedStatus = .ready,
+            at seconds: TimeInterval,
+            peak: OrcaAgentsPeak = .none,
+            reading: OrcaAgentMonitor.Reading = .none) -> Int
+        {
+            let before = harness.changes
+            harness.feed.reading = reading
+            harness.feed.send(
+                OrcaAgentsSnapshot(status: status, agents: agents, takenAt: Self.now.addingTimeInterval(seconds)),
+                peak: peak)
+            return harness.changes - before
+        }
+        let working = Self.agent("w", .working)
+        let asking = Self.agent("q", .needsAnswer)
+        #expect(changes([working], at: 0) == 1)
+        // Only the reading's time moved, which a fresh answer does not show.
+        #expect(changes([working], at: 3) == 0)
+        #expect(changes([working, Self.agent("w2", .working)], at: 6) == 1)
+        #expect(changes([working, asking], at: 9) == 1)
+        let peak = OrcaAgentsPeak(count: 4, at: Self.now)
+        #expect(changes([working, asking], at: 12, peak: peak) == 1)
+        #expect(changes([working, asking], at: 15, peak: peak) == 0)
+        let partial = OrcaAgentMonitor.Reading(source: .socket, lastSuccessAt: nil, gap: .agents, isHeldOver: false)
+        #expect(changes([working, asking], at: 18, peak: peak, reading: partial) == 1)
+        // Held over: the panel says how old the list is, so a new date matters.
+        let heldOver = OrcaAgentMonitor.Reading(source: .cli, lastSuccessAt: nil, isHeldOver: true)
+        #expect(changes([working, asking], at: 21, peak: peak, reading: heldOver) == 1)
+        #expect(changes([working, asking], at: 21, peak: peak, reading: heldOver) == 0)
+        #expect(changes([working, asking], at: 81, peak: peak, reading: heldOver) == 1)
+        #expect(changes([], status: .unreachable, at: 90, peak: peak) == 1)
+        #expect(changes([], status: .unreachable, at: 93, peak: peak) == 1)
+    }
+}
