@@ -39,7 +39,8 @@ every other provider stay off until you turn them on in Settings → Providers. 
 what they print; those tools then talk to Anthropic and OpenAI themselves, under their own terms and privacy
 policies. If you turn on Antigravity, it does the same with your own `agy` command, which talks to Google. The same applies to other tools you point it at, such as `cswap` or `tcr` for Claude accounts, and to hooks
 you set up: a hook runs the command you chose and passes it your usage figures; what that command does with them is
-up to you.
+up to you. All these tools, and your shell's startup files, which it runs to find them, share the macOS permissions you
+give Best Dock Energy, such as Accessibility.
 
 **Optional sign-in sources.** If you choose a source that reads a saved sign-in (Claude Code's or Codex's), or turn
 on a provider that does (Gemini), or use browser cookies, Best Dock Energy reads that sign-in on your Mac and
