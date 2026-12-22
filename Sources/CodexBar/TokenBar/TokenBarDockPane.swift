@@ -542,6 +542,13 @@ private struct TokenBarOrcaAgentsSection: View {
             }
             .tokenBarAccessibilityName(L("dock_orca_highlight_title"), help: L("dock_orca_highlight_subtitle"))
             .disabled(!self.model.showsOrcaAgents)
+            Toggle(isOn: self.$model.notifiesLongOrcaWaits) {
+                SettingsRowLabel(
+                    L("dock_orca_wait_alert_title"),
+                    subtitle: L("dock_orca_wait_alert_subtitle"))
+            }
+            .tokenBarAccessibilityName(L("dock_orca_wait_alert_title"), help: L("dock_orca_wait_alert_subtitle"))
+            .disabled(!self.model.showsOrcaAgents)
             if !self.isOrcaInstalled {
                 Label(L("dock_orca_not_installed"), systemImage: "info.circle")
                     .foregroundStyle(.secondary)

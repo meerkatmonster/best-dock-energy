@@ -3320,3 +3320,8 @@
 "dock_agents_menu_busiest_none" = "Không có dữ liệu";
 "dock_agents_menu_busiest_note" = "Được tính khi Best Dock Energy đang chạy.";
 "dock_agents_menu_usage" = "Dùng máy Mac này nhiều nhất";
+"dock_agents_wait_title" = "Một tác tử đang chờ bạn";
+"dock_agents_wait_body" = "%1$@. Đã chờ %2$@.";
+"dock_agents_wait_longest" = "Lâu nhất đã chờ %@.";
+"dock_orca_wait_alert_title" = "Báo cho tôi khi một tác tử đã chờ 5 phút";
+"dock_orca_wait_alert_subtitle" = "Một thông báo cho mỗi câu hỏi hoặc yêu cầu phê duyệt, không kèm tên không gian làm việc. Không thông báo khi các tác tử đang tạm dừng.";

@@ -3316,3 +3316,8 @@
 "dock_agents_menu_busiest_none" = "Niets vastgelegd";
 "dock_agents_menu_busiest_note" = "Geteld terwijl Best Dock Energy draait.";
 "dock_agents_menu_usage" = "Gebruiken deze Mac het meest";
+"dock_agents_wait_title" = "Een agent wacht op je";
+"dock_agents_wait_body" = "%1$@. Wacht al %2$@.";
+"dock_agents_wait_longest" = "De langste wacht al %@.";
+"dock_orca_wait_alert_title" = "Meld het als een agent 5 minuten heeft gewacht";
+"dock_orca_wait_alert_subtitle" = "Eén melding per vraag of goedkeuring, zonder namen van werkruimten. Geen meldingen terwijl agents gepauzeerd zijn.";

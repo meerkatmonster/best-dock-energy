@@ -3323,3 +3323,8 @@
 "dock_agents_menu_busiest_none" = "چیزی ثبت نشده";
 "dock_agents_menu_busiest_note" = "تا وقتی Best Dock Energy اجرا می‌شود شمرده می‌شود.";
 "dock_agents_menu_usage" = "بیشترین استفاده از این Mac";
+"dock_agents_wait_title" = "یک عامل منتظر شماست";
+"dock_agents_wait_body" = "%1$@. %2$@ در انتظار.";
+"dock_agents_wait_longest" = "طولانی‌ترین انتظار %@ است.";
+"dock_orca_wait_alert_title" = "وقتی عاملی ۵ دقیقه منتظر ماند خبرم کن";
+"dock_orca_wait_alert_subtitle" = "یک اعلان برای هر پرسش یا تأیید، بدون نام فضای کاری. هنگام توقف عامل‌ها اعلانی نمی‌آید.";

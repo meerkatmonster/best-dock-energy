@@ -3323,3 +3323,8 @@
 "dock_agents_menu_busiest_none" = "Brak zapisów";
 "dock_agents_menu_busiest_note" = "Liczone, gdy Best Dock Energy działa.";
 "dock_agents_menu_usage" = "Najbardziej obciążają tego Maca";
+"dock_agents_wait_title" = "Agent czeka na Ciebie";
+"dock_agents_wait_body" = "%1$@. Czeka od %2$@.";
+"dock_agents_wait_longest" = "Najdłuższe oczekiwanie: %@.";
+"dock_orca_wait_alert_title" = "Powiadom, gdy agent czeka 5 minut";
+"dock_orca_wait_alert_subtitle" = "Jedno powiadomienie na pytanie lub prośbę o zgodę, bez nazw obszarów roboczych. Brak powiadomień, gdy agenci są wstrzymani.";

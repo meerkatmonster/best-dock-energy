@@ -3324,3 +3324,8 @@
 "dock_agents_menu_busiest_none" = "Nothing recorded";
 "dock_agents_menu_busiest_note" = "Counted while Best Dock Energy runs.";
 "dock_agents_menu_usage" = "Using This Mac Most";
+"dock_agents_wait_title" = "An agent is waiting for you";
+"dock_agents_wait_body" = "%1$@. Waiting %2$@.";
+"dock_agents_wait_longest" = "The longest has waited %@.";
+"dock_orca_wait_alert_title" = "Notify me when an agent has waited 5 minutes";
+"dock_orca_wait_alert_subtitle" = "One notification per question or approval, without workspace names. None while agents are paused.";

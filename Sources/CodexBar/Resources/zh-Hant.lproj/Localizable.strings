@@ -3297,3 +3297,8 @@
 "dock_agents_menu_busiest_none" = "沒有記錄";
 "dock_agents_menu_busiest_note" = "在 Best Dock Energy 執行時計算。";
 "dock_agents_menu_usage" = "使用這台 Mac 最多";
+"dock_agents_wait_title" = "有代理程式在等你";
+"dock_agents_wait_body" = "%1$@。已等待 %2$@。";
+"dock_agents_wait_longest" = "等待最久的已等了 %@。";
+"dock_orca_wait_alert_title" = "代理程式等待 5 分鐘時通知我";
+"dock_orca_wait_alert_subtitle" = "每個問題或核准要求只通知一次，不含工作區名稱。代理程式暫停期間不通知。";

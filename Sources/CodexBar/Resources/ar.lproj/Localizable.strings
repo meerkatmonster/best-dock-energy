@@ -3323,3 +3323,8 @@
 "dock_agents_menu_busiest_none" = "لا شيء مسجّل";
 "dock_agents_menu_busiest_note" = "يُحسب أثناء عمل Best Dock Energy.";
 "dock_agents_menu_usage" = "الأكثر استخدامًا لهذا الـ Mac";
+"dock_agents_wait_title" = "وكيل ينتظرك";
+"dock_agents_wait_body" = "%1$@. ينتظر منذ %2$@.";
+"dock_agents_wait_longest" = "أطولها ينتظر منذ %@.";
+"dock_orca_wait_alert_title" = "أشعرني عندما ينتظر وكيل 5 دقائق";
+"dock_orca_wait_alert_subtitle" = "إشعار واحد لكل سؤال أو طلب موافقة، دون أسماء مساحات العمل. لا إشعارات أثناء إيقاف الوكلاء مؤقتًا.";

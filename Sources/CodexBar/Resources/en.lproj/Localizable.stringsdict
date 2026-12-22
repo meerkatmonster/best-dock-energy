@@ -317,5 +317,21 @@
       <string>%d more providers in the usage menu</string>
     </dict>
   </dict>
+  <key>dock_agents_wait_count_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>%d agent is waiting for you</string>
+      <key>other</key>
+      <string>%d agents are waiting for you</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

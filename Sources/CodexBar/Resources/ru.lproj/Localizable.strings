@@ -3320,3 +3320,8 @@
 "dock_agents_menu_busiest_none" = "Нет записей";
 "dock_agents_menu_busiest_note" = "Считается, пока работает Best Dock Energy.";
 "dock_agents_menu_usage" = "Больше всего нагружают этот Mac";
+"dock_agents_wait_title" = "Агент ждёт вас";
+"dock_agents_wait_body" = "%1$@. Ждёт %2$@.";
+"dock_agents_wait_longest" = "Дольше всех ждут %@.";
+"dock_orca_wait_alert_title" = "Уведомлять, когда агент ждёт 5 минут";
+"dock_orca_wait_alert_subtitle" = "Одно уведомление на каждый вопрос или запрос разрешения, без названий рабочих пространств. Пока агенты на паузе, уведомлений нет.";

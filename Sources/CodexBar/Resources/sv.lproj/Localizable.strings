@@ -3318,3 +3318,8 @@
 "dock_agents_menu_busiest_none" = "Inget registrerat";
 "dock_agents_menu_busiest_note" = "Räknas medan Best Dock Energy körs.";
 "dock_agents_menu_usage" = "Använder den här Mac-datorn mest";
+"dock_agents_wait_title" = "En agent väntar på dig";
+"dock_agents_wait_body" = "%1$@. Har väntat %2$@.";
+"dock_agents_wait_longest" = "Den som väntat längst har väntat %@.";
+"dock_orca_wait_alert_title" = "Meddela mig när en agent har väntat i 5 minuter";
+"dock_orca_wait_alert_subtitle" = "En notis per fråga eller godkännande, utan namn på arbetsytor. Inga medan agenter är pausade.";

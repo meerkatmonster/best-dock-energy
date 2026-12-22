@@ -3322,3 +3322,8 @@
 "dock_agents_menu_busiest_none" = "Kayıt yok";
 "dock_agents_menu_busiest_note" = "Best Dock Energy çalışırken sayılır.";
 "dock_agents_menu_usage" = "Bu Mac’i En Çok Kullananlar";
+"dock_agents_wait_title" = "Bir ajan seni bekliyor";
+"dock_agents_wait_body" = "%1$@. %2$@ bekliyor.";
+"dock_agents_wait_longest" = "En uzun bekleyen: %@.";
+"dock_orca_wait_alert_title" = "Bir ajan 5 dakika beklediğinde bildir";
+"dock_orca_wait_alert_subtitle" = "Her soru veya onay için tek bildirim, çalışma alanı adı olmadan. Ajanlar duraklatılmışken bildirim gelmez.";

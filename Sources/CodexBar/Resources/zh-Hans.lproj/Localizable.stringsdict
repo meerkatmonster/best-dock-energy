@@ -283,5 +283,19 @@
       <string>用量菜单中还有 %d 个提供商</string>
     </dict>
   </dict>
+  <key>dock_agents_wait_count_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>other</key>
+      <string>%d 个代理在等你</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

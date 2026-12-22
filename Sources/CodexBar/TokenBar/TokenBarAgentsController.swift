@@ -65,6 +65,8 @@ extension OrcaAgentMonitor: OrcaAgentHistoryProviding {}
 struct TokenBarAgentsSettings: Equatable {
     var showsAgents: Bool
     var includesEnded: Bool
+    /// Notify when an agent has waited for the user for five minutes.
+    var notifiesLongWaits = false
 }
 
 // MARK: - Controller
@@ -94,6 +96,9 @@ final class TokenBarAgentsController {
     private let askAfterQuitProblem: @MainActor (QuitProblem) -> Bool
     /// Says that the crash helper died while paused and could not be replaced. True when the user chose to resume.
     private let askAboutLostHelper: @MainActor () -> Bool
+    /// Posts a notification: the alert, whether it still holds just before delivery, and what became of it.
+    private let postWaitAlert: WaitAlertPoster
+    private var waitAlerts = OrcaWaitAlerts()
     /// Runs work after menus close: the run loop in the app, a task in tests.
     private let scheduleAfterMenus: @MainActor (@escaping @MainActor () -> Void) -> Void
 
@@ -168,7 +173,8 @@ final class TokenBarAgentsController {
         scheduleAfterMenus: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = TokenBarAgentsController
             .performOnRunLoop,
         showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert,
-        askAboutLostHelper: @escaping @MainActor () -> Bool = TokenBarAgentsController.runLostHelperAlert)
+        askAboutLostHelper: @escaping @MainActor () -> Bool = TokenBarAgentsController.runLostHelperAlert,
+        postWaitAlert: @escaping WaitAlertPoster = TokenBarAgentsController.postWaitNotification)
     {
         self.feed = feed
         self.engine = engine
@@ -176,6 +182,7 @@ final class TokenBarAgentsController {
         self.canPause = canPause
         self.showPauseError = showPauseError
         self.askAboutLostHelper = askAboutLostHelper
+        self.postWaitAlert = postWaitAlert
         self.orca = orca
         self.panel = panel
         self.settings = settings
@@ -282,12 +289,44 @@ final class TokenBarAgentsController {
         self.reading = (self.feed as? OrcaAgentReadingProviding)?.reading ?? .none
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
+        self.checkLongWaits()
         // Orca is read every few seconds and mostly says the same: redrawing the panel for that is wasted work.
         if self.summary.map(Self.withoutHiddenAge) != shown {
             self.onChange()
         }
         if orcaWasRunning, !Self.isOrcaRunning(snapshot.status) {
             self.orcaQuit()
+        }
+    }
+
+    typealias WaitAlertPoster = @MainActor (
+        _ alert: OrcaWaitAlerts.Alert,
+        _ isCurrent: @escaping @MainActor () -> Bool) -> Void
+
+    private var notifiesLongWaits: Bool {
+        let settings = self.settings()
+        return settings.notifiesLongWaits && settings.showsAgents && self.isFeedRunning
+    }
+
+    /// Notifies when agents have waited for the user long enough. A paused agent cannot be answered, so nothing is
+    /// said until agents run again.
+    private func checkLongWaits() {
+        guard self.notifiesLongWaits else {
+            self.waitAlerts = OrcaWaitAlerts()
+            return
+        }
+        guard self.pauseState == .running, let snapshot = self.snapshot,
+              let alert = self.waitAlerts.alert(
+                  for: snapshot,
+                  isComplete: self.reading.gap == nil,
+                  isHeldOver: self.reading.isHeldOver)
+        else { return }
+        self.postWaitAlert(alert) { [weak self] in
+            guard let self else { return false }
+            if self.notifiesLongWaits, self.pauseState == .running, self.waitAlerts.isCurrent(alert) { return true }
+            // Answered meanwhile. Any others in the same alert still wait, and get one of their own.
+            self.waitAlerts.withdraw(alert)
+            return false
         }
     }
 
@@ -1011,6 +1050,17 @@ final class TokenBarAgentsController {
         alert.addButton(withTitle: DockAgentsText.string("dock_agents_menu_resume_all"))
         NSApp.activate()
         return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    static func postWaitNotification(
+        _ alert: OrcaWaitAlerts.Alert,
+        isCurrent: @escaping @MainActor () -> Bool)
+    {
+        AppNotifications.shared.post(
+            idPrefix: "orca-agent-waiting",
+            title: alert.title,
+            body: alert.body,
+            isCurrent: isCurrent)
     }
 
     static func performOnRunLoop(_ action: @escaping @MainActor () -> Void) {

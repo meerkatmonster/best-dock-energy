@@ -3287,3 +3287,8 @@
 "dock_agents_menu_busiest_none" = "기록 없음";
 "dock_agents_menu_busiest_note" = "Best Dock Energy가 실행 중일 때 셉니다.";
 "dock_agents_menu_usage" = "이 Mac을 가장 많이 사용 중";
+"dock_agents_wait_title" = "에이전트가 기다리고 있습니다";
+"dock_agents_wait_body" = "%1$@. %2$@째 대기 중.";
+"dock_agents_wait_longest" = "가장 오래 기다린 시간은 %@입니다.";
+"dock_orca_wait_alert_title" = "에이전트가 5분 동안 기다리면 알림";
+"dock_orca_wait_alert_subtitle" = "질문이나 승인마다 한 번만 알리며 작업 공간 이름은 표시하지 않습니다. 에이전트가 일시 정지된 동안에는 알리지 않습니다.";

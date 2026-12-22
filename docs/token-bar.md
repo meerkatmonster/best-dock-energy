@@ -994,9 +994,10 @@ reads or writes the history file. Tests: `Scripts/tokenbar_dock_test.sh --filter
 
 When Orca (`com.stablyai.orca`) is installed, the usage panel gains an AGENTS section: how many of Orca's Claude
 Code and Codex agents are active now, today's peak, and which ones need you. **Settings → Dock → Orca Agents** has
-three switches: **Show Orca agents** (on by default when Orca is installed; saved only once you change it, so
-installing Orca later turns it on), **Include failed and stopped agents** (on by default) and **Highlight the panel
-when agents need you** (on by default; see "The attention highlight" below). The section, its hover previews,
+these switches: **Show Orca agents** (on by default when Orca is installed; saved only once you change it, so
+installing Orca later turns it on), **Include failed and stopped agents** (on by default), **Highlight the panel
+when agents need you** (on by default; see "The attention highlight" below) and **Notify me when an agent has waited 5
+minutes** (off by default; see "Notifying about a long wait"). The section, its hover previews,
 VoiceOver text and both menus follow the app's language.
 
 ### What the section shows
@@ -1092,6 +1093,17 @@ regular file owned by you or root, and is writable by nobody else; the feed's fa
 off the main thread from `/`, with a fixed argument list, no shell, a 10-second limit and a fixed environment (`PATH`
 set to the system folders, plus `HOME`, `USER`, `LOGNAME`, `TMPDIR` and `LANG`), so no `ORCA_*`, `NODE_OPTIONS` or
 shell setting from wherever Best Dock Energy was started can redirect it. Orca is brought forward afterwards.
+
+### Notifying about a long wait
+
+With **Notify me when an agent has waited 5 minutes** on, Best Dock Energy posts one notification per agent and wait,
+keyed by the agent and when the wait began (`Sources/TokenBarDock/OrcaWaitAlerts.swift`). Agents that become due
+together share one. It names the kind of agent and what it wants, never the workspace, because Orca can derive that
+name from a prompt and notifications show on the lock screen. When Orca does not say when a wait began, it counts from
+the first reading that showed it. Held-over readings and paused agents are never announced, and a notification whose
+agent was answered before delivery is dropped. Polling stops while the display sleeps or the screen is locked, so an
+agent that crosses the limit then is announced once you are back; this does not reach you when you are away. Orca can
+send notifications of its own, so the two may overlap.
 
 ### Pause All Agents
 

@@ -461,5 +461,29 @@
       <string>%d مزوّد آخر في قائمة الاستخدام</string>
     </dict>
   </dict>
+  <key>dock_agents_wait_count_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>zero</key>
+      <string>لا وكلاء ينتظرونك (%d)</string>
+      <key>one</key>
+      <string>وكيل واحد ينتظرك (%d)</string>
+      <key>two</key>
+      <string>وكيلان ينتظرانك (%d)</string>
+      <key>few</key>
+      <string>%d وكلاء ينتظرونك</string>
+      <key>many</key>
+      <string>%d وكيلًا ينتظرونك</string>
+      <key>other</key>
+      <string>%d وكيل ينتظرونك</string>
+    </dict>
+  </dict>
 </dict>
 </plist>

@@ -3318,3 +3318,8 @@
 "dock_agents_menu_busiest_none" = "Nada registrado";
 "dock_agents_menu_busiest_note" = "Se cuenta mientras Best Dock Energy está abierto.";
 "dock_agents_menu_usage" = "Los que más usan este Mac";
+"dock_agents_wait_title" = "Un agente te está esperando";
+"dock_agents_wait_body" = "%1$@. Esperando %2$@.";
+"dock_agents_wait_longest" = "El que más espera lleva %@.";
+"dock_orca_wait_alert_title" = "Avisarme cuando un agente haya esperado 5 minutos";
+"dock_orca_wait_alert_subtitle" = "Una notificación por pregunta o aprobación, sin nombres de espacios de trabajo. Ninguna mientras los agentes están en pausa.";

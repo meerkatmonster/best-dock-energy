@@ -3321,3 +3321,8 @@
 "dock_agents_menu_busiest_none" = "Tidak ada catatan";
 "dock_agents_menu_busiest_note" = "Dihitung selama Best Dock Energy berjalan.";
 "dock_agents_menu_usage" = "Paling Banyak Memakai Mac Ini";
+"dock_agents_wait_title" = "Sebuah agen menunggu Anda";
+"dock_agents_wait_body" = "%1$@. Menunggu %2$@.";
+"dock_agents_wait_longest" = "Yang terlama sudah menunggu %@.";
+"dock_orca_wait_alert_title" = "Beri tahu saya jika agen sudah menunggu 5 menit";
+"dock_orca_wait_alert_subtitle" = "Satu notifikasi per pertanyaan atau persetujuan, tanpa nama ruang kerja. Tidak ada selama agen dijeda.";

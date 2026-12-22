@@ -222,6 +222,7 @@ struct TokenBarAgentsControllerTests {
         var canPause = true
         var lostHelperAlerts = 0
         var resumesAfterLostHelper = false
+        var waitAlerts: [(alert: OrcaWaitAlerts.Alert, isCurrent: @MainActor () -> Bool)] = []
         let workspaces = OrcaWorkspaceDirectory()
         lazy var controller = TokenBarAgentsController(
             feed: self.feed,
@@ -249,7 +250,8 @@ struct TokenBarAgentsControllerTests {
             askAboutLostHelper: { [unowned self] in
                 self.lostHelperAlerts += 1
                 return self.resumesAfterLostHelper
-            })
+            },
+            postWaitAlert: { [unowned self] alert, isCurrent in self.waitAlerts.append((alert, isCurrent)) })
 
         init(engine: FakeEngine = FakeEngine()) {
             self.engine = engine
@@ -1144,6 +1146,86 @@ extension TokenBarAgentsControllerTests {
         #expect(changes([working, asking], at: 81, peak: peak, reading: heldOver) == 1)
         #expect(changes([], status: .unreachable, at: 90, peak: peak) == 1)
         #expect(changes([], status: .unreachable, at: 93, peak: peak) == 1)
+    }
+}
+
+// MARK: - Notifying about a long wait
+
+extension TokenBarAgentsControllerTests {
+    /// A reading this many seconds after `now`. `agent(_:_:)` has been in its state since two minutes before it.
+    private static func send(_ agents: [OrcaAgent], after seconds: TimeInterval, to harness: Harness) {
+        harness.feed.send(OrcaAgentsSnapshot(
+            status: .ready, agents: agents, takenAt: self.now.addingTimeInterval(seconds)))
+    }
+
+    @Test
+    func `a long wait is announced only when switched on, and only while the section shows`() {
+        let harness = Harness()
+        harness.controller.start()
+        let asking = Self.agent("q", .needsAnswer)
+        Self.send([asking], after: 600, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+
+        harness.settings.notifiesLongWaits = true
+        harness.settings.showsAgents = false
+        Self.send([asking], after: 603, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+
+        harness.settings.showsAgents = true
+        Self.send([asking], after: 606, to: harness)
+        Self.send([asking], after: 609, to: harness)
+        #expect(harness.waitAlerts.map(\.alert.body) == ["Codex asks a question. Waiting 12 min."])
+        #expect(harness.waitAlerts.first?.isCurrent() == true)
+    }
+
+    @Test
+    func `nothing is announced for held-over readings or while agents are paused`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 1)
+        let harness = Harness(engine: FakeEngine(state: paused))
+        harness.settings.notifiesLongWaits = true
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+        let asking = Self.agent("q", .needsAnswer)
+        Self.send([asking], after: 600, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+
+        harness.controller.resumeAll()
+        await Self.settle { harness.controller.pauseState == .running }
+        harness.feed.reading = OrcaAgentMonitor.Reading(source: .cli, lastSuccessAt: nil, isHeldOver: true)
+        Self.send([asking], after: 603, to: harness)
+        #expect(harness.waitAlerts.isEmpty)
+        harness.feed.reading = .none
+        Self.send([asking], after: 606, to: harness)
+        #expect(harness.waitAlerts.count == 1)
+    }
+
+    @Test
+    func `an answer before delivery drops the notification, and the rest are announced again`() {
+        let harness = Harness()
+        harness.settings.notifiesLongWaits = true
+        harness.controller.start()
+        let first = Self.agent("q1", .needsAnswer)
+        let second = Self.agent("q2", .needsApproval)
+        Self.send([first, second], after: 600, to: harness)
+        #expect(harness.waitAlerts.first?.alert.title == "2 agents are waiting for you")
+        Self.send([second], after: 603, to: harness)
+        #expect(harness.waitAlerts.first?.isCurrent() == false)
+        Self.send([second], after: 606, to: harness)
+        #expect(harness.waitAlerts.map(\.alert.waits.count) == [2, 1])
+        // Switched off before delivery.
+        harness.settings.notifiesLongWaits = false
+        #expect(harness.waitAlerts.last?.isCurrent() == false)
+    }
+
+    @Test
+    func `the wait notification is off until switched on, and the choice is saved`() throws {
+        let suite = "TokenBarAgentsControllerTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true })
+        #expect(!settings.notifiesLongOrcaWaits)
+        settings.notifiesLongOrcaWaits = true
+        #expect(TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { true }).notifiesLongOrcaWaits)
     }
 }
 

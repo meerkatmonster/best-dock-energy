@@ -3321,3 +3321,8 @@
 "dock_agents_menu_busiest_none" = "ไม่มีบันทึก";
 "dock_agents_menu_busiest_note" = "นับขณะที่ Best Dock Energy ทำงาน";
 "dock_agents_menu_usage" = "ใช้ Mac เครื่องนี้มากที่สุด";
+"dock_agents_wait_title" = "มีเอเจนต์กำลังรอคุณ";
+"dock_agents_wait_body" = "%1$@ รอมา %2$@";
+"dock_agents_wait_longest" = "ตัวที่รอนานที่สุดรอมา %@";
+"dock_orca_wait_alert_title" = "แจ้งเตือนเมื่อเอเจนต์รอครบ 5 นาที";
+"dock_orca_wait_alert_subtitle" = "แจ้งเตือนหนึ่งครั้งต่อคำถามหรือคำขออนุมัติ โดยไม่มีชื่อพื้นที่ทำงาน ไม่แจ้งเตือนขณะเอเจนต์หยุดชั่วคราว";
