@@ -256,6 +256,8 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Tests/CodexBarTests/TokenBarCredentialDefaultsTests.swift` | The credential defaults, in Best Dock Energy and upstream builds. |
 | `Tests/CodexBarTests/ClaudeOAuthDefaultsDomainResolutionTests.swift` | Which defaults domain each build reads Claude consent from. |
 | `Scripts/package_tokenbar.sh`, `Scripts/test_package_tokenbar.sh` | Packaging and signing, and its stubbed test. |
+| `.github/scripts/tokenbar-release.py`, `test_tokenbar_release.py` | Checking and publishing a release, and its tests against a fake GitHub. See "GitHub Releases". |
+| `.github/workflows/tokenbar-ci.yml`, `tokenbar-release.yml` | The fork's CI, and the manual release workflow. |
 | `Resources/TokenBar/AppIcon` | The app icon, "The Regular": `TokenBar.svg` (the source), `BestDockEnergy-1024.png` and `TokenBar.icns`. See "The icon" below. |
 | `Scripts/tokenbar_icon.sh`, `Scripts/tokenbar_icon.swift` | Regenerate the icon's PNG and `.icns`, `docs/token-bar-icon.png` and `docs/social-preview.png` from the SVG. |
 | `Scripts/tokenbar_dock_test.sh` | Runs the module's tests, with or without Xcode. |
@@ -830,19 +832,20 @@ same identity, notarized, stapled and assessed too. If Apple rejects a submissio
 
 ### GitHub Releases (Best Dock Energy only)
 
-For the first release, **keep Developer ID and notarization credentials on the signing Mac**. Leave the
-Actions signing secrets unset. The owner runs the following in a fresh full checkout of the reviewed, already
-pushed fork main commit, after the rename, with reviewed `docs/release-notes/1.0.0.md` committed. Use full Xcode,
-Rosetta, xcodegen, a local notarytool profile and GitHub CLI authenticated to github.com with release write
-access to this fork. Set `TOKENBAR_IDENTITY` to the local certificate fingerprint and `TOKENBAR_NOTARY_PROFILE`
+**Keep Developer ID and notarization credentials on the signing Mac** and leave the Actions signing secrets unset. The
+owner runs the following in a fresh full checkout of the reviewed, already pushed fork main commit, with reviewed
+`docs/release-notes/<version>.md` committed and `tokenbar-ci.yml` green for that commit. Use full Xcode, Rosetta, a local
+notarytool profile and GitHub CLI authenticated to github.com with release write access to this fork. Set
+`TOKENBAR_VERSION` to the version, `TOKENBAR_IDENTITY` to the local certificate fingerprint and `TOKENBAR_NOTARY_PROFILE`
 to the existing local profile name in the shell. Never put credentials in the notes.
 
 ```bash
 (
   set -eu
+  : "${TOKENBAR_VERSION:?set the version to release}"
   : "${TOKENBAR_IDENTITY:?set the local Developer ID fingerprint}"
   : "${TOKENBAR_NOTARY_PROFILE:?set the local notarytool profile name}"
-  export TOKENBAR_IDENTITY TOKENBAR_NOTARY_PROFILE TOKENBAR_VERSION=1.0.0
+  export TOKENBAR_IDENTITY TOKENBAR_NOTARY_PROFILE TOKENBAR_VERSION
   unset TOKENBAR_SKIP_BUILD TOKENBAR_INPUT_APP TOKENBAR_BUILD TOKENBAR_TIMESTAMP
   test -z "$(git status --porcelain --untracked-files=all)"
   test "$(git rev-parse HEAD)" = "$(gh api repos/meerkatmonster/best-dock-energy/git/ref/heads/main --jq .object.sha)"
@@ -856,27 +859,89 @@ Stop on any failure. Test the resulting downloads on a clean Mac. From that same
 to **publish publicly**, run this separate command (no dry run).
 
 ```bash
-TOKENBAR_VERSION=1.0.0 python3 .github/scripts/tokenbar-release.py local-publish
+TOKENBAR_VERSION=<version> python3 .github/scripts/tokenbar-release.py local-publish
 ```
 
-This checks the clean checkout against pushed main, verifies the universal app in both downloads (including
-commit, version, build, signatures, stapling and notices), and stages only those downloads, notices,
-`SOURCE.json`, the reviewed notes and `SHA256SUMS.txt`. It creates a draft `bde-v1.0.0` targeting the full
-commit SHA with the reviewed notes as its body. It downloads every upload, verifies checksums and byte equality,
-then checks main, draft target and tag availability again before publishing as latest. Avoid concurrent writers.
-If interrupted, inspect the draft, tag and release before any retry. Existing releases and tags block publication.
+This checks the clean checkout against pushed main and requires the newest `tokenbar-ci.yml` push run for that exact
+commit to be green; `TOKENBAR_PUBLISH_WITHOUT_CI=1` publishes without that check and says so. It verifies the universal
+app in both downloads: commit, version, build, stapling, notices, and that the app, its three helpers and the disk image
+are signed by team `QL335LQ4J8`, the first four with the Hardened Runtime and exactly the entitlements listed under "Team
+ID and the Hardened Runtime". It stages only those downloads, notices, `SOURCE.json`, the reviewed notes and
+`SHA256SUMS.txt`, and creates a draft `bde-v<version>` targeting the full commit SHA with the reviewed notes as its body.
+It uploads one file at a time, small ones first and the checksums last, downloads every upload, verifies checksums and
+byte equality, then checks main, draft target and tag availability again before publishing as latest. Avoid concurrent
+writers.
+
+**If it is interrupted, run the same command again.** Each transfer has a time limit and is tried again after 5, 15, 45
+and 120 seconds. A later run goes on with its own draft: files already there with the right size and digest are kept, and
+half uploads are deleted and sent again. The two downloads of the first attempt are kept in `dist/release-<version>/`, so
+packaging again in between changes nothing. `main` may have moved on by then, if it still contains the release commit
+and that commit is checked out. The command stops, and changes nothing, at a draft for another commit or with other
+notes, title or files, at a tag without its release, and at a public release whose files differ. When the same files are
+already public it prints the address and succeeds. Nothing is changed after publication, so it also works when the
+repository uses immutable releases.
+
 After publication verify the tag SHA and download from <https://github.com/meerkatmonster/best-dock-energy/releases/latest>
 into an empty directory and run `shasum -a 256 -c SHA256SUMS.txt` there.
 
 Upstream workflow hooks in `.github/workflows/release.yml` guard validation, availability and publication for
 `steipete/CodexBar` only. The build jobs depend on successful validation. The same repository guard keeps
 `upstream-monitor.yml` from opening fork issues. Never use upstream's `v*` namespace. Neither a Best Dock Energy tag nor
-a release event dispatches any workflow here. There is no Best Dock Energy appcast, Homebrew or npm publication.
+a release event dispatches any workflow here. There is no Homebrew or npm publication, and no appcast until "Signed
+updates" is set up.
 
-The separate `tokenbar-release.yml` is manual and restricted to fork main. It requires signing secrets and an
-ephemeral Xcode 27 runner and checks for successful push CI on the exact commit before publishing. It uses the same
-committed `docs/release-notes/<version>.md` as the release body (its preflight fails without it). Leave it
-unconfigured for local releases. The local command does not require an Actions run.
+The separate `tokenbar-release.yml` is manual and restricted to fork main. It requires signing secrets
+(`TOKENBAR_SIGNING_IDENTITY`, the certificate's name, is one of them, so that logs mask it) and an
+ephemeral Xcode 27 runner and checks for successful `tokenbar-ci.yml` push CI on the exact commit before publishing. It
+uses the same committed `docs/release-notes/<version>.md` as the release body (its preflight fails without it). Leave it
+unconfigured for local releases.
+
+### Continuous integration
+
+`.github/workflows/tokenbar-ci.yml` runs on pushes to `main` and on pull requests, only in this repository, with
+read-only permission and no secrets: the release script's tests, the packaging test, the locale and formatting checks,
+the Dock tests, a build of the app, and the app's `TokenBar*` test suites. A newer push cancels the older run, so a commit
+that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
+so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
+
+### Signed updates
+
+**Not in use.** Best Dock Energy has no update feed, and a normal package contains none: Sparkle never starts and the app
+makes no request. The parts for a feed of our own are in place, and only packaging with both variables below turns them on.
+
+What changes in such a build: on its second launch Sparkle asks whether to check for updates automatically, and until the
+user agrees nothing is checked or installed (packaging leaves `SUEnableAutomaticChecks` out of Info.plist, and
+`TokenBarUpdates` keeps the app from answering for the user). About shows the two switches, off, and **Check for
+Updates…**, which works at once. No beta channel is shown or accepted. The feed itself must be signed, not only the
+download. Checking tells GitHub the Mac's IP address, so before the first such release change the statements that say
+there are no update checks: `PRIVACY.md`, the README's update paragraph and the release notes.
+
+**Set up once, by the owner, on the signing Mac.** No script here creates, exports or prints the private key.
+
+1. Build once, so that Sparkle's tools are in `.build/artifacts/sparkle/Sparkle/bin`.
+2. `generate_keys --account best-dock-energy` creates the key in the login keychain and prints the public half.
+   `generate_keys --account best-dock-energy -p` prints the public half again.
+3. Back the key up: `generate_keys --account best-dock-energy -x <file>` writes the private key to a file. Put it on
+   offline, encrypted storage, delete the copy on the Mac, and never commit it or give it to GitHub. **If the key is lost,
+   installed copies can no longer update**; people must download a new version by hand. If it leaks, whoever has it can
+   sign an update.
+
+**For every release after that**, set these for both the packaging and the publishing command:
+
+```bash
+export TOKENBAR_FEED_URL=https://github.com/meerkatmonster/best-dock-energy/releases/latest/download/appcast.xml
+export TOKENBAR_FEED_PUBLIC_KEY=<public half>
+```
+
+Packaging refuses one without the other, an address that is not https, and CodexBar's feed or key. Publishing checks that
+the app contains exactly these values and that the keychain's key is the one built in, then signs the zip and an
+`appcast.xml` for this version with Sparkle's `sign_update` (macOS may ask to allow it to use the key) and attaches the
+feed to the release. `TOKENBAR_SPARKLE_ACCOUNT` names another keychain account and `TOKENBAR_SPARKLE_BIN` another folder
+with the tools. Once a public version has the feed, a release published without the variables has no `appcast.xml`, and
+installed copies then report a failed check. `tokenbar-release.yml` does not pass them: publish these releases locally.
+
+Before relying on it, test one real update from a published version to the next on a spare Mac, once with Orca agents
+paused: the app must resume them, or offer to, before it is replaced. That has not been tried.
 
 ### Version and build number
 

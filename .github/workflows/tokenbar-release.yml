@@ -1,7 +1,8 @@
 name: Best Dock Energy Release
 run-name: Best Dock Energy ${{ inputs.version }}${{ inputs.publish && ' (publish)' || ' (dry run)' }}
 
-# Deliberately independent of CodexBar's tags, Sparkle feed, signing key and Homebrew tap.
+# Deliberately independent of CodexBar's tags, Sparkle feed, signing key and Homebrew tap. A release with our own
+# update feed is signed and published from the owner's Mac only: its key is never given to GitHub.
 on:
   workflow_dispatch:
     inputs:
@@ -134,7 +135,8 @@ jobs:
     needs: [preflight, package]
     if: github.repository == 'meerkatmonster/best-dock-energy' && inputs.publish
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Uploads are tried again after an interruption; re-running this job goes on with the same draft and files.
+    timeout-minutes: 60
     permissions:
       contents: write
     env:
