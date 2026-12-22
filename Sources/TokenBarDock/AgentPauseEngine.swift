@@ -36,7 +36,7 @@ import TokenBarPauseKit
 //
 // macOS cannot signal by process identity, only by pid. See `GuardedSignal` for how small the remaining window is.
 
-public enum AgentPauseError: Error, Equatable, LocalizedError {
+public enum AgentPauseError: Error, Equatable, LocalizedError, CaseIterable {
     case alreadyPaused
     case nothingToPause
     case journalUnavailable
@@ -45,17 +45,33 @@ public enum AgentPauseError: Error, Equatable, LocalizedError {
     /// Another Token Bar or the crash helper is changing the pause right now.
     case busy
 
+    /// In the app's language (`DockAgentsText`).
     public var errorDescription: String? {
+        DockAgentsText.message(for: self)
+    }
+}
+
+/// Why a pause or resume the engine ran did not finish. A `.failed` state carries the English text;
+/// `DockAgentsText.localized(_:)` translates it, and every case has its string key here.
+enum AgentPauseFailure: String, CaseIterable {
+    case nonePaused = "No agents could be paused."
+    case partialPause = "Some agents could not be paused. Resume restarts the ones that were."
+    case partialResume = "Some agents could not be resumed. Choose Resume to try again."
+    case busyResume = "Best Dock Energy is still finishing a pause. Choose Resume again in a moment."
+    case unreadable = """
+    Best Dock Energy cannot read its record of paused agents, so it cannot tell which to resume. Restarting the Mac \
+    resumes them.
+    """
+    case unsafe = "Best Dock Energy cannot use its record of paused agents safely."
+
+    var stringKey: String {
         switch self {
-        case .alreadyPaused: "Agents are already paused. Resume them first."
-        case .nothingToPause: "No running agents were found to pause."
-        case .journalUnavailable:
-            "Best Dock Energy could not save its record of paused agents, so nothing was paused."
-        case .recoveryUnavailable:
-            "Best Dock Energy could not start its safety helper, so nothing was paused. "
-                + "Reinstalling Best Dock Energy may fix this."
-        case .busy:
-            "Best Dock Energy is still finishing a previous pause or resume. Try again in a moment."
+        case .nonePaused: "dock_agents_engine_none_paused"
+        case .partialPause: "dock_agents_engine_partial_pause"
+        case .partialResume: "dock_agents_engine_partial_resume"
+        case .busyResume: "dock_agents_engine_busy_resume"
+        case .unreadable: "dock_agents_engine_unreadable"
+        case .unsafe: "dock_agents_engine_unsafe"
         }
     }
 }
@@ -113,9 +129,6 @@ public actor AgentPauseEngine: AgentPausing {
     static let deadlineCheckInterval: TimeInterval = 15
     /// How long a stopped process may take to show as stopped before the pause reports incomplete coverage.
     static let stopAcknowledgementTimeout: TimeInterval = 0.3
-
-    static let unreadableMessage = "Best Dock Energy cannot read its record of paused agents, so it cannot tell "
-        + "which to resume. Restarting the Mac resumes them."
 
     // MARK: State
 
@@ -300,7 +313,7 @@ public actor AgentPauseEngine: AgentPausing {
         guard outcome.stopped > 0 else {
             self.store.clear()
             self.logger.error("Pause failed: no process could be stopped (\(outcome.failures) failures)")
-            self.setFailed("No agents could be paused.", journal: false)
+            self.setFailed(.nonePaused, journal: false)
             return self.state
         }
         journal.agentCount = outcome.frozenAgents
@@ -312,7 +325,7 @@ public actor AgentPauseEngine: AgentPausing {
         if outcome.isComplete {
             self.setState(.paused(since: since, resumesAt: journal.resumesAt, agentCount: outcome.frozenAgents))
         } else {
-            self.setFailed("Some agents could not be paused. Resume restarts the ones that were.", journal: true)
+            self.setFailed(.partialPause, journal: true)
         }
         self.scheduleDeadline(journal)
         return self.state
@@ -337,16 +350,14 @@ public actor AgentPauseEngine: AgentPausing {
             if report.isComplete {
                 self.setState(.running)
             } else {
-                self.setFailed("Some agents could not be resumed. Choose Resume to try again.", journal: true)
+                self.setFailed(.partialResume, journal: true)
             }
         case .busy:
-            self.setFailed(
-                "Best Dock Energy is still finishing a pause. Choose Resume again in a moment.",
-                journal: true)
+            self.setFailed(.busyResume, journal: true)
         case .unreadable:
-            self.setFailed(Self.unreadableMessage, journal: true)
+            self.setFailed(.unreadable, journal: true)
         case .superseded, .unavailable:
-            self.setFailed("Best Dock Energy cannot use its record of paused agents safely.", journal: true)
+            self.setFailed(.unsafe, journal: true)
         }
         return self.state
     }
@@ -657,7 +668,7 @@ public actor AgentPauseEngine: AgentPausing {
             self.state = .running
         case .unreadable:
             self.restored = true
-            self.state = .failed(message: Self.unreadableMessage)
+            self.state = .failed(message: AgentPauseFailure.unreadable.rawValue)
             self.failureHasJournal = true
         case let .journal(journal):
             await self.restore(journal)
@@ -772,8 +783,8 @@ public actor AgentPauseEngine: AgentPausing {
         self.stateObserver?(state)
     }
 
-    private func setFailed(_ message: String, journal: Bool) {
-        self.setState(.failed(message: message))
+    private func setFailed(_ failure: AgentPauseFailure, journal: Bool) {
+        self.setState(.failed(message: failure.rawValue))
         self.failureHasJournal = journal
     }
 

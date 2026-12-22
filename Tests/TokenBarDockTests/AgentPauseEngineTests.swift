@@ -407,8 +407,8 @@ struct AgentPauseEngineTests {
             close(fd)
             let fixture = OrcaFixture.make()
             let engine = fixture.engine(store: store, signals: RecordingSignals(table: fixture.table))
-            #expect(await engine.currentState() == .failed(message: AgentPauseEngine.unreadableMessage))
-            #expect(await engine.resume() == .failed(message: AgentPauseEngine.unreadableMessage))
+            #expect(await engine.currentState() == .failed(message: AgentPauseFailure.unreadable.rawValue))
+            #expect(await engine.resume() == .failed(message: AgentPauseFailure.unreadable.rawValue))
             #expect(FileManager.default.fileExists(atPath: store.journalURL.path))
             await #expect(throws: AgentPauseError.alreadyPaused) {
                 try await engine.pause(AgentPausePlan(targets: [], takenAt: Date()), duration: .untilResumed)

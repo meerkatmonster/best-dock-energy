@@ -75,22 +75,10 @@ public enum DockAgentsText {
 
     // MARK: Pause engine wording
 
-    /// The engine's plain-English failure messages, by the key that translates each. A message not listed (a newer
-    /// engine) is shown as it is.
-    static let engineMessageKeys: [String: String] = [
-        "No agents could be paused.": "dock_agents_engine_none_paused",
-        "Some agents could not be paused. Resume restarts the ones that were.": "dock_agents_engine_partial_pause",
-        "Some agents could not be resumed. Choose Resume to try again.": "dock_agents_engine_partial_resume",
-        "Best Dock Energy is still finishing a pause. Choose Resume again in a moment.":
-            "dock_agents_engine_busy_resume",
-        AgentPauseEngine.unreadableMessage: "dock_agents_engine_unreadable",
-        "Best Dock Energy cannot use its record of paused agents safely.": "dock_agents_engine_unsafe",
-    ]
-
-    /// `state` with a failure message in the app's language.
+    /// `state` with a failure message in the app's language. A message the engine does not know is shown as it is.
     public static func localized(_ state: AgentPauseState) -> AgentPauseState {
-        guard case let .failed(message) = state, let key = self.engineMessageKeys[message] else { return state }
-        return .failed(message: self.string(key))
+        guard case let .failed(message) = state, let failure = AgentPauseFailure(rawValue: message) else { return state }
+        return .failed(message: self.string(failure.stringKey))
     }
 
     /// Why a pause was refused, in the app's language.
