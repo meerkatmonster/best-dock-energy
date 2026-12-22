@@ -1,0 +1,57 @@
+name: Best Dock Energy CI
+
+# The fork's own checks. Upstream's ci.yml runs only in upstream's repository. Publication requires this workflow to
+# be green for the released commit of main (see require_ci in .github/scripts/tokenbar-release.py).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tokenbar-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.repository == 'meerkatmonster/best-dock-energy'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      # As Scripts/test_environment.sh sets for upstream's runner: no Keychain and no real session files in tests.
+      CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS: "1"
+      CODEXBAR_TEST_CODEX_FILE_ISOLATION: "1"
+      CODEXBAR_TEST_SESSION_FILE_ISOLATION: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The packaging test numbers builds by commit count.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Xcode 27
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+          echo "DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer" >> "$GITHUB_ENV"
+          [[ "$(/usr/bin/xcodebuild -version)" == Xcode\ 27* ]]
+
+      - name: Release script tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_tokenbar*.py' -v
+
+      - name: Packaging tests
+        run: bash Scripts/test_package_tokenbar.sh
+
+      - name: Locales and formatting
+        run: ./Scripts/lint.sh lint-macos
+
+      - name: Dock tests
+        run: bash Scripts/tokenbar_dock_test.sh
+
+      - name: Build the app
+        run: swift build --disable-sandbox --product CodexBar
+
+      - name: App tests of the fork
+        run: swift test --disable-sandbox --filter 'CodexBarTests\.TokenBar'
