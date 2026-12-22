@@ -484,11 +484,7 @@ class DockPanelContentView: NSView {
     }
 
     static func roundedDigitFont(ofSize size: CGFloat, weight: NSFont.Weight) -> NSFont {
-        let base = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
-        guard let descriptor = base.fontDescriptor.withDesign(.rounded),
-              let rounded = NSFont(descriptor: descriptor, size: size)
-        else { return base }
-        return rounded
+        DockFigureFonts.shared.font(ofSize: size, weight: weight)
     }
 
     static func statusColor(for level: DockUsageLevel, normal: NSColor) -> NSColor {
@@ -497,5 +493,65 @@ class DockPanelContentView: NSView {
         case .low: .systemOrange
         case .critical: .systemRed
         }
+    }
+}
+
+/// Keeps the fonts the figures are drawn with. Making one took longer than drawing with it, and a redraw asks for the
+/// same few dozens of times while it looks for the size that fits.
+@MainActor
+final class DockFigureFonts {
+    static let shared = DockFigureFonts()
+    /// More than both panels use at one size. A panel being resized asks for new sizes all the time, so a full store
+    /// starts again.
+    static let capacity = 128
+
+    private struct Key: Hashable {
+        let size: CGFloat
+        let weight: CGFloat
+    }
+
+    private var fonts: [Key: NSFont] = [:]
+
+    /// A font holds neither colour nor text, so only what macOS makes the system font from can change it.
+    init(
+        notifications: NotificationCenter = .default,
+        workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter)
+    {
+        let changes = [
+            (notifications, NSLocale.currentLocaleDidChangeNotification),
+            (notifications, NSFont.fontSetChangedNotification),
+            (workspaceNotifications, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification),
+        ]
+        for (center, name) in changes {
+            // Never removed: the only instance outside tests lives as long as the app.
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.fonts.removeAll() }
+            }
+        }
+    }
+
+    func font(ofSize size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        let key = Key(size: size, weight: weight.rawValue)
+        if let font = self.fonts[key] { return font }
+        if self.fonts.count >= Self.capacity { self.fonts.removeAll(keepingCapacity: true) }
+        let font = Self.make(size: size, weight: weight)
+        self.fonts[key] = font
+        return font
+    }
+
+    var count: Int {
+        self.fonts.count
+    }
+
+    var isEmpty: Bool {
+        self.fonts.isEmpty
+    }
+
+    static func make(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        let base = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded),
+              let rounded = NSFont(descriptor: descriptor, size: size)
+        else { return base }
+        return rounded
     }
 }
