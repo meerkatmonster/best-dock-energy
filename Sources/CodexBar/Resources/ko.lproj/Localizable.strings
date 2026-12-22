@@ -3350,3 +3350,6 @@
 "dock_usage_side_dragged" = "드래그한 위치";
 "dock_size_large" = "크게";
 "dock_size_large_footer" = "‘크게’는 글자를 키우며 Dock 옆에 더 넓은 공간이 필요합니다.";
+"dock_shortcut_widgets" = "위젯 메뉴 열기";
+"dock_shortcut_agents" = "에이전트 메뉴 열기";
+"dock_shortcuts_footer" = "기록하기 전에는 아무것도 설정되어 있지 않습니다. 어느 앱에서나 작동하며, 다시 누르면 메뉴가 닫힙니다.";

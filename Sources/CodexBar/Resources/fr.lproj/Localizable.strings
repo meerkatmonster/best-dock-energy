@@ -3382,3 +3382,6 @@
 "dock_usage_side_dragged" = "Là où vous l’avez fait glisser";
 "dock_size_large" = "Grande";
 "dock_size_large_footer" = "« Grande » agrandit le texte et demande plus de place à côté du Dock.";
+"dock_shortcut_widgets" = "Ouvrir le menu des widgets";
+"dock_shortcut_agents" = "Ouvrir le menu des agents";
+"dock_shortcuts_footer" = "Rien n’est défini tant que vous n’enregistrez pas de raccourci. Il fonctionne depuis n’importe quelle app ; utilisez-le de nouveau pour fermer le menu.";

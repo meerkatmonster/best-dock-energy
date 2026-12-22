@@ -3385,3 +3385,6 @@
 "dock_usage_side_dragged" = "Sürüklediğiniz yerde";
 "dock_size_large" = "Büyük";
 "dock_size_large_footer" = "“Büyük”, metni büyütür ve Dock’un yanında daha fazla yer ister.";
+"dock_shortcut_widgets" = "Widget menüsünü aç";
+"dock_shortcut_agents" = "Ajan menüsünü aç";
+"dock_shortcuts_footer" = "Siz kaydedene kadar hiçbir şey ayarlı değildir. Kestirme her uygulamadan çalışır; menüyü kapatmak için yeniden basın.";

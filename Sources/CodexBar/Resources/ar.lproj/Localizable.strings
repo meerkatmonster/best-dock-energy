@@ -3386,3 +3386,6 @@
 "dock_usage_side_dragged" = "حيث سحبته";
 "dock_size_large" = "كبير";
 "dock_size_large_footer" = "يُكبّر خيار «كبير» النص ويحتاج إلى مساحة أكبر بجانب Dock.";
+"dock_shortcut_widgets" = "فتح قائمة الأدوات";
+"dock_shortcut_agents" = "فتح قائمة الوكلاء";
+"dock_shortcuts_footer" = "لا يُعيَّن أي اختصار حتى تسجّله. يعمل الاختصار من أي تطبيق؛ اضغط عليه مجددًا لإغلاق القائمة.";

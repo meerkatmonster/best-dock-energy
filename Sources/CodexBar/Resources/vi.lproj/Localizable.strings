@@ -3383,3 +3383,6 @@
 "dock_usage_side_dragged" = "Nơi bạn đã kéo đến";
 "dock_size_large" = "Lớn";
 "dock_size_large_footer" = "“Lớn” làm chữ to hơn và cần nhiều chỗ hơn bên cạnh Dock.";
+"dock_shortcut_widgets" = "Mở menu tiện ích";
+"dock_shortcut_agents" = "Mở menu tác tử";
+"dock_shortcuts_footer" = "Chưa có phím tắt nào cho đến khi bạn ghi lại. Phím tắt hoạt động từ mọi ứng dụng; nhấn lại để đóng menu.";

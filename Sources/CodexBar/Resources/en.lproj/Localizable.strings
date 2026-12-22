@@ -3387,3 +3387,6 @@
 "dock_usage_side_dragged" = "Where you dragged it";
 "dock_size_large" = "Large";
 "dock_size_large_footer" = "Large makes the text bigger and needs more room beside the Dock.";
+"dock_shortcut_widgets" = "Open the widget menu";
+"dock_shortcut_agents" = "Open the agents menu";
+"dock_shortcuts_footer" = "Nothing is set until you record it. A shortcut works from any app; press it again to close the menu.";

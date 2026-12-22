@@ -3379,3 +3379,6 @@
 "dock_usage_side_dragged" = "Waar je het heen hebt gesleept";
 "dock_size_large" = "Groot";
 "dock_size_large_footer" = "‘Groot’ maakt de tekst groter en heeft meer ruimte naast het Dock nodig.";
+"dock_shortcut_widgets" = "Widgetmenu openen";
+"dock_shortcut_agents" = "Agentsmenu openen";
+"dock_shortcuts_footer" = "Er is niets ingesteld totdat je een toetscombinatie opneemt. Die werkt vanuit elke app; druk er nogmaals op om het menu te sluiten.";

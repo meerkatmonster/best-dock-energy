@@ -121,7 +121,7 @@ final class TokenBarAgentsController {
     /// Clears `pauseMenu` when AppKit closes the menu.
     private var pauseMenuObserver: MenuCloseObserver?
     /// The Agents menu while it is open, so newer readings can reach it.
-    private var agentsMenu: NSMenu?
+    private(set) var agentsMenu: NSMenu?
     private var agentsMenuContent: AgentsMenuContent?
 
     /// Seconds between republishing a paused state, so the panel's elapsed time and reminder stay current.

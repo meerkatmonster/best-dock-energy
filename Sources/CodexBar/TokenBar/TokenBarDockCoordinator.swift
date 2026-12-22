@@ -42,6 +42,8 @@ final class TokenBarDockCoordinator {
     private var widgetVisibilityTimer: Timer?
     /// Orca agent activity and Pause All Agents, shown in the usage panel's AGENTS section.
     private lazy var agents = self.makeAgentsController()
+    /// The optional keyboard shortcuts that open the widget menu and the agents menu.
+    private lazy var menuShortcuts = self.makeMenuShortcuts()
     private var usageRefreshScheduled = false
     private var isStarted = false
     private var occlusionObserver: (any NSObjectProtocol)?
@@ -173,6 +175,7 @@ final class TokenBarDockCoordinator {
         self.dockSettings.needsAccessibility = false
         self.accessibility.stop()
         self.capacityRecorder.stop()
+        self.menuShortcuts.stop()
         self.agents.stop()
         self.usagePanel.hide()
         self.statsPanel.hide()
@@ -273,7 +276,23 @@ final class TokenBarDockCoordinator {
         self.updateCapacityRecording()
         self.updateTemperatureRecording()
         self.agents.settingsChanged()
+        self.menuShortcuts.update()
         self.usagePanelWatchChanged()
+    }
+
+    private func makeMenuShortcuts() -> TokenBarMenuShortcuts {
+        TokenBarMenuShortcuts(targets: [
+            TokenBarMenuShortcuts.Target(
+                name: .tokenBarWidgetsMenu,
+                isAvailable: { true },
+                openMenu: { [weak self] in self?.widgetsMenu },
+                present: { [weak self] in self?.presentWidgetsMenu() }),
+            TokenBarMenuShortcuts.Target(
+                name: .tokenBarAgentsMenu,
+                isAvailable: { [dockSettings] in dockSettings.showsOrcaAgents },
+                openMenu: { [weak self] in self?.agents.agentsMenu },
+                present: { [weak self] in self?.agents.presentAgentsMenu() }),
+        ])
     }
 
     /// Turning recording off stops sampling and keeps the stored history; only "Clear History…" removes it.

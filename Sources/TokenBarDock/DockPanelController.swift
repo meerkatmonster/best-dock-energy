@@ -327,7 +327,8 @@ public final class DockPanelController {
     /// reports what happened while it was open. Blocks until the menu closes.
     @discardableResult
     public func popUp(menu: NSMenu) -> DockMenuPopUpResult {
-        let frame = self.panel.frame
+        let anchor = self.menuAnchor()
+        let frame = anchor.frame
         let start = ProcessInfo.processInfo.systemUptime
         DockClickTrace.log("popUp.update begin panel=\(self.content) items=\(menu.numberOfItems)")
         // Let the menu's delegate fill it in first, so it is measured at its real size.
@@ -343,9 +344,9 @@ public final class DockPanelController {
         }
         self.onMenuOpened?()
         let size = menu.size
-        let screen = self.panel.screen?.frame ?? self.geometry?.screenFrame ?? frame
+        let screen = anchor.screenFrame
         let gap: CGFloat = 6
-        var topLeft = switch self.geometry?.preferences.edge ?? .bottom {
+        var topLeft = switch anchor.edge {
         case .bottom:
             CGPoint(x: frame.midX - size.width / 2, y: frame.maxY + gap + size.height)
         case .left:
@@ -362,9 +363,9 @@ public final class DockPanelController {
         let itemChanges = DockMenuItemChangeCounter(menu: menu)
         let inputBefore = DockInputCounters.current()
         let callStart = ProcessInfo.processInfo.systemUptime
-        let borrowsKeyFocus = self.borrowKeyFocusForMenu()
+        let keyWindow = self.borrowKeyFocusForMenu(needsOwnWindow: anchor.needsKeyWindow)
         let choseItem = menu.popUp(positioning: nil, at: topLeft, in: nil)
-        self.returnKeyFocus(borrowed: borrowsKeyFocus)
+        self.returnKeyFocus(from: keyWindow)
         // popUp blocks while the menu tracks, so this measures how long it stayed open.
         let result = DockMenuPopUpResult(
             shown: true,
@@ -386,21 +387,98 @@ public final class DockPanelController {
     /// no focused application at all, and whether a key press reaches the menu is down to chance, which
     /// is how Escape could leave the widget menu open for 11 seconds. A non-activating panel can take
     /// key focus without making its app frontmost, so the user's app keeps the menu bar and its active
-    /// state; ``returnKeyFocus(borrowed:)`` hands focus straight back once the menu closes.
-    private func borrowKeyFocusForMenu() -> Bool {
-        guard let app = NSApp, !app.isActive else { return false }
-        self.panel.acceptsKeyForMenu = true
-        self.panel.makeKey()
-        DockClickTrace.log("popUp.keyFocus borrowed=\(self.panel.isKeyWindow)")
-        return true
+    /// state; ``returnKeyFocus(from:)`` hands focus straight back once the menu closes.
+    ///
+    /// A menu opened from the keyboard can come from a panel that is hidden, has no room, or is not on this Space.
+    /// An invisible window of the same kind then holds the focus for as long as the menu is open.
+    private func borrowKeyFocusForMenu(needsOwnWindow: Bool) -> DockPanelWindow? {
+        guard let app = NSApp, !app.isActive else { return nil }
+        let window = needsOwnWindow ? Self.makeMenuKeyWindow() : self.panel
+        window.acceptsKeyForMenu = true
+        if needsOwnWindow { window.orderFrontRegardless() }
+        window.makeKey()
+        DockClickTrace.log("popUp.keyFocus borrowed=\(window.isKeyWindow) ownWindow=\(needsOwnWindow)")
+        return window
     }
 
-    private func returnKeyFocus(borrowed: Bool) {
-        guard borrowed else { return }
-        self.panel.acceptsKeyForMenu = false
+    private func returnKeyFocus(from window: DockPanelWindow?) {
+        guard let window else { return }
+        window.acceptsKeyForMenu = false
         // Resigning gives keyboard focus back to the frontmost app's key window.
-        if self.panel.isKeyWindow {
-            self.panel.resignKey()
+        if window.isKeyWindow {
+            window.resignKey()
+        }
+        if window !== self.panel { window.orderOut(nil) }
+    }
+
+    /// Clear, one point, and not in the way of the pointer or VoiceOver.
+    static func makeMenuKeyWindow() -> DockPanelWindow {
+        let window = DockPanelWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 1, height: 1),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.hidesOnDeactivate = false
+        window.ignoresMouseEvents = true
+        window.isReleasedWhenClosed = false
+        window.isExcludedFromWindowsMenu = true
+        window.animationBehavior = .none
+        window.setAccessibilityElement(false)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        return window
+    }
+
+    /// Where a menu opens from.
+    struct MenuAnchor: Equatable {
+        var frame: CGRect
+        var edge: DockEdge
+        var screenFrame: CGRect
+        /// The panel is not where the user is looking, so it cannot hold the menu's key focus.
+        var needsKeyWindow: Bool
+    }
+
+    /// The panel while it is up; otherwise the place it would take beside the Dock, or in the screen's corner.
+    func menuAnchor(
+        screenFrames: [CGRect] = NSScreen.screens.map(\.frame),
+        fallback: @MainActor () -> DockGeometry? = DockPanelController.screenOnlyGeometry) -> MenuAnchor
+    {
+        if self.panel.isVisible {
+            return MenuAnchor(
+                frame: self.panel.frame,
+                edge: self.geometry?.preferences.edge ?? .bottom,
+                screenFrame: self.panel.screen?.frame ?? self.geometry?.screenFrame ?? self.panel.frame,
+                needsKeyWindow: self.isOccluded)
+        }
+        // A hidden panel's last reading may be of a display that has gone.
+        let known = [self.geometryProvider(), self.geometry]
+            .compactMap(\.self)
+            .first { screenFrames.contains($0.screenFrame) }
+        guard let geometry = known ?? fallback() else {
+            return MenuAnchor(
+                frame: self.panel.frame, edge: .bottom, screenFrame: self.panel.frame, needsKeyWindow: true)
+        }
+        return MenuAnchor(
+            frame: DockPanelPlacementResolver.frame(
+                tiles: 1,
+                placement: self.configuration.placement,
+                allowsAlternateEnd: self.configuration.allowsAlternateEnd,
+                geometry: geometry),
+            edge: geometry.preferences.edge,
+            screenFrame: geometry.screenFrame,
+            needsKeyWindow: true)
+    }
+
+    /// The main screen with the Dock's settings, for when the Dock itself has not been read.
+    static func screenOnlyGeometry() -> DockGeometry? {
+        NSScreen.main.map { screen in
+            DockGeometry(
+                screenFrame: screen.frame,
+                visibleFrame: screen.visibleFrame,
+                preferences: DockPreferences.current(),
+                dockBarFrame: nil)
         }
     }
 

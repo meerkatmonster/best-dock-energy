@@ -3381,3 +3381,6 @@
 "dock_usage_side_dragged" = "Dit du drog den";
 "dock_size_large" = "Stor";
 "dock_size_large_footer" = "”Stor” gör texten större och kräver mer plats bredvid Dock.";
+"dock_shortcut_widgets" = "Öppna widgetmenyn";
+"dock_shortcut_agents" = "Öppna agentmenyn";
+"dock_shortcuts_footer" = "Inget är inställt förrän du spelar in ett kortkommando. Det fungerar från alla appar; tryck igen för att stänga menyn.";

@@ -3382,3 +3382,6 @@
 "dock_usage_side_dragged" = "Onde você o arrastou";
 "dock_size_large" = "Grande";
 "dock_size_large_footer" = "“Grande” aumenta o texto e precisa de mais espaço ao lado do Dock.";
+"dock_shortcut_widgets" = "Abrir o menu de widgets";
+"dock_shortcut_agents" = "Abrir o menu de agentes";
+"dock_shortcuts_footer" = "Nada é definido até você gravar um atalho. Ele funciona em qualquer app; pressione de novo para fechar o menu.";

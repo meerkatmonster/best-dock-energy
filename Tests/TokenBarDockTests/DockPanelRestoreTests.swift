@@ -141,4 +141,52 @@ struct DockPanelRestoreTests {
         #expect(self.controller.frame.width > home.width)
         #expect(self.controller.frame.minX == home.minX)
     }
+
+    // MARK: - Where a menu opens from
+
+    @Test
+    func `a menu opens from the panel while it is up, and from its place by the Dock while it is hidden`() async {
+        let screen = CGRect(x: 0, y: 0, width: 1710, height: 1107)
+        let shown = await self.settledFrame()
+        let up = self.controller.menuAnchor(screenFrames: [screen], fallback: { nil })
+        #expect(up.frame == shown)
+        #expect(up.edge == .bottom)
+
+        self.controller.hide()
+        let hidden = self.controller.menuAnchor(screenFrames: [screen], fallback: { nil })
+        #expect(hidden.frame.minX == shown.minX)
+        #expect(hidden.frame.minY == shown.minY)
+        #expect(hidden.screenFrame == screen)
+        #expect(hidden.needsKeyWindow)
+    }
+
+    @Test
+    func `with no Dock reading for a screen still here, a menu opens in the corner of the main screen`() async {
+        _ = await self.settledFrame()
+        self.controller.hide()
+        let other = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let geometry = DockGeometry(
+            screenFrame: other,
+            visibleFrame: other,
+            preferences: DockPreferences(tileSize: 48, edge: .left),
+            dockBarFrame: nil)
+        let anchor = self.controller.menuAnchor(screenFrames: [other], fallback: { geometry })
+        #expect(anchor.edge == .left)
+        #expect(anchor.screenFrame == other)
+        #expect(other.contains(anchor.frame))
+        #expect(anchor.needsKeyWindow)
+    }
+
+    @Test
+    func `the window that holds a menu's key focus cannot be seen, clicked or found by VoiceOver`() {
+        let window = DockPanelController.makeMenuKeyWindow()
+        #expect(!window.canBecomeKey)
+        window.acceptsKeyForMenu = true
+        #expect(window.canBecomeKey)
+        #expect(!window.canBecomeMain)
+        #expect(window.ignoresMouseEvents)
+        #expect(window.backgroundColor == .clear)
+        #expect(!window.isAccessibilityElement())
+        #expect(window.collectionBehavior.contains(.fullScreenAuxiliary))
+    }
 }

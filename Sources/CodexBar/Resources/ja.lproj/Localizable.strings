@@ -3382,3 +3382,6 @@
 "dock_usage_side_dragged" = "ドラッグした位置";
 "dock_size_large" = "大";
 "dock_size_large_footer" = "「大」では文字が大きくなり、Dockの横により広いスペースが必要です。";
+"dock_shortcut_widgets" = "ウィジェットメニューを開く";
+"dock_shortcut_agents" = "エージェントメニューを開く";
+"dock_shortcuts_footer" = "記録するまで何も設定されていません。どのアプリからでも使え、もう一度押すとメニューが閉じます。";

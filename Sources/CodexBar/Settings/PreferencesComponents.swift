@@ -80,18 +80,21 @@ extension SettingsSectionFooter where Content == Text {
 struct OpenMenuShortcutRecorder: NSViewRepresentable {
     static let preferredWidth: CGFloat = 170
 
+    /// Token Bar: Settings → Dock records its own two shortcuts with this control.
+    var name: KeyboardShortcuts.Name = .openMenu
+
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
 
     func makeNSView(context: Context) -> KeyboardShortcuts.RecorderCocoa {
-        let recorder = KeyboardShortcuts.RecorderCocoa(for: .openMenu)
+        let recorder = KeyboardShortcuts.RecorderCocoa(for: self.name)
         context.coordinator.attach(to: recorder)
         return recorder
     }
 
     func updateNSView(_ nsView: KeyboardShortcuts.RecorderCocoa, context: Context) {
-        nsView.shortcutName = .openMenu
+        nsView.shortcutName = self.name
         context.coordinator.attach(to: nsView)
     }
 

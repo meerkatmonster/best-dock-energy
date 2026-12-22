@@ -115,7 +115,13 @@ Widgets, Dock Settings… and Quit Best Dock Energy, plus Resume All Agents whil
 Agents… is disabled while Orca is not running or cannot be read, as in the Agents menu; Resume All Agents never
 is. Size, style,
 crowding and full-screen behaviour are in **Settings → Dock** only, which is ordered: usage panel, Orca agents,
-widgets, appearance, then the two histories.
+widgets, appearance, keyboard shortcut, then the two histories.
+
+**Keyboard shortcuts.** Settings → Dock → Keyboard shortcut records two, both unset until then: one opens the widget
+menu, the other the Orca agents menu (offered, and registered, only while Orca agents are shown). They work from any
+app. Pressing one again closes its menu; while any other menu or a dialog is open it does nothing. If the panel is
+hidden, has no room or is behind a full-screen app, the menu opens where the panel would be, and an invisible window
+holds the key focus so the arrow keys and Escape work (`DockPanelController.menuAnchor`, `TokenBarMenuShortcuts`).
 
 **Size** in Settings is Standard (laid out for Dock icons of at least 48 pt), Large (at least 64 pt, so text is a third
 bigger) or Match Dock size (no minimum). A Dock with larger icons than the minimum is followed. Large takes more room
@@ -380,6 +386,8 @@ Hooks in upstream files, to re-check after every upstream merge:
 - `PreferencesAdvancedPane.swift` (the CLI section is left out, and its help address), `KeychainPromptCoordinator.swift`
   and `DevinUsageSnapshot.swift` (documentation addresses), and `UsageStore+Accessors.swift` (one call that renames
   "update CodexBar" in provider errors).
+- `Sources/CodexBar/Settings/PreferencesComponents.swift`: `OpenMenuShortcutRecorder` takes the shortcut's name,
+  `.openMenu` by default, so Settings → Dock can record its own two with it.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
 - `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and

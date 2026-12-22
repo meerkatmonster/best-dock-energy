@@ -3374,3 +3374,6 @@
 "dock_usage_side_dragged" = "你拖到的位置";
 "dock_size_large" = "大";
 "dock_size_large_footer" = "“大”会放大文字，并需要程序坞旁有更多空间。";
+"dock_shortcut_widgets" = "打开小组件菜单";
+"dock_shortcut_agents" = "打开代理菜单";
+"dock_shortcuts_footer" = "录制之前不会设置任何快捷键。快捷键在任何 App 中都有效；再按一次可关闭菜单。";

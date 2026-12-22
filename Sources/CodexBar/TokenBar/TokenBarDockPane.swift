@@ -107,6 +107,8 @@ struct TokenBarDockPane: View {
                 .foregroundStyle(.secondary)
             }
 
+            TokenBarMenuShortcutsSection(showsAgents: self.model.showsOrcaAgents)
+
             TokenBarCapacitySection(model: self.model)
 
             TokenBarTemperatureSection(model: self.model)

@@ -3384,3 +3384,6 @@
 "dock_usage_side_dragged" = "On l’has arrossegat";
 "dock_size_large" = "Gran";
 "dock_size_large_footer" = "«Gran» fa el text més gros i necessita més espai al costat del Dock.";
+"dock_shortcut_widgets" = "Obre el menú de ginys";
+"dock_shortcut_agents" = "Obre el menú d’agents";
+"dock_shortcuts_footer" = "No n’hi ha cap definida fins que l’enregistres. Funciona des de qualsevol app; torna-la a prémer per tancar el menú.";
