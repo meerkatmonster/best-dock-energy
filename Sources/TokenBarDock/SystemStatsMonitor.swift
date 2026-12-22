@@ -153,7 +153,7 @@ public final class SystemActivityMonitor {
     /// When the displays or the Mac were last reported going to sleep, on a clock that stops while the Mac sleeps.
     private var sleepReported: TimeInterval?
     /// The displays' own state can lag this far behind the report that it changed.
-    private static let displayStateLag: TimeInterval = 5
+    static let displayStateLag: TimeInterval = 5
     private var screensAsleep: Bool
     private var systemAsleep = false
     private var screenLocked: Bool

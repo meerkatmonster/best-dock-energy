@@ -82,6 +82,8 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         public var background: @MainActor (
             _ work: @escaping @Sendable () -> OrcaFetchResult,
             _ completion: @escaping @MainActor (OrcaFetchResult) -> Void) -> Void
+        /// Seconds the Mac has been awake, on a clock that stops while it sleeps.
+        public var uptime: @MainActor () -> TimeInterval
         /// Whether to observe NSWorkspace launches, display sleep and session locks.
         public var observesSystemEvents: Bool
         /// The display and session state right now, read when the monitor starts (observers only see changes).
@@ -93,10 +95,12 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             background: @escaping @MainActor (
                 @escaping @Sendable () -> OrcaFetchResult,
                 @escaping @MainActor (OrcaFetchResult) -> Void) -> Void,
+            uptime: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
             observesSystemEvents: Bool,
             currentSystemState: @escaping @MainActor () -> SystemState = { SystemState() })
         {
             self.now = now
+            self.uptime = uptime
             self.schedule = schedule
             self.background = background
             self.observesSystemEvents = observesSystemEvents
@@ -107,13 +111,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             let queue = DispatchQueue(label: "TokenBarDock.OrcaAgentMonitor", qos: .utility)
             return Environment(
                 now: { Date() },
-                schedule: { delay, action in
-                    let item = DispatchWorkItem {
-                        MainActor.assumeIsolated { action() }
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
-                    return { item.cancel() }
-                },
+                schedule: self.scheduleOnMain,
                 background: { work, completion in
                     queue.async {
                         let result = work()
@@ -124,6 +122,18 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
                 },
                 observesSystemEvents: true,
                 currentSystemState: { SystemState.live() })
+        }
+
+        /// Runs `action` once on the main thread after `delay` seconds of being awake, unless what this returns is
+        /// called first.
+        public static func scheduleOnMain(_ delay: TimeInterval, _ action: @escaping @MainActor () -> Void)
+            -> @MainActor () -> Void
+        {
+            let item = DispatchWorkItem {
+                MainActor.assumeIsolated { action() }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+            return { item.cancel() }
         }
     }
 
@@ -275,6 +285,9 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
     private var queuedPollIsForced: Bool?
     private var cancelScheduledPoll: (@MainActor () -> Void)?
     private var pauseReasons: Set<PauseReason> = []
+    /// When the display was last reported going to sleep, and the second look a sign of the user soon after it gets.
+    private var displaySleepReported: TimeInterval?
+    private var cancelDisplayCheck: (@MainActor () -> Void)?
     private var observers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
 
     private var consecutiveSocketFailures = 0
@@ -314,6 +327,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         // Observers report changes only, and none ran while stopped: start from the system's current state.
         let state = self.environment.currentSystemState()
         self.pauseReasons = []
+        self.displaySleepReported = nil
         if state.displayAsleep { self.pauseReasons.insert(.displayAsleep) }
         if state.sessionLocked { self.pauseReasons.insert(.sessionLocked) }
         if state.sessionInactive { self.pauseReasons.insert(.sessionInactive) }
@@ -333,6 +347,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         self.launchGraceUntil = nil
         self.cancelScheduledPoll?()
         self.cancelScheduledPoll = nil
+        self.dropDisplayCheck()
         for observer in self.observers {
             observer.center.removeObserver(observer.token)
         }
@@ -346,13 +361,33 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         self.poll(force: true)
     }
 
-    /// Reads the lock and session again, but only to clear them: a reading that lags behind must not pause anything.
-    /// The app passes on the signs of the user its ``SystemActivityMonitor`` sees.
+    /// Reads the lock, the session and the display again, but only to clear them: a reading that lags behind must not
+    /// pause anything. The app passes on the signs of the user its ``SystemActivityMonitor`` sees.
     public func noteUserPresence() {
-        guard self.pauseReasons.contains(.sessionLocked) || self.pauseReasons.contains(.sessionInactive) else { return }
+        guard self.isPaused else { return }
         let state = self.environment.currentSystemState()
         if !state.sessionLocked { self.resume(.sessionLocked) }
         if !state.sessionInactive { self.resume(.sessionInactive) }
+        guard !state.displayAsleep, self.pauseReasons.contains(.displayAsleep) else { return }
+        // A display just reported asleep can still read awake, so one second look follows once it no longer can.
+        let elapsed = self.displaySleepReported.map { self.environment.uptime() - $0 } ?? .infinity
+        guard elapsed < SystemActivityMonitor.displayStateLag else {
+            self.dropDisplayCheck()
+            self.resume(.displayAsleep)
+            return
+        }
+        guard self.cancelDisplayCheck == nil else { return }
+        let delay = SystemActivityMonitor.displayStateLag - elapsed
+        self.cancelDisplayCheck = self.environment.schedule(delay) { [weak self] in
+            guard let self else { return }
+            self.cancelDisplayCheck = nil
+            if !self.environment.currentSystemState().displayAsleep { self.resume(.displayAsleep) }
+        }
+    }
+
+    private func dropDisplayCheck() {
+        self.cancelDisplayCheck?()
+        self.cancelDisplayCheck = nil
     }
 
     /// Whether polling is paused for the display or the session.
@@ -370,8 +405,11 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         case .orcaTerminated:
             self.poll()
         case .displaySlept:
+            self.displaySleepReported = self.environment.uptime()
+            self.dropDisplayCheck()
             self.pause(.displayAsleep)
         case .displayWoke:
+            self.dropDisplayCheck()
             self.resume(.displayAsleep)
         case .sessionLocked:
             self.pause(.sessionLocked)
