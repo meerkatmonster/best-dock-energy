@@ -42,7 +42,8 @@ public struct AlibabaTokenPlanUsageFetcher: Sendable {
         let session: any ProviderHTTPTransport
     }
 
-    static let usageSession = URLSession(configuration: .default)
+    /// Token Bar: the shared client's settings, so replies with account details are not cached on disk.
+    static let usageSession = URLSession(configuration: ProviderHTTPClient.defaultConfiguration())
 
     private static let log = CodexBarLog.logger("alibaba-token-plan")
     private static let bssServiceCode = "BssOpenAPI-V3"
