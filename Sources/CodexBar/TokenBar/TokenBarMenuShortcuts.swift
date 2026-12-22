@@ -104,11 +104,11 @@ struct TokenBarMenuShortcutsSection: View {
     var body: some View {
         Section {
             LabeledContent(L("dock_shortcut_widgets")) {
-                OpenMenuShortcutRecorder(name: .tokenBarWidgetsMenu)
+                GlobalShortcutRecorder(name: .tokenBarWidgetsMenu)
             }
             if self.showsAgents {
                 LabeledContent(L("dock_shortcut_agents")) {
-                    OpenMenuShortcutRecorder(name: .tokenBarAgentsMenu)
+                    GlobalShortcutRecorder(name: .tokenBarAgentsMenu)
                 }
             }
         } header: {

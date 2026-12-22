@@ -422,8 +422,6 @@ Hooks in upstream files, to re-check after every upstream merge:
   provider errors). It renames only the phrases in `phrasesNamingThisApp`; sentences about a remote host's CodexBar,
   the shared config file or the CodexBar CLI stay. After an upstream merge, look for new errors that name CodexBar; a
   listed phrase that upstream rewords fails `TokenBarAboutTests`.
-- `Sources/CodexBar/Settings/PreferencesComponents.swift`: `OpenMenuShortcutRecorder` takes the shortcut's name,
-  `.openMenu` by default, so Settings → Dock can record its own two with it.
 - `Sources/CodexBar/Settings/PreferencesView.swift`, `PreferencesSidebar.swift`, `PreferencesSelection.swift`: the
   `.dock` settings pane; the sidebar lists it only when `TokenBarFeatures.isEnabled`.
 - `UsageStore.swift`: two stored properties, `tokenBarIsUsagePanelWatched` (beside `adaptiveRefreshScheduledAt`) and
