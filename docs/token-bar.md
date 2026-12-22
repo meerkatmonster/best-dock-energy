@@ -1285,6 +1285,9 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   clocks and the calendar reads no sensor. The widget menu takes a full reading and runs `ps` in the background
   when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
   and the lock and session again after every wake.
+  The battery's temperature sensors are read for the menu only. A new reading redraws the strip only when a figure, a
+  colour or the network trend changes, and the hover and VoiceOver texts are built when asked for
+  (`DockWidgetsContentView`).
 - **The strip's clocks** redraw as each minute turns. Timers do not count time asleep, so the timer is set again
   after a wake.
 - **Calendar access** is never requested at launch, although the Calendar widget is on by default. The system
@@ -1292,7 +1295,8 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   data is read only while the widget is on screen.
 - **Capacity history** is stored at `~/Library/Application Support/Best Dock Energy/capacity-history.json` (folder 0700,
   file 0600, tightened at launch). The first reading after launch is saved within seconds, then every ten
-  readings, on quit, and on SIGTERM; `SIGKILL` or a crash can lose up to ten minutes. Failed saves are retried and
+  readings, on quit, and on SIGTERM; `SIGKILL` or a crash can lose up to ten minutes. Memory is read every minute; free
+  disk space, a slow and costly reading, every ten. Failed saves are retried and
   logged by the `token-bar-capacity` logger with the failing step and errno. If Clear History cannot delete
   everything, it keeps the whole history, says so in Settings, and logs the errno. Swap traffic is recorded per
   hour since this change; older history has only allocated swap, which counts toward advice only under pressure.

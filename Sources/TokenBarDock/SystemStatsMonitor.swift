@@ -82,7 +82,7 @@ public final class SystemStatsMonitor {
         let reader = self.reader
         let queue = self.queue
         let all = SystemStatsSources.all
-        let sources = self.readsTemperature ? all : all.subtracting(.temperature)
+        let sources = self.readsTemperature ? all : all.subtracting([.temperature, .batteryTemperature])
         queue.async {
             let first = reader.sample(sources: sources, generation: generation)
             deliver(first)
@@ -263,7 +263,8 @@ final class SystemStatsReader: @unchecked Sendable {
         var memory: () -> (app: UInt64, wired: UInt64, compressed: UInt64)?
         var memoryPressure: () -> SystemMemoryPressure
         var swapUsed: () -> UInt64?
-        var thermal: () -> ThermalSensors.Reading
+        /// The chip's sensors, and the battery's when asked for.
+        var thermal: (_ includingBattery: Bool) -> ThermalSensors.Reading
         var thermalState: () -> ProcessInfo.ThermalState
         var gpu: () -> Double?
         var network: () -> [NetworkCounterSource.InterfaceCounters]?
@@ -280,7 +281,7 @@ final class SystemStatsReader: @unchecked Sendable {
                 memory: SystemStatsReader.readMemory,
                 memoryPressure: SystemStatsReader.readMemoryPressure,
                 swapUsed: SystemStatsReader.readSwapUsed,
-                thermal: { thermal.read() },
+                thermal: { thermal.read(includingBattery: $0) },
                 thermalState: { ProcessInfo.processInfo.thermalState },
                 gpu: GPUUsageSource.read,
                 network: NetworkCounterSource.read,
@@ -355,7 +356,7 @@ final class SystemStatsReader: @unchecked Sendable {
         }
 
         if sources.contains(.temperature) {
-            let thermal = self.sensors.thermal()
+            let thermal = self.sensors.thermal(sources.contains(.batteryTemperature))
             snapshot.temperature = thermal.hottestDie
             snapshot.averageTemperature = thermal.averageDie
             snapshot.batteryTemperature = thermal.battery
@@ -503,8 +504,8 @@ final class SystemStatsReader: @unchecked Sendable {
 private final class LazyThermalSensors {
     private lazy var sensors = ThermalSensors()
 
-    func read() -> ThermalSensors.Reading {
-        self.sensors.read()
+    func read(includingBattery: Bool) -> ThermalSensors.Reading {
+        self.sensors.read(includingBattery: includingBattery)
     }
 }
 

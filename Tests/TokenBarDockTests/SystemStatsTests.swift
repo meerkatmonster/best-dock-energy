@@ -444,8 +444,8 @@ struct ThermalSensorTests {
     @Test
     func `sensor readings are believable or absent`() {
         let sensors = ThermalSensors()
-        _ = sensors.read()
-        let reading = sensors.read()
+        _ = sensors.read(includingBattery: true)
+        let reading = sensors.read(includingBattery: true)
         for value in [reading.hottestDie, reading.averageDie, reading.battery].compactMap(\.self) {
             #expect(ThermalSensors.isPlausible(value))
         }

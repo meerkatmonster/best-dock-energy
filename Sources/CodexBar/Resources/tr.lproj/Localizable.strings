@@ -2890,7 +2890,7 @@
 "dock_capacity_verdict_tight" = "Sıkışık";
 "dock_capacity_verdict_upgrade" = "Yükseltme önerilir";
 "dock_capacity_record_title" = "Bellek ve disk geçmişini kaydet";
-"dock_capacity_record_subtitle" = "Bellek kullanımını, bellek baskısını, takas alanını ve disk alanını dakikada bir ölçer ve saatlik toplamları bu Mac’te en fazla 90 gün saklar. Kapatıldığında önceden saklananlar korunur.";
+"dock_capacity_record_subtitle" = "Bellek kullanımını, bellek baskısını ve takas alanını dakikada bir, disk alanını 10 dakikada bir ölçer ve saatlik toplamları bu Mac’te en fazla 90 gün saklar. Kapatıldığında önceden saklananlar korunur.";
 "dock_capacity_off_no_advice" = "Kayıt kapalı. Bu Mac hakkında öneri almak için açın.";
 "dock_capacity_off_stale" = "Kayıt kapalı; bu öneri yalnızca daha önce kaydedilen geçmişe dayanır ve güncellenmez.";
 "dock_capacity_verdict_off" = "Kapalı";

@@ -2879,7 +2879,7 @@
 "dock_capacity_verdict_tight" = "紧张";
 "dock_capacity_verdict_upgrade" = "建议升级";
 "dock_capacity_record_title" = "记录内存和磁盘历史";
-"dock_capacity_record_subtitle" = "每分钟测量一次内存使用、内存压力、交换空间和磁盘空间，并在这台 Mac 上保留每小时汇总，最多 90 天。关闭后，已存储的记录会保留。";
+"dock_capacity_record_subtitle" = "每分钟测量一次内存使用、内存压力和交换空间，每 10 分钟测量一次磁盘空间，并在这台 Mac 上保留每小时汇总，最多 90 天。关闭后，已存储的记录会保留。";
 "dock_capacity_off_no_advice" = "记录已关闭。打开后可获得关于这台 Mac 的建议。";
 "dock_capacity_off_stale" = "记录已关闭，因此此建议仅基于之前记录的历史，不会更新。";
 "dock_capacity_verdict_off" = "关闭";

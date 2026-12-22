@@ -2886,7 +2886,7 @@
 "dock_capacity_verdict_tight" = "Snålt";
 "dock_capacity_verdict_upgrade" = "Uppgradering föreslås";
 "dock_capacity_record_title" = "Registrera minnes- och diskhistorik";
-"dock_capacity_record_subtitle" = "Mäter minnesanvändning, minnestryck, växlingsutrymme och diskutrymme en gång i minuten och sparar timsummor på den här Macen i upp till 90 dagar. Om du stänger av det behålls det som redan har sparats.";
+"dock_capacity_record_subtitle" = "Mäter minnesanvändning, minnestryck och växlingsutrymme en gång i minuten och diskutrymme var 10:e minut och sparar timsummor på den här Macen i upp till 90 dagar. Om du stänger av det behålls det som redan har sparats.";
 "dock_capacity_off_no_advice" = "Registreringen är avstängd. Slå på den för att få råd om den här Macen.";
 "dock_capacity_off_stale" = "Registreringen är avstängd, så de här råden bygger bara på tidigare registrerad historik och uppdateras inte.";
 "dock_capacity_verdict_off" = "Av";

@@ -2887,7 +2887,7 @@
 "dock_capacity_verdict_tight" = "ぎりぎり";
 "dock_capacity_verdict_upgrade" = "アップグレードを推奨";
 "dock_capacity_record_title" = "メモリとディスクの履歴を記録";
-"dock_capacity_record_subtitle" = "メモリ使用量、メモリプレッシャー、スワップ、ディスク容量を1分ごとに測定し、1時間ごとの集計をこのMacに最大90日間保存します。オフにしても、保存済みのデータは残ります。";
+"dock_capacity_record_subtitle" = "メモリ使用量、メモリプレッシャー、スワップを1分ごとに、ディスク容量を10分ごとに測定し、1時間ごとの集計をこのMacに最大90日間保存します。オフにしても、保存済みのデータは残ります。";
 "dock_capacity_off_no_advice" = "記録はオフです。このMacについてのアドバイスを受け取るにはオンにしてください。";
 "dock_capacity_off_stale" = "記録はオフのため、このアドバイスは以前に記録された履歴のみに基づいており、更新されません。";
 "dock_capacity_verdict_off" = "オフ";

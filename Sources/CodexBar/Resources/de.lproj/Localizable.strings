@@ -2885,7 +2885,7 @@
 "dock_capacity_verdict_tight" = "Knapp";
 "dock_capacity_verdict_upgrade" = "Upgrade empfohlen";
 "dock_capacity_record_title" = "Arbeitsspeicher- und Festplattenverlauf aufzeichnen";
-"dock_capacity_record_subtitle" = "Misst einmal pro Minute Arbeitsspeichernutzung, Speicherdruck, Swap und Festplattenplatz und speichert stündliche Werte bis zu 90 Tage lang auf diesem Mac. Beim Ausschalten bleibt das bereits Gespeicherte erhalten.";
+"dock_capacity_record_subtitle" = "Misst einmal pro Minute Arbeitsspeichernutzung, Speicherdruck und Swap sowie alle 10 Minuten den Festplattenplatz und speichert stündliche Werte bis zu 90 Tage lang auf diesem Mac. Beim Ausschalten bleibt das bereits Gespeicherte erhalten.";
 "dock_capacity_off_no_advice" = "Die Aufzeichnung ist aus. Schalten Sie sie ein, um Empfehlungen für diesen Mac zu erhalten.";
 "dock_capacity_off_stale" = "Die Aufzeichnung ist aus. Diese Empfehlung beruht nur auf früher aufgezeichnetem Verlauf und wird nicht aktualisiert.";
 "dock_capacity_verdict_off" = "Aus";

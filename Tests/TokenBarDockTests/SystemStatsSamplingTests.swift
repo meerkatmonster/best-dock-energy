@@ -22,7 +22,11 @@ private final class FakeSensors: @unchecked Sendable {
             memory: { self.count("memory"); return (app: 1, wired: 1, compressed: 1) },
             memoryPressure: { .normal },
             swapUsed: { 0 },
-            thermal: { self.count("thermal"); return ThermalSensors.Reading(hottestDie: 50) },
+            thermal: { includingBattery in
+                self.count("thermal")
+                if includingBattery { self.count("battery sensors") }
+                return ThermalSensors.Reading(hottestDie: 50, battery: includingBattery ? 30 : nil)
+            },
             thermalState: { .nominal },
             gpu: { self.count("gpu"); return 10 },
             network: { self.count("network"); return self.network },
@@ -62,6 +66,54 @@ struct SystemStatsSourcesTests {
         // Ranked below a widget that did not fit: it would not get a place anyway.
         #expect(SystemStatsSources.needed(enabled: [.cpu, .disk, .battery], visible: [.cpu]) == [.cpu])
         #expect(!SystemStatsSources.needed(enabled: [.cpu], visible: [.cpu]).contains(.battery))
+    }
+}
+
+struct BatterySensorSamplingTests {
+    @Test
+    func `the strip's temperature never reads the battery's sensors and the menu's full reading does`() {
+        let sensors = FakeSensors()
+        let reader = SystemStatsReader(sensors: sensors.sensors)
+        let strip = reader.sample(sources: .needed(enabled: DockWidgetKind.allCases, visible: DockWidgetKind.allCases))
+        #expect(strip.temperature == 50)
+        #expect(strip.batteryTemperature == nil)
+        #expect(sensors.reads["battery sensors"] == nil)
+
+        let menu = reader.sample(sources: .all)
+        #expect(menu.batteryTemperature == 30)
+        #expect(sensors.reads["battery sensors"] == 1)
+    }
+}
+
+struct CapacityDiskMeterTests {
+    @Test
+    func `free disk space is read every ten minutes and again right after a failure`() {
+        var time: TimeInterval = 5000
+        var reads = 0
+        var available: UInt64? = 400
+        let meter = CapacityRecorder.DiskMeter(
+            read: { reads += 1; return available.map { (total: 1000, available: $0) } },
+            clock: { time })
+        // Twenty-one readings a minute apart: at 0, 10 and 20 minutes.
+        for minute in 0...20 {
+            time = 5000 + Double(minute) * 60
+            #expect(meter.next()?.available == 400)
+        }
+        #expect(reads == 3)
+
+        // The clock counts time asleep: a reading from before is not repeated.
+        available = 300
+        time += 8 * 3600
+        #expect(meter.next()?.available == 300)
+        #expect(reads == 4)
+
+        available = nil
+        time += 600
+        #expect(meter.next() == nil)
+        time += 60
+        available = 200
+        #expect(meter.next()?.available == 200)
+        #expect(reads == 6)
     }
 }
 

@@ -2889,7 +2889,7 @@
 "dock_capacity_verdict_tight" = "Just";
 "dock_capacity_verdict_upgrade" = "Es recomana ampliar";
 "dock_capacity_record_title" = "Registra l’historial de memòria i disc";
-"dock_capacity_record_subtitle" = "Mesura un cop per minut l’ús de memòria, la pressió de memòria, l’intercanvi (swap) i l’espai en disc, i desa totals per hora en aquest Mac durant 90 dies com a màxim. Si ho desactives, es conserva el que ja s’ha desat.";
+"dock_capacity_record_subtitle" = "Mesura un cop per minut l’ús de memòria, la pressió de memòria i l’intercanvi (swap), i cada 10 minuts l’espai en disc, i desa totals per hora en aquest Mac durant 90 dies com a màxim. Si ho desactives, es conserva el que ja s’ha desat.";
 "dock_capacity_off_no_advice" = "El registre està desactivat. Activa’l per rebre recomanacions sobre aquest Mac.";
 "dock_capacity_off_stale" = "El registre està desactivat, així que aquesta recomanació només fa servir l’historial registrat abans i no s’actualitza.";
 "dock_capacity_verdict_off" = "Desactivat";

@@ -257,14 +257,18 @@ public final class CapacityRecorder {
 
     private nonisolated static func makeSystemSampler() -> Sampler {
         let swapTraffic = SwapTrafficMeter()
-        return { self.sampleNow(swapTraffic: swapTraffic) }
+        let disk = DiskMeter()
+        return { self.sampleNow(swapTraffic: swapTraffic, disk: disk) }
     }
 
-    nonisolated static func sampleNow(swapTraffic: SwapTrafficMeter? = nil) -> CapacitySample? {
+    nonisolated static func sampleNow(
+        swapTraffic: SwapTrafficMeter? = nil,
+        disk: DiskMeter = DiskMeter()) -> CapacitySample?
+    {
         // Taken first, on the sampling queue, so the reading is filed under the time it describes.
         let takenAt = Date()
         guard let memory = SystemStatsReader.readMemory() else { return nil }
-        let disk = DiskSource.read()
+        let disk = disk.next()
         return CapacitySample(
             memoryUsed: memory.app + memory.wired + memory.compressed,
             memoryTotal: ProcessInfo.processInfo.physicalMemory,
@@ -275,6 +279,39 @@ public final class CapacityRecorder {
             diskTotal: disk?.total ?? 0,
             swapTraffic: swapTraffic?.next(SwapTrafficMeter.readTotal()),
             takenAt: takenAt)
+    }
+
+    /// Reads free disk space every ten minutes and repeats the last reading in between. It moves slowly, the history
+    /// keeps one figure an hour, and it costs far more to read than the rest of the sample.
+    final class DiskMeter: @unchecked Sendable {
+        typealias Reading = (total: UInt64, available: UInt64)
+        static let interval: TimeInterval = 600
+
+        private let read: () -> Reading?
+        private let clock: () -> TimeInterval
+        private let lock = NSLock()
+        private var last: (reading: Reading, time: TimeInterval)?
+
+        /// - Parameter clock: Seconds that keep counting while the Mac sleeps, so a reading from before a sleep is not
+        ///   repeated after it.
+        init(
+            read: @escaping () -> Reading? = DiskSource.read,
+            clock: @escaping () -> TimeInterval = { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1e9 })
+        {
+            self.read = read
+            self.clock = clock
+        }
+
+        /// A failed reading is not repeated: the next sample tries again.
+        func next() -> Reading? {
+            self.lock.withLock {
+                let now = self.clock()
+                // The timer may fire a few seconds early or late; a tenth sample must not slip to the eleventh.
+                if let last = self.last, now - last.time < Self.interval - 10 { return last.reading }
+                self.last = self.read().map { ($0, now) }
+                return self.last?.reading
+            }
+        }
     }
 
     /// Turns the kernel's running count of bytes swapped in and out into the amount moved between readings.

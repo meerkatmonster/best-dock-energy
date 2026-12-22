@@ -50,7 +50,13 @@ public struct SystemStatsSources: OptionSet, Hashable, Sendable {
     public static let disk = Self(rawValue: 1 << 6)
     public static let volume = Self(rawValue: 1 << 7)
 
-    public static let all: Self = [.cpu, .memory, .temperature, .gpu, .network, .battery, .disk, .volume]
+    /// The battery's own sensors. Only the widget menu shows them, so the strip does not read them; they are read
+    /// together with ``temperature``, never alone.
+    public static let batteryTemperature = Self(rawValue: 1 << 8)
+
+    public static let all: Self = [
+        .cpu, .memory, .temperature, .batteryTemperature, .gpu, .network, .battery, .disk, .volume,
+    ]
 
     /// What one widget draws from. Calendars and clocks need no sensor.
     public init(for kind: DockWidgetKind) {

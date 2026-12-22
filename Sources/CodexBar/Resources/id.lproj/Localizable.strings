@@ -2889,7 +2889,7 @@
 "dock_capacity_verdict_tight" = "Pas-pasan";
 "dock_capacity_verdict_upgrade" = "Disarankan upgrade";
 "dock_capacity_record_title" = "Rekam riwayat memori dan disk";
-"dock_capacity_record_subtitle" = "Mengukur penggunaan memori, tekanan memori, swap, dan ruang disk sekali per menit, lalu menyimpan total per jam di Mac ini hingga 90 hari. Mematikannya tetap menyimpan data yang sudah ada.";
+"dock_capacity_record_subtitle" = "Mengukur penggunaan memori, tekanan memori, dan swap sekali per menit serta ruang disk setiap 10 menit, lalu menyimpan total per jam di Mac ini hingga 90 hari. Mematikannya tetap menyimpan data yang sudah ada.";
 "dock_capacity_off_no_advice" = "Perekaman nonaktif. Aktifkan untuk mendapatkan saran tentang Mac ini.";
 "dock_capacity_off_stale" = "Perekaman nonaktif, jadi saran ini hanya memakai riwayat yang direkam sebelumnya dan tidak diperbarui.";
 "dock_capacity_verdict_off" = "Nonaktif";

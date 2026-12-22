@@ -2892,7 +2892,7 @@
 "dock_capacity_verdict_tight" = "Tight";
 "dock_capacity_verdict_upgrade" = "Upgrade suggested";
 "dock_capacity_record_title" = "Record memory and disk history";
-"dock_capacity_record_subtitle" = "Samples memory use, memory pressure, swap, and disk space once a minute and keeps hourly totals on this Mac for up to 90 days. Turning this off keeps what is already stored.";
+"dock_capacity_record_subtitle" = "Samples memory use, memory pressure, and swap once a minute and disk space every 10 minutes, and keeps hourly totals on this Mac for up to 90 days. Turning this off keeps what is already stored.";
 "dock_capacity_off_no_advice" = "Recording is off. Turn it on to get advice about this Mac.";
 "dock_capacity_off_stale" = "Recording is off, so this advice uses only history recorded earlier and is not being updated.";
 "dock_capacity_verdict_off" = "Off";

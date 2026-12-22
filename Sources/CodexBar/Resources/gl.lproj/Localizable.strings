@@ -2886,7 +2886,7 @@
 "dock_capacity_verdict_tight" = "Xusto";
 "dock_capacity_verdict_upgrade" = "Recoméndase ampliar";
 "dock_capacity_record_title" = "Rexistrar o historial de memoria e disco";
-"dock_capacity_record_subtitle" = "Mide unha vez por minuto o uso de memoria, a presión de memoria, o swap e o espazo no disco, e garda totais por hora neste Mac durante un máximo de 90 días. Se o desactivas, consérvase o que xa está gardado.";
+"dock_capacity_record_subtitle" = "Mide unha vez por minuto o uso de memoria, a presión de memoria e o swap, e cada 10 minutos o espazo no disco, e garda totais por hora neste Mac durante un máximo de 90 días. Se o desactivas, consérvase o que xa está gardado.";
 "dock_capacity_off_no_advice" = "O rexistro está desactivado. Actívao para recibir recomendacións sobre este Mac.";
 "dock_capacity_off_stale" = "O rexistro está desactivado, así que esta recomendación só usa o historial rexistrado antes e non se actualiza.";
 "dock_capacity_verdict_off" = "Desactivado";

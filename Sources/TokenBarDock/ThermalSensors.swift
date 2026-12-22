@@ -50,9 +50,9 @@ final class ThermalSensors {
         }
     }
 
-    func read() -> Reading {
+    func read(includingBattery: Bool) -> Reading {
         let dies = self.dieSensors.compactMap(self.temperature(of:))
-        let batteries = self.batterySensors.compactMap(self.temperature(of:))
+        let batteries = includingBattery ? self.batterySensors.compactMap(self.temperature(of:)) : []
         return Reading(
             hottestDie: dies.max(),
             averageDie: dies.isEmpty ? nil : dies.reduce(0, +) / Double(dies.count),

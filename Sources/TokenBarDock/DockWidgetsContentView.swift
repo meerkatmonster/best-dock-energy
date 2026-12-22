@@ -2,7 +2,7 @@ import AppKit
 
 /// Draws the widget strip: a row of small system readouts, in the user's priority order.
 @MainActor
-final class DockWidgetsContentView: DockPanelContentView {
+class DockWidgetsContentView: DockPanelContentView {
     /// The widgets that currently fit, in display order.
     var kinds: [DockWidgetKind] = [] {
         didSet {
@@ -13,11 +13,17 @@ final class DockWidgetsContentView: DockPanelContentView {
     }
 
     var snapshot = SystemStatsSnapshot() {
-        didSet { if self.snapshot != oldValue { self.refreshDescription() } }
+        didSet { self.redrawIfReadingsChanged() }
     }
 
+    /// Drawn by the network widget only.
     var history = SystemStatsHistory() {
-        didSet { if self.history != oldValue { self.needsDisplay = true } }
+        didSet {
+            guard self.kinds.contains(.network), self.history.networkDown != oldValue.networkDown
+                || self.history.networkUp != oldValue.networkUp
+            else { return }
+            self.needsDisplay = true
+        }
     }
 
     var calendar = DockCalendarSnapshot() {
@@ -25,7 +31,7 @@ final class DockWidgetsContentView: DockPanelContentView {
     }
 
     var temperatureOverview: TemperatureOverview? {
-        didSet { if self.temperatureOverview != oldValue { self.refreshDescription() } }
+        didSet { if self.temperatureOverview != oldValue { self.redrawIfReadingsChanged() } }
     }
 
     /// Follows the system's setting; see
@@ -50,6 +56,10 @@ final class DockWidgetsContentView: DockPanelContentView {
     private nonisolated(unsafe) var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
     private let temperatureUnitSource: () -> SystemTemperatureUnit
     private var temperatureUnitObserver: TemperatureUnitObserver?
+    /// What the last redraw for a new reading was asked for.
+    private var drawnReadings: DrawnReadings?
+    /// The area with a hover text; nil while the strip has none to give.
+    private var toolTipBounds: CGRect?
 
     /// - Parameter notifications: Where time zone, clock and locale changes are posted; injectable for tests, like
     ///   the rest.
@@ -104,11 +114,95 @@ final class DockWidgetsContentView: DockPanelContentView {
         return self.kinds.compactMap { self.shortDescription(of: $0, now: now) }.joined(separator: "\n")
     }
 
+    // The hover text and the accessibility texts are built when someone asks for them, not on every reading.
+
     override func refreshDescription() {
-        super.refreshDescription()
-        let summary = self.withAccessibilityNotice(self.shortDescription)
-        self.toolTip = summary.isEmpty ? nil : summary
-        self.setAccessibilityHelp(DockWidgetText.string("dock_widget_strip_click_for_details"))
+        self.updateToolTipArea()
+        self.needsDisplay = true
+    }
+
+    override var toolTip: String? {
+        get {
+            let summary = self.withAccessibilityNotice(self.shortDescription)
+            return summary.isEmpty ? nil : summary
+        }
+        set { super.toolTip = newValue }
+    }
+
+    override func accessibilityLabel() -> String? {
+        self.accessibilityTitle
+    }
+
+    override func accessibilityValue() -> Any? {
+        self.withAccessibilityNotice(self.contentDescription)
+    }
+
+    override func accessibilityHelp() -> String? {
+        DockWidgetText.string("dock_widget_strip_click_for_details")
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        self.updateToolTipArea()
+    }
+
+    /// Asks AppKit to come back for the hover text (``view(_:stringForToolTip:point:userData:)``) anywhere on the
+    /// strip. A strip with only a clock has none.
+    private func updateToolTipArea() {
+        let hasText = self.needsAccessibility || self.kinds.contains { $0 != .clock }
+        let area = hasText && !self.bounds.isEmpty ? self.bounds : nil
+        guard area != self.toolTipBounds else { return }
+        self.removeAllToolTips()
+        self.toolTipBounds = area
+        if let area {
+            self.addToolTip(area, owner: self, userData: nil)
+        }
+    }
+
+    /// Everything the strip draws from a system reading, as precisely as it shows. Clocks and the calendar redraw on
+    /// their own.
+    private struct DrawnReadings: Equatable {
+        var gauges: [GaugeReading] = []
+        var battery: SystemBatteryStatus?
+        /// In words, so an estimate or a language that changes counts too.
+        var batteryStatus: String?
+        var networkRates: [String] = []
+    }
+
+    private func currentReadings() -> DrawnReadings {
+        var readings = DrawnReadings()
+        for kind in self.kinds {
+            switch kind {
+            case .battery:
+                readings.battery = self.snapshot.battery
+                readings.batteryStatus = self.snapshot.battery.map {
+                    SystemStatsFormatting.batteryStatus($0, style: .compact)
+                }
+            case .network:
+                readings.networkRates = [self.snapshot.networkDownRate, self.snapshot.networkUpRate].map {
+                    $0.map(SystemStatsFormatting.rate) ?? ""
+                }
+            default:
+                guard var reading = self.gaugeReading(kind) else { continue }
+                // The ring moves in whole percents, like its figure.
+                reading.fraction = reading.fraction.map { ($0 * 100).rounded() }
+                readings.gauges.append(reading)
+            }
+        }
+        return readings
+    }
+
+    /// A reading arrives every two seconds and often shows the same figures; then nothing is redrawn.
+    private func redrawIfReadingsChanged() {
+        let readings = self.currentReadings()
+        guard readings != self.drawnReadings else { return }
+        self.drawnReadings = readings
+        self.needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.needsDisplay = true
     }
 
     /// Offers "Allow Accessibility…" while it is missing, like the notice glyph.
@@ -210,7 +304,7 @@ final class DockWidgetsContentView: DockPanelContentView {
     // MARK: - Gauge
 
     /// What one ring shows.
-    struct GaugeReading {
+    struct GaugeReading: Equatable {
         var value: String?
         var unit: String
         var fraction: Double?
@@ -1054,6 +1148,10 @@ final class DockWidgetsContentView: DockPanelContentView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // A tooltip area belongs to the window it was added in.
+        self.removeAllToolTips()
+        self.toolTipBounds = nil
+        self.updateToolTipArea()
         self.updateMinuteTimer()
     }
 
@@ -1129,6 +1227,17 @@ final class DockWidgetsContentView: DockPanelContentView {
             self.scheduleMinuteTimer()
         }
         self.refreshDescription()
+    }
+}
+
+extension DockWidgetsContentView: NSViewToolTipOwner {
+    func view(
+        _ view: NSView,
+        stringForToolTip tag: NSView.ToolTipTag,
+        point: NSPoint,
+        userData data: UnsafeMutableRawPointer?) -> String
+    {
+        self.toolTip ?? ""
     }
 }
 
