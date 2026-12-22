@@ -3307,3 +3307,8 @@
 "tokenbar_codex_install_detail" = "A CLI de Codex non está instalada. Instálaa desde https://github.com/openai/codex, executa codex unha vez para iniciar sesión e despois actualiza.";
 "dock_temp_show_title" = "Mostrar a temperatura da CPU (usa unha interface de macOS non documentada)";
 "dock_temp_show_subtitle" = "Mentres estea desactivado, non se len os sensores de temperatura.";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "O asistente de seguridade detívose";
+"dock_agents_helper_lost_message" = "Os teus axentes seguen en pausa. Se Best Dock Energy falla ou se forza a súa saída agora, seguirán en pausa ata que o volvas abrir. Segue intentando reiniciar o asistente.";
+"dock_agents_helper_lost_keep" = "Manter en pausa";

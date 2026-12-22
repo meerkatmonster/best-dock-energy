@@ -3300,3 +3300,8 @@
 "tokenbar_codex_install_detail" = "未安装 Codex CLI。请从 https://github.com/openai/codex 安装，运行一次 codex 登录，然后刷新。";
 "dock_temp_show_title" = "显示 CPU 温度（使用未公开的 macOS 接口）";
 "dock_temp_show_subtitle" = "关闭时不会读取温度传感器。";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "安全辅助程序已停止";
+"dock_agents_helper_lost_message" = "你的代理仍处于暂停状态。如果 Best Dock Energy 现在崩溃或被强制退出，它们会一直暂停，直到你再次打开它。应用会继续尝试重新启动辅助程序。";
+"dock_agents_helper_lost_keep" = "保持暂停";

@@ -3310,3 +3310,8 @@
 "tokenbar_codex_install_detail" = "ยังไม่ได้ติดตั้ง Codex CLI ติดตั้งจาก https://github.com/openai/codex เรียกใช้ codex หนึ่งครั้งเพื่อลงชื่อเข้าใช้ แล้วรีเฟรช";
 "dock_temp_show_title" = "แสดงอุณหภูมิ CPU (ใช้อินเทอร์เฟซของ macOS ที่ไม่มีเอกสารเผยแพร่)";
 "dock_temp_show_subtitle" = "เมื่อปิดอยู่ จะไม่มีการอ่านเซ็นเซอร์อุณหภูมิ";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "ตัวช่วยความปลอดภัยหยุดทำงาน";
+"dock_agents_helper_lost_message" = "เอเจนต์ของคุณยังหยุดชั่วคราวอยู่ หาก Best Dock Energy ขัดข้องหรือถูกบังคับออกตอนนี้ เอเจนต์จะหยุดอยู่จนกว่าคุณจะเปิดแอปอีกครั้ง แอปจะพยายามเริ่มตัวช่วยใหม่ต่อไป";
+"dock_agents_helper_lost_keep" = "คงการหยุดไว้";

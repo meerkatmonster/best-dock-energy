@@ -3311,3 +3311,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI yüklü değil. https://github.com/openai/codex adresinden yükleyin, oturum açmak için codex komutunu bir kez çalıştırın, sonra yenileyin.";
 "dock_temp_show_title" = "CPU sıcaklığını göster (belgelenmemiş bir macOS arayüzü kullanır)";
 "dock_temp_show_subtitle" = "Bu kapalıyken sıcaklık sensörleri okunmaz.";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Güvenlik yardımcısı durdu";
+"dock_agents_helper_lost_message" = "Ajanların hâlâ duraklatılmış durumda. Best Dock Energy şimdi çökerse veya çıkmaya zorlanırsa, sen yeniden açana kadar duraklatılmış kalırlar. Uygulama yardımcıyı yeniden başlatmayı denemeyi sürdürüyor.";
+"dock_agents_helper_lost_keep" = "Duraklatılmış Bırak";

@@ -1134,6 +1134,9 @@ What pausing does and does not free:
     resume, then asks only if something stayed frozen.
 - **If Best Dock Energy crashes or is killed** while agents are paused, a small helper the pause started outside Best Dock Energy
   resumes every agent it froze, unless Best Dock Energy is running again within about a minute.
+- **If that helper dies** while agents are paused, Best Dock Energy notices within 30 seconds and starts another. If it
+  cannot, it says so once and offers Keep Paused or Resume All Agents, and keeps trying. Agents are never resumed
+  just because the helper is gone.
 - **If Orca quits** while agents are paused, Best Dock Energy resumes them: quitting Orca ends its agents, but a frozen
   process cannot act on that until it is resumed, so it would otherwise sit frozen in memory for nothing.
 - **If something else resumes them** (the helper, or `--resume-now` below), the panel notices within 30 seconds.

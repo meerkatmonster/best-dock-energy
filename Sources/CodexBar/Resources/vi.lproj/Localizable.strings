@@ -3309,3 +3309,8 @@
 "tokenbar_codex_install_detail" = "Chưa cài Codex CLI. Cài từ https://github.com/openai/codex, chạy codex một lần để đăng nhập, rồi làm mới.";
 "dock_temp_show_title" = "Hiện nhiệt độ CPU (dùng giao diện macOS không được công bố)";
 "dock_temp_show_subtitle" = "Khi tắt, các cảm biến nhiệt độ không được đọc.";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Trình trợ giúp an toàn đã dừng";
+"dock_agents_helper_lost_message" = "Các tác tử của bạn vẫn đang tạm dừng. Nếu Best Dock Energy gặp sự cố hoặc bị buộc thoát lúc này, chúng sẽ tạm dừng cho đến khi bạn mở lại ứng dụng. Ứng dụng vẫn tiếp tục thử khởi động lại trình trợ giúp.";
+"dock_agents_helper_lost_keep" = "Giữ tạm dừng";

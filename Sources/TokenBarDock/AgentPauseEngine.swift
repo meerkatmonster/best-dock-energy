@@ -107,7 +107,25 @@ protocol AgentPauseHelperLaunching: Sendable {
     func arm(store: PauseJournalStore, owner: ProcessIdentity, generation: String) async -> Bool
 }
 
-public actor AgentPauseEngine: AgentPausing {
+/// Whether the crash helper that covers a pause is there.
+public enum AgentPauseHelperHealth: Equatable, Sendable {
+    /// Nothing for this app's helper to cover: no pause, or one another Token Bar owns or a quit kept.
+    case notNeeded
+    case running
+    /// Could not be determined; conclude nothing.
+    case unknown
+    /// It was gone, and a new one now covers the pause.
+    case rearmed
+    /// It is gone and no new one could be confirmed.
+    case failed
+}
+
+/// Optional for a pause engine: checks its crash helper while paused, and replaces a dead one. Never resumes agents.
+public protocol AgentPauseHelperChecking: AnyObject, Sendable {
+    func checkHelper() async -> AgentPauseHelperHealth
+}
+
+public actor AgentPauseEngine: AgentPausing, AgentPauseHelperChecking {
     // MARK: Configuration
 
     private let store: PauseJournalStore
@@ -371,6 +389,37 @@ public actor AgentPauseEngine: AgentPausing {
             self.setState(.running)
         }
         return self.state
+    }
+
+    // MARK: The crash helper while paused
+
+    /// Starts a new crash helper when the one covering this app's pause has died. The agents stay exactly as they are
+    /// whatever the outcome. Arming runs without the transaction lock, so Resume never waits for it.
+    public func checkHelper() async -> AgentPauseHelperHealth {
+        guard let owner = self.ownIdentity, let generation = self.coveredGeneration(owner) else { return .notNeeded }
+        switch self.store.isHelperRunning() {
+        case true?: return .running
+        case nil: return .unknown
+        case false?: break
+        }
+        if let helper = self.helper, await helper.arm(store: self.store, owner: owner, generation: generation) {
+            self.logger.info("Started a new crash helper for the current pause")
+            return .rearmed
+        }
+        // The pause may have ended, or been kept for a quit, while the helper was starting.
+        guard self.coveredGeneration(owner) == generation else { return .notNeeded }
+        self.logger.error("The crash helper is gone and a new one could not be confirmed")
+        return .failed
+    }
+
+    /// The generation of a pause that `owner`'s crash helper should be watching now, if any.
+    private func coveredGeneration(_ owner: ProcessIdentity) -> String? {
+        guard self.state.isPaused || (self.failureHasJournal && self.isFailed),
+              case let .journal(journal) = self.store.readJournal(),
+              let record = self.store.readOwner(), record.generation == journal.generation,
+              record.identity == owner, !record.keepPaused
+        else { return nil }
+        return journal.generation
     }
 
     // MARK: Quitting

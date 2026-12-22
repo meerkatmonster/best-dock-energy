@@ -269,6 +269,10 @@ public enum DockAgentsText {
         "dock_agents_pause_error_title": "Agents were not paused",
         "dock_agents_pause_no_helper": "This build has no safety helper, so it cannot pause agents. "
             + "Package Best Dock Energy to use Pause All Agents.",
+        "dock_agents_helper_lost_title": "The safety helper stopped",
+        "dock_agents_helper_lost_message": "Your agents are still paused. If Best Dock Energy crashes or is forced to "
+            + "quit now, they stay paused until you open it again. It keeps trying to restart the helper.",
+        "dock_agents_helper_lost_keep": "Keep Paused",
     ]
 
     /// Count phrases, in English: the singular and the general form. The count is the only argument; the app's

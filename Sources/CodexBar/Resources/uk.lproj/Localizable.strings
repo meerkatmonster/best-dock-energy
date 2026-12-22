@@ -3309,3 +3309,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI не встановлено. Установіть його з https://github.com/openai/codex, запустіть codex один раз для входу, а потім оновіть.";
 "dock_temp_show_title" = "Показувати температуру процесора (використовує недокументований інтерфейс macOS)";
 "dock_temp_show_subtitle" = "Поки вимкнено, датчики температури не зчитуються.";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "Захисний помічник зупинився";
+"dock_agents_helper_lost_message" = "Ваші агенти досі призупинені. Якщо Best Dock Energy зараз аварійно завершиться або буде закритий примусово, вони залишаться призупиненими, доки ви не відкриєте його знову. Програма й далі намагається перезапустити помічника.";
+"dock_agents_helper_lost_keep" = "Залишити призупиненими";

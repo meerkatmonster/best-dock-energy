@@ -156,6 +156,16 @@ struct TokenBarAgentsControllerTests {
         }
     }
 
+    /// Answers for a crash helper that can die while paused.
+    final class HelperCheckingEngine: FakeEngine, AgentPauseHelperChecking, @unchecked Sendable {
+        var health: AgentPauseHelperHealth = .running
+
+        func checkHelper() async -> AgentPauseHelperHealth {
+            self.record("checkHelper")
+            return self.health
+        }
+    }
+
     @MainActor
     final class FakeOrca: TokenBarOrcaOpening {
         var isOrcaInstalled = true
@@ -208,6 +218,8 @@ struct TokenBarAgentsControllerTests {
         var quitAnyway = true
         var pauseErrors: [String] = []
         var canPause = true
+        var lostHelperAlerts = 0
+        var resumesAfterLostHelper = false
         let workspaces = OrcaWorkspaceDirectory()
         lazy var controller = TokenBarAgentsController(
             feed: self.feed,
@@ -232,7 +244,11 @@ struct TokenBarAgentsControllerTests {
                 return self.quitAnyway
             },
             scheduleAfterMenus: { action in Task { @MainActor in action() } },
-            showPauseError: { [unowned self] in self.pauseErrors.append($0) })
+            showPauseError: { [unowned self] in self.pauseErrors.append($0) },
+            askAboutLostHelper: { [unowned self] in
+                self.lostHelperAlerts += 1
+                return self.resumesAfterLostHelper
+            })
 
         init(engine: FakeEngine = FakeEngine()) {
             self.engine = engine
@@ -976,6 +992,63 @@ extension TokenBarAgentsControllerTests {
         harness.orca.isOrcaRunning = false
         let resume = harness.controller.contextMenuItems().first { $0.title == "Resume All Agents" }
         #expect(resume?.isEnabled == true)
+    }
+}
+
+// MARK: - A crash helper that died
+
+extension TokenBarAgentsControllerTests {
+    /// One tick and the helper check it starts.
+    private static func tick(_ harness: Harness) async {
+        let before = harness.engine.count("checkHelper")
+        harness.controller.tick()
+        await self.settle { harness.engine.count("checkHelper") > before }
+        // The answer, and the alert it may schedule.
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    @Test
+    func `a lost crash helper is reported once, and only the user resumes`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let engine = HelperCheckingEngine(state: paused)
+        let harness = Harness(engine: engine)
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        await Self.tick(harness)
+        engine.health = .rearmed
+        await Self.tick(harness)
+        engine.health = .unknown
+        await Self.tick(harness)
+        #expect(harness.lostHelperAlerts == 0)
+
+        engine.health = .failed
+        await Self.tick(harness)
+        await Self.tick(harness)
+        #expect(harness.lostHelperAlerts == 1)
+        #expect(harness.controller.pauseState == paused)
+        #expect(engine.count("resume") == 0)
+
+        // It came back and died again: worth saying again. This time the user resumes.
+        engine.health = .rearmed
+        await Self.tick(harness)
+        engine.health = .failed
+        harness.resumesAfterLostHelper = true
+        await Self.tick(harness)
+        await Self.settle { harness.controller.pauseState == .running }
+        #expect(harness.lostHelperAlerts == 2)
+        #expect(engine.count("resume") == 1)
+    }
+
+    @Test
+    func `the crash helper is not checked while agents run`() async {
+        let engine = HelperCheckingEngine()
+        let harness = Harness(engine: engine)
+        harness.controller.start()
+        await Self.settle { engine.count("currentState") > 0 }
+        harness.controller.tick()
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(engine.count("checkHelper") == 0)
     }
 }
 

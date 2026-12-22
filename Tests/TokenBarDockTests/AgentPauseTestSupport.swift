@@ -229,6 +229,8 @@ final class RecordingHelperLauncher: AgentPauseHelperLaunching, @unchecked Senda
     private var seen: [(journal: PauseJournalReadResult, owner: PauseOwnerRecord?, generation: String)] = []
     /// What `arm` answers.
     var acknowledges = true
+    /// Runs before `arm` answers, for something that happens while the helper starts.
+    var duringArm: (@Sendable () -> Void)?
 
     init(acknowledges: Bool = true) {
         self.acknowledges = acknowledges
@@ -250,6 +252,7 @@ final class RecordingHelperLauncher: AgentPauseHelperLaunching, @unchecked Senda
             self.count += 1
             self.seen.append((journal, record, generation))
         }
+        self.duringArm?()
         return self.acknowledges
     }
 }

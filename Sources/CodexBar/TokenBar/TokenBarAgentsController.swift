@@ -86,6 +86,8 @@ final class TokenBarAgentsController {
     private let announce: @MainActor (String) -> Void
     /// Asks whether to quit anyway after the quit prompt's choice could not be carried out. True quits.
     private let askAfterQuitProblem: @MainActor (QuitProblem) -> Bool
+    /// Says that the crash helper died while paused and could not be replaced. True when the user chose to resume.
+    private let askAboutLostHelper: @MainActor () -> Bool
     /// Runs work after menus close: the run loop in the app, a task in tests.
     private let scheduleAfterMenus: @MainActor (@escaping @MainActor () -> Void) -> Void
 
@@ -108,6 +110,9 @@ final class TokenBarAgentsController {
     /// the state until it ends.
     private var operationInFlight = false
     private var reminderAnnounced = false
+    private var helperCheckInFlight = false
+    /// The user knows about this pause's lost crash helper; cleared once a helper runs again or the pause ends.
+    private var lostHelperReported = false
     private var pauseTimer: Timer?
     /// Delivers the engine's own state changes in order; finished by `stop()`.
     private var engineStates: AsyncStream<AgentPauseState>.Continuation?
@@ -153,13 +158,15 @@ final class TokenBarAgentsController {
         askAfterQuitProblem: @escaping @MainActor (QuitProblem) -> Bool = TokenBarAgentsController.runQuitProblemAlert,
         scheduleAfterMenus: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = TokenBarAgentsController
             .performOnRunLoop,
-        showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert)
+        showPauseError: @escaping @MainActor (String) -> Void = TokenBarAgentsController.runPauseErrorAlert,
+        askAboutLostHelper: @escaping @MainActor () -> Bool = TokenBarAgentsController.runLostHelperAlert)
     {
         self.feed = feed
         self.engine = engine
         self.workspaces = workspaces
         self.canPause = canPause
         self.showPauseError = showPauseError
+        self.askAboutLostHelper = askAboutLostHelper
         self.orca = orca
         self.panel = panel
         self.settings = settings
@@ -593,6 +600,9 @@ final class TokenBarAgentsController {
         if !state.isPaused || !wasPaused {
             self.reminderAnnounced = false
         }
+        if !self.mayHoldAgents {
+            self.lostHelperReported = false
+        }
         if state != .running {
             // What was measured before a pause says nothing about what runs after it.
             self.plan = nil
@@ -645,6 +655,48 @@ final class TokenBarAgentsController {
             self.onChange()
         }
         self.reconcileWithEngine()
+        self.checkHelper()
+    }
+
+    /// Paused, or failed in a way that may have left agents frozen, with nothing being done about it right now.
+    private var mayHoldAgents: Bool {
+        switch self.pauseState {
+        case .paused, .failed: true
+        case .running, .pausing, .resuming: false
+        }
+    }
+
+    /// Makes sure a crash helper still covers the pause, starting a new one when it died. When that fails, says so
+    /// once and keeps trying on later ticks. The agents stay paused unless the user chooses to resume them.
+    func checkHelper() {
+        guard let checking = self.engine as? AgentPauseHelperChecking, self.isStarted, self.mayHoldAgents,
+              !self.helperCheckInFlight, !self.operationInFlight, case .none = self.quit
+        else { return }
+        self.helperCheckInFlight = true
+        let generation = self.generation
+        Task { @MainActor [weak self] in
+            let health = await checking.checkHelper()
+            guard let self else { return }
+            self.helperCheckInFlight = false
+            guard generation == self.generation else { return }
+            switch health {
+            case .running, .rearmed: self.lostHelperReported = false
+            case .failed: self.reportLostHelper()
+            case .notNeeded, .unknown: break
+            }
+        }
+    }
+
+    private func reportLostHelper() {
+        guard !self.lostHelperReported, self.mayHoldAgents else { return }
+        self.lostHelperReported = true
+        // Never on top of an open menu.
+        self.afterMenusClose { [weak self] in
+            guard let self, self.isStarted, self.mayHoldAgents, case .none = self.quit else { return }
+            if self.askAboutLostHelper() {
+                self.resumeAll()
+            }
+        }
     }
 
     /// Runs `action` once AppKit has left every menu's tracking loop, from the run loop rather than from a Swift task:
@@ -894,6 +946,17 @@ final class TokenBarAgentsController {
         alert.informativeText = message
         NSApp.activate()
         alert.runModal()
+    }
+
+    static func runLostHelperAlert() -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = DockAgentsText.string("dock_agents_helper_lost_title")
+        alert.informativeText = DockAgentsText.string("dock_agents_helper_lost_message")
+        alert.addButton(withTitle: DockAgentsText.string("dock_agents_helper_lost_keep"))
+        alert.addButton(withTitle: DockAgentsText.string("dock_agents_menu_resume_all"))
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     static func performOnRunLoop(_ action: @escaping @MainActor () -> Void) {

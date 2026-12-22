@@ -5,7 +5,7 @@ import TokenBarPauseKit
 @testable import TokenBarDock
 
 struct AgentPauseEngineTests {
-    private static func withStore(_ name: String, _ body: (PauseJournalStore) async throws -> Void) async rethrows {
+    static func withStore(_ name: String, _ body: (PauseJournalStore) async throws -> Void) async rethrows {
         let directory = pauseTestDirectory(name)
         defer { try? FileManager.default.removeItem(at: directory) }
         try await body(PauseJournalStore(directory: directory))
@@ -868,5 +868,81 @@ func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws 
             return
         }
         try await Task.sleep(nanoseconds: 5_000_000)
+    }
+}
+
+// MARK: - The crash helper while paused
+
+extension AgentPauseEngineTests {
+    /// This test process as the pause's owner, the way the engine records itself.
+    private static func pausedEngine(
+        _ store: PauseJournalStore,
+        helper: RecordingHelperLauncher) async throws -> (engine: AgentPauseEngine, signals: RecordingSignals)
+    {
+        let fixture = OrcaFixture.make()
+        let signals = RecordingSignals(table: fixture.table)
+        let engine = fixture.engine(store: store, signals: signals, helper: helper)
+        _ = try await engine.pause(engine.plan(), duration: .untilResumed)
+        return (engine, signals)
+    }
+
+    @Test
+    func `a dead crash helper is replaced while paused, and nothing is resumed`() async throws {
+        try await Self.withStore("rearm") { store in
+            let helper = RecordingHelperLauncher()
+            let (engine, signals) = try await Self.pausedEngine(store, helper: helper)
+            #expect(helper.launches == 1)
+            let generation = try #require(Self.journal(store)?.generation)
+
+            // Someone holds the helper lock: the helper is alive.
+            let held = try #require(store.lockHelper().lock)
+            #expect(await engine.checkHelper() == .running)
+            #expect(helper.launches == 1)
+            held.release()
+
+            #expect(await engine.checkHelper() == .rearmed)
+            #expect(helper.launches == 2)
+            #expect(helper.armed.last?.generation == generation)
+
+            helper.acknowledges = false
+            #expect(await engine.checkHelper() == .failed)
+            #expect(await engine.currentState().isPaused)
+            #expect(signals.resumes.isEmpty)
+            #expect(Self.journal(store)?.generation == generation)
+        }
+    }
+
+    @Test
+    func `no helper is started when this app has no pause for it to cover`() async throws {
+        try await Self.withStore("rearm-none") { store in
+            let helper = RecordingHelperLauncher()
+            let (engine, _) = try await Self.pausedEngine(store, helper: helper)
+            let own = try #require(store.readOwner())
+            let journal = try #require(Self.journal(store))
+
+            // A quit that kept the agents paused, then another Token Bar's record.
+            #expect(await engine.keepPausedForQuit())
+            #expect(await engine.checkHelper() == .notNeeded)
+            try store.writeOwner(PauseOwnerRecord(
+                pid: own.pid, startTime: own.startTime + 1, generation: journal.generation, keepPaused: false))
+            #expect(await engine.checkHelper() == .notNeeded)
+            #expect(helper.launches == 1)
+
+            try store.writeOwner(own)
+            #expect(await engine.resume() == .running)
+            #expect(await engine.checkHelper() == .notNeeded)
+            #expect(helper.launches == 1)
+        }
+    }
+
+    @Test
+    func `a pause that ends while its new helper starts is not a failure`() async throws {
+        try await Self.withStore("rearm-race") { store in
+            let helper = RecordingHelperLauncher()
+            let (engine, _) = try await Self.pausedEngine(store, helper: helper)
+            helper.acknowledges = false
+            helper.duringArm = { store.clear() }
+            #expect(await engine.checkHelper() == .notNeeded)
+        }
     }
 }

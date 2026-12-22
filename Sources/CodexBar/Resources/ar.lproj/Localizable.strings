@@ -3312,3 +3312,8 @@
 "tokenbar_codex_install_detail" = "Codex CLI غير مثبّت. ثبّته من https://github.com/openai/codex، وشغّل codex مرة واحدة لتسجيل الدخول، ثم حدّث.";
 "dock_temp_show_title" = "إظهار حرارة المعالج (يستخدم واجهة macOS غير موثّقة)";
 "dock_temp_show_subtitle" = "عند إيقاف هذا الخيار لا تُقرأ حساسات الحرارة.";
+
+/* Best Dock Energy: Orca agents, waiting and awake */
+"dock_agents_helper_lost_title" = "توقف مساعد الأمان";
+"dock_agents_helper_lost_message" = "لا يزال وكلاؤك متوقفين مؤقتًا. إذا تعطّل Best Dock Energy أو أُنهي قسرًا الآن، فسيبقون متوقفين حتى تفتحه مجددًا. وهو يواصل محاولة إعادة تشغيل المساعد.";
+"dock_agents_helper_lost_keep" = "الإبقاء متوقفًا";
