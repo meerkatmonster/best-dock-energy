@@ -1130,7 +1130,9 @@ upstream suites that guard the fork's own changes (sign-ins, consent, kept setti
 in `Scripts/tokenbar_app_tests.txt`. A release-script test fails when the fork changes an upstream test file that has no
 line there, and after an upstream merge until the list's `base` names the merged commit. A run in which no test matched
 fails too, because `swift test` calls that a success. Tests that print nothing for ten minutes are stopped after a
-snapshot of what every thread was doing. Two jobs run side by side. A newer push cancels the older run, so a commit
+snapshot of what every thread was doing. No more tests run at once than the Mac has cores, as several allow a helper
+program only seconds. A test must not ask macOS for an app or file icon: on GitHub's Macs the icon service may never
+answer, and the main thread waits for it. Two jobs run side by side. A newer push cancels the older run, so a commit
 that was overtaken may have no green run; release the newest one. Upstream's `ci.yml` runs only in upstream's repository,
 so the full upstream suite does not run on GitHub here: run it locally after an upstream merge.
 

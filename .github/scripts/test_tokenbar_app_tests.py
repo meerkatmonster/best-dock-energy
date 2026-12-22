@@ -95,6 +95,14 @@ class TestRunTests(unittest.TestCase):
         self.assertEqual(self.run_script("echo failed; exit 3"), (3, "failed\n", ""))
         self.assertEqual(self.run_script("kill -TERM $$")[0], 143)
 
+    def test_a_run_starts_no_more_tests_at_once_than_there_are_cores(self):
+        name = "SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH"
+        with patch.dict(os.environ):
+            os.environ.pop(name, None)
+            self.assertEqual(self.run_script(f"echo ${name}")[1], f"{os.cpu_count()}\n")
+            os.environ[name] = "3"
+            self.assertEqual(self.run_script(f"echo ${name}")[1], "3\n")
+
     def stall(self, script, seconds):
         """Runs a script whose arguments look like the test program's; returns the result and how long it took."""
         with tempfile.TemporaryDirectory() as folder:

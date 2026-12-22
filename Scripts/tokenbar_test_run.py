@@ -241,7 +241,10 @@ def run(command):
     nothing_ran = False
     watch = StallWatch(os.getpid(), float(os.environ.get("CODEXBAR_TEST_STALL_SECONDS") or 600))
     watch.start()
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+    # Swift Testing starts every test at once. Several allow a helper program or a thread only seconds, which a machine
+    # with few cores cannot give them all. An older Swift Testing ignores this.
+    environment = {"SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH": str(os.cpu_count() or 1), **os.environ}
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=environment) as process:
         for line in process.stdout:
             watch.heard()
             nothing_ran = nothing_ran or NOTHING_RAN.encode() in line
