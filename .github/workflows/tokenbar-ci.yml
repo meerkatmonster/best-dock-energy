@@ -14,14 +14,15 @@ concurrency:
   group: tokenbar-ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Two jobs side by side: together the steps take well over an hour on these machines.
 jobs:
-  test:
+  checks:
     if: github.repository == 'meerkatmonster/best-dock-energy'
     # GitHub's Apple silicon Macs (macos-26, xcode-27) often had none free: "not acquired by Runner", after 15 minutes,
     # five times. The Intel ones carry the same Xcode and also cover the Intel half of the app. Release builds are made
     # and tested with Xcode 27 on the owner's Apple silicon Mac.
     runs-on: macos-26-intel
-    timeout-minutes: 150
+    timeout-minutes: 90
     env:
       # As Scripts/test_environment.sh sets for upstream's runner: no Keychain and no real session files in tests.
       CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS: "1"
@@ -56,6 +57,27 @@ jobs:
       - name: Dock tests
         timeout-minutes: 25
         run: bash Scripts/tokenbar_dock_test.sh
+
+  app:
+    if: github.repository == 'meerkatmonster/best-dock-energy'
+    runs-on: macos-26-intel
+    timeout-minutes: 130
+    env:
+      CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS: "1"
+      CODEXBAR_TEST_CODEX_FILE_ISOLATION: "1"
+      CODEXBAR_TEST_SESSION_FILE_ISOLATION: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Xcode 26.6
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          echo "DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer" >> "$GITHUB_ENV"
+          [[ "$(/usr/bin/xcodebuild -version)" == Xcode\ 26* ]]
 
       # Compiles the app and its libraries once; the next step reuses them and adds the test targets. Kept apart
       # because an app that does not compile then fails half an hour earlier.

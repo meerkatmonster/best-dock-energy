@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -94,6 +95,41 @@ class TestRunTests(unittest.TestCase):
         self.assertEqual(self.run_script("echo failed; exit 3"), (3, "failed\n", ""))
         self.assertEqual(self.run_script("kill -TERM $$")[0], 143)
 
+    def stall(self, script, seconds):
+        """Runs a script whose arguments look like the test program's; returns the result and how long it took."""
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder, "swiftpm-testing-helper")
+            program.write_text(script)
+            start = time.monotonic()
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "Scripts/tokenbar_test_run.py"), "run", "--",
+                 sys.executable, str(program), "TokenBarDockTests.xctest"],
+                capture_output=True, text=True, timeout=120,
+                env={**os.environ, "CODEXBAR_TEST_STALL_SECONDS": str(seconds),
+                     "CODEXBAR_TEST_PREFERENCES": folder})
+            return result, time.monotonic() - start
+
+    def test_tests_that_fall_silent_are_shown_and_stopped(self):
+        result, took = self.stall("import time; print('begun', flush=True); time.sleep(100)", 1)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("begun", result.stdout)
+        self.assertIn("said nothing for 1 seconds", result.stderr)
+        self.assertIn("Call graph:", result.stderr)
+        self.assertLess(took, 90)
+
+    def test_tests_that_keep_talking_are_left_alone(self):
+        result, _ = self.stall("import time\nfor _ in range(28): print('.', flush=True); time.sleep(0.25)", 4)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_a_silent_compiler_is_not_a_stalled_test(self):
+        watch = runner.StallWatch(os.getpid(), limit=0, interval=0.01)
+        listing = f"{os.getpid()} 1 python3\n77 {os.getpid()} /x/swift-driver -o /y/CodexBarTests.xctest/T"
+        with patch.object(runner, "process_listing", return_value=listing), patch.object(runner.os, "kill") as kill:
+            watch.start()
+            time.sleep(0.2)
+            self.assertFalse(watch.finish())
+        kill.assert_not_called()
+
     def test_it_needs_a_command(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(runner.main(["run", "--"]), 2)
@@ -154,7 +190,7 @@ class SettingsTidyTests(unittest.TestCase):
 
     def test_other_runs_are_told_from_this_one(self):
         helper = "/x/swiftpm-testing-helper --test-bundle-path /y/CodexBarPackageTests.xctest/Contents/MacOS/T"
-        dock = "/x/xctest /y/TokenBarDockTestHarnessPackageTests.xctest"
+        dock = "/x/xctest /y/TokenBarDockTests.xctest"
         own = f"  1 0 /sbin/launchd\n 10 1 python3 run\n 11 10 swift test\n 12 11 {helper}\n 13 1 (gone)\n 14 1\n"
         self.assertEqual(runner.other_test_runs(10, own), [])
         self.assertEqual(runner.other_test_runs(10, own + f" 20 1 swift test\n 21 20 {helper}\n 22 1 {dock}\n"), [21, 22])
