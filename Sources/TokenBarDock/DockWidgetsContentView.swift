@@ -28,7 +28,9 @@ final class DockWidgetsContentView: DockPanelContentView {
         didSet { if self.temperatureOverview != oldValue { self.refreshDescription() } }
     }
 
-    var temperatureUnit = SystemTemperatureUnit.current() {
+    /// Follows the system's setting; see
+    /// ``init(frame:notifications:workspaceNotifications:temperatureUnit:defaults:)``.
+    var temperatureUnit = SystemTemperatureUnit.celsius {
         didSet { if self.temperatureUnit != oldValue { self.refreshDescription() } }
     }
 
@@ -43,8 +45,47 @@ final class DockWidgetsContentView: DockPanelContentView {
     /// Date and time formatters for the local zone and locale, rebuilt when either changes.
     private var formatters = LocalFormatters()
     /// Redraws the time-based widgets as each minute turns; the sensor sampler may not be running at all.
-    private var minuteTimer: Timer?
-    private var timeObservers: [NSObjectProtocol] = []
+    private(set) var minuteTimer: Timer?
+    /// Written only in init; removing observers is thread-safe.
+    private nonisolated(unsafe) var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
+    private let temperatureUnitSource: () -> SystemTemperatureUnit
+    private var temperatureUnitObserver: TemperatureUnitObserver?
+
+    /// - Parameter notifications: Where time zone, clock and locale changes are posted; injectable for tests, like
+    ///   the rest.
+    /// - Parameter temperatureUnit: The system's unit, asked again whenever it may have changed.
+    /// - Parameter defaults: Where the system keeps the unit the user chose.
+    init(
+        frame: NSRect,
+        notifications: NotificationCenter = .default,
+        workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        temperatureUnit: @escaping () -> SystemTemperatureUnit = { .current() },
+        defaults: UserDefaults = .standard)
+    {
+        self.temperatureUnitSource = temperatureUnit
+        super.init(frame: frame)
+        self.temperatureUnit = temperatureUnit()
+        self.observeSystemSettings(notifications: notifications, workspaceNotifications: workspaceNotifications)
+        self.temperatureUnitObserver = TemperatureUnitObserver(defaults: defaults) { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.temperatureUnit = self.temperatureUnitSource()
+                }
+            }
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    deinit {
+        for observer in self.observers {
+            observer.center.removeObserver(observer.token)
+        }
+    }
 
     override var accessibilityTitle: String {
         DockWidgetText.string("dock_widget_strip_name")
@@ -1026,22 +1067,37 @@ final class DockWidgetsContentView: DockPanelContentView {
         guard needsTimer != (self.minuteTimer != nil) else { return }
         self.minuteTimer?.invalidate()
         self.minuteTimer = nil
-        for observer in self.timeObservers {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        self.timeObservers = []
         guard needsTimer else { return }
         self.scheduleMinuteTimer()
-        let names: [Notification.Name] = [
-            .NSSystemTimeZoneDidChange, .NSSystemClockDidChange, NSLocale.currentLocaleDidChangeNotification,
-        ]
-        self.timeObservers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.timeSettingsDidChange(name)
-                }
+    }
+
+    /// Watched whatever the strip shows: the temperature's unit follows the locale too.
+    private func observeSystemSettings(notifications: NotificationCenter, workspaceNotifications: NotificationCenter) {
+        func observe(
+            _ center: NotificationCenter,
+            _ name: Notification.Name,
+            _ handle: @escaping @MainActor () -> Void)
+        {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { handle() }
             }
+            self.observers.append((center, token))
         }
+        for name in [
+            .NSSystemTimeZoneDidChange, .NSSystemClockDidChange, NSLocale.currentLocaleDidChangeNotification,
+        ] as [Notification.Name] {
+            observe(notifications, name) { [weak self] in self?.timeSettingsDidChange(name) }
+        }
+        // Timers do not count time asleep, so after a sleep the minute timer fires anywhere in the minute.
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            observe(workspaceNotifications, name) { [weak self] in self?.realignClock() }
+        }
+    }
+
+    private func realignClock() {
+        guard self.minuteTimer != nil else { return }
+        self.scheduleMinuteTimer()
+        self.refreshDescription()
     }
 
     private func scheduleMinuteTimer() {
@@ -1067,9 +1123,40 @@ final class DockWidgetsContentView: DockPanelContentView {
             NSTimeZone.resetSystemTimeZone()
         }
         self.formatters = LocalFormatters()
+        self.temperatureUnit = self.temperatureUnitSource()
         // A clock set forwards or back moves the next minute boundary.
-        self.scheduleMinuteTimer()
+        if self.minuteTimer != nil {
+            self.scheduleMinuteTimer()
+        }
         self.refreshDescription()
+    }
+}
+
+/// Watches the °C/°F choice in System Settings → Language & Region. Setting it does not always post a locale change,
+/// but the defaults system reports the changed key, also when another process wrote it.
+private final class TemperatureUnitObserver: NSObject {
+    private let defaults: UserDefaults
+    private let onChange: @Sendable () -> Void
+
+    init(defaults: UserDefaults, onChange: @escaping @Sendable () -> Void) {
+        self.defaults = defaults
+        self.onChange = onChange
+        super.init()
+        defaults.addObserver(self, forKeyPath: SystemTemperatureUnit.defaultsKey, options: [], context: nil)
+    }
+
+    deinit {
+        self.defaults.removeObserver(self, forKeyPath: SystemTemperatureUnit.defaultsKey)
+    }
+
+    // swiftlint:disable:next block_based_kvo
+    override func observeValue(
+        forKeyPath _: String?,
+        of _: Any?,
+        change _: [NSKeyValueChangeKey: Any]?,
+        context _: UnsafeMutableRawPointer?)
+    {
+        self.onChange()
     }
 }
 

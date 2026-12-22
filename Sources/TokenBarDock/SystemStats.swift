@@ -243,13 +243,16 @@ public enum SystemTemperatureUnit: String, Equatable, Sendable {
     case celsius
     case fahrenheit
 
+    /// The global preference System Settings writes.
+    static let defaultsKey = "AppleTemperatureUnit"
+
     /// The unit chosen in System Settings > Language & Region, else the locale's convention.
     public static func current(
         defaults: UserDefaults = .standard,
         locale: Locale = .current)
         -> SystemTemperatureUnit
     {
-        switch defaults.string(forKey: "AppleTemperatureUnit") {
+        switch defaults.string(forKey: self.defaultsKey) {
         case "Celsius": .celsius
         case "Fahrenheit": .fahrenheit
         default: locale.measurementSystem == .us ? .fahrenheit : .celsius

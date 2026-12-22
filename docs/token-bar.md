@@ -946,7 +946,8 @@ gauge turns red). Fanless MacBook Airs slow down to protect themselves when hot.
 **The switch.** The temperature is off on a fresh install; **Settings → Dock → Temperature → Show CPU temperature
 (uses an undocumented macOS interface)** turns it on (see "Credential and sensor defaults").
 
-**Where it shows.** All figures follow the system's °C or °F setting.
+**Where it shows.** All figures follow the system's °C or °F setting, and the strip changes as soon as the setting
+does.
 
 - A short tick on the temperature gauge's ring marks today's peak. It takes the text colour, not red: a past peak
   needs nothing from you. It is left off when the Dock is set so small that the strip is below 0.7 of its reference
@@ -1282,7 +1283,10 @@ lives in the app's own defaults domain, so a build with another bundle identifie
 - **Widget sampling** reads only the sensors the widgets on screen need, and stops while the displays sleep, the
   screen is locked, the user session is switched away, or the strip is hidden (full-screen Spaces). A strip of
   clocks and the calendar reads no sensor. The widget menu takes a full reading and runs `ps` in the background
-  when it opens.
+  when it opens. Notifications report changes only, so the lock, session and display states are also read at launch,
+  and the lock and session again after every wake.
+- **The strip's clocks** redraw as each minute turns. Timers do not count time asleep, so the timer is set again
+  after a wake.
 - **Calendar access** is never requested at launch, although the Calendar widget is on by default. The system
   prompt appears when the user turns the widget on, or chooses "Allow Calendar Access…" in the widget menu. Calendar
   data is read only while the widget is on screen.
@@ -1292,6 +1296,8 @@ lives in the app's own defaults domain, so a build with another bundle identifie
   logged by the `token-bar-capacity` logger with the failing step and errno. If Clear History cannot delete
   everything, it keeps the whole history, says so in Settings, and logs the errno. Swap traffic is recorded per
   hour since this change; older history has only allocated swap, which counts toward advice only under pressure.
+- **Agent peaks** that cannot be saved are logged by the `token-bar-agent-activity` logger, once per failure in a row,
+  and the save is tried again on the next reading.
 - **A history file that cannot be read whole is kept once.** If the capacity, temperature or agent-peak file is
   corrupt, unreadable, written by a newer version (`version` above 1), or holds records that had to be dropped (such as
   days still ahead because the clock was turned back), the app loads what it can. Before the first save replaces the
