@@ -5,8 +5,6 @@ import TokenBarDock
 @MainActor
 struct TokenBarDockPane: View {
     @Bindable var model: TokenBarDockSettings
-    /// Which screen edge the Dock is on, which decides what the panels' two sides are called.
-    @State var dockEdge = DockPreferences.current().edge
 
     var body: some View {
         Form {
@@ -112,9 +110,13 @@ struct TokenBarDockPane: View {
         }
         .formStyle(.grouped)
         .onAppear {
-            self.dockEdge = DockPreferences.current().edge
+            self.model.refreshDockEdge()
             self.model.hasBattery = SystemPowerState.current().batteryPercent != nil
             self.model.recheckAccessibilityHandler?()
+        }
+        // The coordinator refreshes it as well, once the panels have read a Dock that moved.
+        .onReceive(DistributedNotificationCenter.default().publisher(for: DockPreferences.changedNotification)) { _ in
+            self.model.refreshDockEdge()
         }
     }
 
@@ -136,7 +138,7 @@ struct TokenBarDockPane: View {
     private func sidePicker(selection: Binding<TokenBarUsageSide>, placement: DockPanelPlacement) -> some View {
         Picker(L("dock_usage_side"), selection: selection) {
             ForEach(TokenBarUsageSide.choices(for: placement), id: \.self) { side in
-                Text(side.title(dockEdge: self.dockEdge)).tag(side)
+                Text(side.title(dockEdge: self.model.dockEdge)).tag(side)
             }
         }
         .accessibilityLabel(Text(L("dock_usage_side")))

@@ -19,6 +19,9 @@ final class TokenBarDockSettings {
     /// Widgets on screen right now. Enabled widgets missing from this list are waiting for room.
     var visibleWidgets: [DockWidgetKind] = []
 
+    /// Which screen edge the Dock is on, which decides what the panels' two sides are called.
+    private(set) var dockEdge: DockEdge
+
     /// False on a Mac without a battery, whose Battery widget has nothing to show however much room there is.
     var hasBattery = true
 
@@ -86,6 +89,7 @@ final class TokenBarDockSettings {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let readDockEdge: () -> DockEdge
 
     static let showsOrcaAgentsKey = "tokenBarDockShowsOrcaAgents"
     static let includesEndedOrcaAgentsKey = "tokenBarDockIncludesEndedOrcaAgents"
@@ -93,8 +97,14 @@ final class TokenBarDockSettings {
     static let notifiesLongOrcaWaitsKey = "tokenBarDockNotifiesLongOrcaWaits"
     static let staysAwakeWhileOrcaAgentsWorkKey = "tokenBarDockStaysAwakeWhileOrcaAgentsWork"
 
-    init(defaults: UserDefaults = .standard, isOrcaInstalled: () -> Bool = { OrcaActions.isInstalled }) {
+    init(
+        defaults: UserDefaults = .standard,
+        isOrcaInstalled: () -> Bool = { OrcaActions.isInstalled },
+        dockEdge: @escaping () -> DockEdge = { DockPreferences.current().edge })
+    {
         self.defaults = defaults
+        self.readDockEdge = dockEdge
+        self.dockEdge = dockEdge()
         // Settles a fresh install's widgets before the panels leave any trace that would make it look older.
         DockPanelPreferences.recordWidgetChoices(in: defaults)
         self.preferences = DockPanelPreferences.load(from: defaults)
@@ -107,6 +117,14 @@ final class TokenBarDockSettings {
             || defaults.bool(forKey: Self.highlightsOrcaAttentionKey)
         self.staysAwakeWhileOrcaAgentsWork = defaults.bool(forKey: Self.staysAwakeWhileOrcaAgentsWorkKey)
         self.notifiesLongOrcaWaits = defaults.bool(forKey: Self.notifiesLongOrcaWaitsKey)
+    }
+
+    /// Reads the Dock's edge again, for when it may have moved.
+    func refreshDockEdge() {
+        let edge = self.readDockEdge()
+        if self.dockEdge != edge {
+            self.dockEdge = edge
+        }
     }
 
     /// Whether the clear action has anything to act on: a recorder to clear.

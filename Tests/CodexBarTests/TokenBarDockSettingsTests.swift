@@ -34,4 +34,17 @@ struct TokenBarDockSettingsTests {
             #expect(DockWidgetKind.allCases.allSatisfy { !settings.isWaitingForRoom($0) })
         }
     }
+
+    @Test
+    func `the sides follow a Dock that moves to another edge`() throws {
+        try Self.withDefaults { defaults in
+            var edge = DockEdge.bottom
+            let settings = TokenBarDockSettings(defaults: defaults, isOrcaInstalled: { false }, dockEdge: { edge })
+            #expect(settings.dockEdge == .bottom)
+            edge = .left
+            settings.refreshDockEdge()
+            #expect(settings.dockEdge == .left)
+            #expect(TokenBarUsageSide.trailing.title(dockEdge: settings.dockEdge) == "Below the Dock")
+        }
+    }
 }

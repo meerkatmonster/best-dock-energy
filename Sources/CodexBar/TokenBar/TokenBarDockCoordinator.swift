@@ -455,8 +455,8 @@ final class TokenBarDockCoordinator {
             self?.accessibility.check()
         }
         // A Dock reading that disappears can mean the permission was just taken away.
-        self.usagePanel.onDockChanged = { [weak self] in self?.accessibility.check() }
-        self.statsPanel.onDockChanged = { [weak self] in self?.accessibility.check() }
+        self.usagePanel.onDockChanged = { [weak self] in self?.dockChanged() }
+        self.statsPanel.onDockChanged = { [weak self] in self?.dockChanged() }
         self.usagePanel.onAllowAccessibility = { [weak self] in self?.allowAccessibility() }
         self.statsPanel.onAllowAccessibility = { [weak self] in self?.allowAccessibility() }
         self.dockSettings.allowAccessibilityHandler = { [weak self] in self?.allowAccessibility() }
@@ -464,6 +464,11 @@ final class TokenBarDockCoordinator {
             self?.welcome.show { allows in self?.accessibility.answerWelcome(allows: allows) }
         }
         self.accessibility.start()
+    }
+
+    private func dockChanged() {
+        self.accessibility.check()
+        self.dockSettings.refreshDockEdge()
     }
 
     private func allowAccessibility() {
