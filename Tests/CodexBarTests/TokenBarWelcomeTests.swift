@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct TokenBarWelcomeTests {
     private static func shown(_ answers: @escaping @MainActor (Bool) -> Void) -> TokenBarWelcomePresenter {
-        let presenter = TokenBarWelcomePresenter { _ in }
+        let presenter = TokenBarWelcomePresenter(present: { _ in }, icon: { NSImage() })
         presenter.show(onAnswer: answers)
         return presenter
     }

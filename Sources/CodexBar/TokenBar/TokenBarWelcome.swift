@@ -10,9 +10,16 @@ final class TokenBarWelcomePresenter: NSObject, NSWindowDelegate {
     private var onAnswer: (@MainActor (Bool) -> Void)?
     /// Puts the window in front. Tests keep it off the screen.
     private let present: @MainActor (NSWindow) -> Void
+    /// The app's icon. A test program has none of its own, and macOS may never answer when asked for one: it does not
+    /// on GitHub's Macs.
+    private let icon: @MainActor () -> NSImage
 
-    init(present: @escaping @MainActor (NSWindow) -> Void = TokenBarWelcomePresenter.bringToFront) {
+    init(
+        present: @escaping @MainActor (NSWindow) -> Void = TokenBarWelcomePresenter.bringToFront,
+        icon: @escaping @MainActor () -> NSImage = { NSApp?.applicationIconImage ?? NSImage() })
+    {
         self.present = present
+        self.icon = icon
     }
 
     var isShown: Bool {
@@ -27,7 +34,9 @@ final class TokenBarWelcomePresenter: NSObject, NSWindowDelegate {
     func show(onAnswer: @escaping @MainActor (Bool) -> Void) {
         guard self.window == nil else { return }
         self.onAnswer = onAnswer
-        let host = NSHostingController(rootView: TokenBarWelcomeView { [weak self] allows in self?.answer(allows) })
+        let host = NSHostingController(rootView: TokenBarWelcomeView(icon: self.icon()) { [weak self] allows in
+            self?.answer(allows)
+        })
         let window = NSWindow(contentViewController: host)
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.title = L("dock_welcome_title")
@@ -71,12 +80,13 @@ final class TokenBarWelcomePresenter: NSObject, NSWindowDelegate {
 struct TokenBarWelcomeView: View {
     static let width: CGFloat = 440
 
+    let icon: NSImage
     let onAnswer: @MainActor (Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                Image(nsImage: NSApp?.applicationIconImage ?? NSImage())
+                Image(nsImage: self.icon)
                     .resizable()
                     .frame(width: 56, height: 56)
                     .accessibilityHidden(true)
