@@ -11,6 +11,8 @@ struct TokenBarUsageDetails {
     var credits: DockCreditBalance?
     var sessionPace: DockUsagePace?
     var weeklyPace: DockUsagePace?
+    /// The pace of the model limit the row names (`TokenBarModelWeek`).
+    var modelWeekPace: DockUsagePace?
     var today: DockUsageToday?
     var outdatedAge = DockUsageFormatting.outdatedAge
 }
@@ -28,6 +30,10 @@ extension TokenBarUsageDetails {
         self.credits = Self.credits(provider: provider, snapshot: snapshot, store: store)
         self.sessionPace = Self.pace(of: snapshot.primary, slot: .session, provider, snapshot, store)
         self.weeklyPace = Self.pace(of: snapshot.secondary, slot: .weekly, provider, snapshot, store)
+        let model = TokenBarModelWeek.tightest(in: snapshot, provider: provider)
+        self.modelWeekPace = Self.pace(of: model?.window, slot: .weekly, provider, snapshot, store)
+        // A daily share belongs to the week: "use about 3% a day" would not say of which limit.
+        self.modelWeekPace?.dailyAllowance = nil
     }
 
     // MARK: - Out of date

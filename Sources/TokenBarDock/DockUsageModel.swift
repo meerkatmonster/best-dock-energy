@@ -433,9 +433,7 @@ public enum DockUsageFormatting {
             }
         }
         if let model = provider.modelWeek {
-            let name = DockUsageText.format(
-                "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
-            limits.append(self.limitText(model.window, name: name, in: snapshot, now: now))
+            limits.append(self.limitText(model.window, name: self.limitName(model), in: snapshot, now: now))
         }
         if limits.isEmpty, let credits = provider.credits {
             limits.append(DockUsageText.format("dock_usage_credits_left", credits.amount))
@@ -488,6 +486,12 @@ public enum DockUsageFormatting {
         return DockUsageText.format("dock_usage_with_reset", name, model)
     }
 
+    /// "weekly (Fable)".
+    private static func limitName(_ model: DockModelLimit) -> String {
+        DockUsageText.format(
+            "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
+    }
+
     /// "weekly 41% left (resets in 2 days)".
     private static func limitText(
         _ window: DockUsageWindow,
@@ -507,7 +511,8 @@ public enum DockUsageFormatting {
 
     /// Whether the limits last at this pace: the one that runs out first, or that those with a forecast last. Empty
     /// when nothing is known, and for figures that are out of date. An early end of a weekly limit is followed by
-    /// what to use each day for it to last.
+    /// what to use each day for it to last. Nothing is said to last beside a weekly limit that is used up, or beside
+    /// a model limit whose own pace is not known.
     static func paceSentences(
         for provider: DockProviderUsage,
         in snapshot: DockPanelSnapshot,
@@ -515,12 +520,17 @@ public enum DockUsageFormatting {
     {
         guard !provider.isOutdated(now: now) else { return [] }
         let windows: [DockUsageWindowKind] = [.session, .weekly]
-        let forecasts = windows.compactMap { kind -> (name: String, pace: DockUsagePace, resetsAt: Date)? in
-            guard let window = provider.window(kind), let pace = window.pace,
-                  let resetsAt = window.resetsAt, resetsAt > now
-            else { return nil }
-            return (self.limitName(kind, provider: provider, in: snapshot), pace, resetsAt)
+        typealias Forecast = (name: String, pace: DockUsagePace, resetsAt: Date)
+        func forecast(_ window: DockUsageWindow, name: String) -> Forecast? {
+            guard let pace = window.pace, let resetsAt = window.resetsAt, resetsAt > now else { return nil }
+            return (name, pace, resetsAt)
         }
+        var forecasts = windows.compactMap { kind in
+            provider.window(kind)
+                .flatMap { forecast($0, name: self.limitName(kind, provider: provider, in: snapshot)) }
+        }
+        let model = provider.modelWeek.flatMap { forecast($0.window, name: self.limitName($0)) }
+        if let model { forecasts.append(model) }
         let runningOut = forecasts.filter { $0.pace.runsOutAt != nil }
             .min { ($0.pace.runsOutAt ?? .distantFuture) < ($1.pace.runsOutAt ?? .distantFuture) }
         if let runningOut, let runsOutAt = runningOut.pace.runsOutAt {
@@ -533,6 +543,15 @@ public enum DockUsageFormatting {
                 self.wordCountdown(runningOut.resetsAt.timeIntervalSince(runsOutAt)))
             let daily = runningOut.pace.dailyAllowance.map { DockUsageText.format("dock_usage_pace_daily", $0) }
             return [sentence] + (daily.map { [$0] } ?? [])
+        }
+        let weeks = [provider.weekly, provider.modelWeek?.window].compactMap(\.self)
+        guard !weeks.contains(where: { $0.shownPercent(showsUsed: false) <= 0 }) else { return [] }
+        if provider.modelWeek != nil {
+            // Named beside the week because it is the tighter one: it decides.
+            guard let model else { return [] }
+            return [forecasts.count > 2
+                ? DockUsageText.string("dock_usage_pace_all_last")
+                : DockUsageText.format("dock_usage_pace_lasts", model.name)]
         }
         switch forecasts.count {
         case 0: return []

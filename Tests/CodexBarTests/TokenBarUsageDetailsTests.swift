@@ -253,6 +253,10 @@ struct TokenBarUsageDetailsTests {
             weekUsed.map { self.window(used: $0, minutes: 10080, resetsIn: 2 * self.day) },
             tertiary: tertiary.map { self.window(used: $0, minutes: 10080, resetsIn: 2 * self.day) },
             extra: scoped)
+        return self.modelWeek(provider, snapshot)
+    }
+
+    private static func modelWeek(_ provider: UsageProvider, _ snapshot: UsageSnapshot) -> DockModelLimit? {
         let row = self.row(provider, snapshot, store: self.store())
         return TokenBarUsageRow.panelSnapshot([row], showsUsed: false, agents: nil).providers.first?.modelWeek
     }
@@ -269,6 +273,23 @@ struct TokenBarUsageDetailsTests {
         #expect(Self.modelWeek(weekUsed: nil, scoped: [Self.scoped("Fable", used: 88)]) == nil)
         // Another provider's third window can be a month.
         #expect(Self.modelWeek(.codex, tertiary: 90) == nil)
+    }
+
+    @Test
+    func `the named model limit carries its own forecast, without a daily share`() throws {
+        // Five of seven days gone, 88% used: 12% lasts 0.68 of a day, and the reset is two days away.
+        let tight = try #require(Self.modelWeek(scoped: [Self.scoped("Fable", used: 88)]))
+        let runsOutAt = try #require(tight.window.pace?.runsOutAt)
+        #expect(abs(runsOutAt.timeIntervalSince(Self.now) - 5 * Self.day * 12 / 88) < 1)
+        #expect(tight.window.pace?.dailyAllowance == nil)
+        // 60% used after five days lasts.
+        let lasting = Self.modelWeek(scoped: [Self.scoped("Fable", used: 60)])
+        #expect(lasting?.window.pace != nil)
+        #expect(lasting?.window.pace?.runsOutAt == nil)
+        // Nothing left, nothing to forecast.
+        let used = Self.modelWeek(scoped: [Self.scoped("Fable", used: 100)])
+        #expect(used?.window.percentLeft == 0)
+        #expect(used?.window.pace == nil)
     }
 
     // MARK: - Today

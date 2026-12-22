@@ -3077,6 +3077,7 @@
 "dock_usage_pace_runs_out" = "A este ritmo, el límite «%1$@» se agota en %2$@, %3$@ antes de reiniciarse.";
 "dock_usage_pace_lasts" = "A este ritmo, el límite «%@» dura hasta que se reinicia.";
 "dock_usage_pace_both_last" = "A este ritmo, ambos límites duran hasta que se reinician.";
+"dock_usage_pace_all_last" = "A este ritmo, todos los límites duran hasta que se reinician.";
 "dock_usage_pace_daily" = "Para que dure, usa alrededor de un %d%% al día.";
 "dock_usage_today" = "Hoy: %@ tokens.";
 "dock_usage_today_cost" = "Hoy: %1$@ tokens, unos %2$@ a precios de API.";

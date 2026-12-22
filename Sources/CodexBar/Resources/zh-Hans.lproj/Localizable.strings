@@ -3068,6 +3068,7 @@
 "dock_usage_pace_runs_out" = "按此速度，%1$@限额将在%2$@后用完，比重置早%3$@。";
 "dock_usage_pace_lasts" = "按此速度，%@限额可以用到重置。";
 "dock_usage_pace_both_last" = "按此速度，两项限额都可以用到重置。";
+"dock_usage_pace_all_last" = "按此速度，所有限额都可以用到重置。";
 "dock_usage_pace_daily" = "若要用到重置，每天大约使用 %d%%。";
 "dock_usage_today" = "今天：%@ 个令牌。";
 "dock_usage_today_cost" = "今天：%1$@ 个令牌，按 API 价格约 %2$@。";

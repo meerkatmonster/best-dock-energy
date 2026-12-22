@@ -34,8 +34,10 @@ two floating panels beside the macOS Dock:
   Updated 2 min ago."
   - *Pace* is CodexBar's own forecast (`UsagePace`, with its learned Codex pace and work days), judged when the figures
     were fetched. The limit that runs out first is named, or that the limits last; nothing is said early in a window,
-    without a reset time, when the forecast is uncertain, or for figures that are out of date. The daily share is only
-    given for a 7-day limit that runs out early, per work day where work days are set.
+    without a reset time, when the forecast is uncertain, or for figures that are out of date. A model's weekly limit
+    named beside the week is judged too (`TokenBarModelWeek`). Nothing is said to last while the week or that model
+    limit is used up, or while the model limit has no forecast. The daily share is only given for a 7-day limit that
+    runs out early (not for a model's), per work day where work days are set.
   - *Today* needs **Track costs** and uses only what it has already read into memory; it never starts a scan. The cost
     is left out unless every token counted has a known price, and a partial scan reads "at least".
   - *No figures.* A provider that has never been read says what is in the way ("Install the Codex CLI to see usage",
@@ -334,6 +336,7 @@ The fork is kept additive so `upstream/main` stays mergeable.
 | `Sources/TokenBarDock/DockAgentsClear.swift` | The AGENTS section's Clear control: where it goes, how it is drawn, and its words. |
 | `Sources/TokenBarDock/DockWidgetText.swift` | Every word the widget strip draws or speaks and the widget menu shows, the capacity advice included, with its catalog key. |
 | `Sources/TokenBarDock/DockUsageText.swift` | The words the usage panel draws and speaks, with their catalog keys. |
+| `Sources/CodexBar/TokenBar/TokenBarModelWeek.swift` | Which model's weekly limit is tighter than the week. |
 | `Sources/CodexBar/TokenBar/TokenBarUsageDetails.swift` | What a usage row says beyond its figures: credits, notices, pace, the daily share, today's use, and when its figures count as out of date. |
 | `Sources/CodexBar/TokenBar/UsageStore+TokenBarAdaptiveRefresh.swift` | Adaptive's five-minute limit while the usage panel is watched. |
 | `Sources/CodexBar/TokenBar/SettingsStore+TokenBarDetection.swift` | Looking again for `codex` and `claude` at the next launch. |

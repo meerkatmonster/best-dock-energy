@@ -3077,6 +3077,7 @@
 "dock_usage_pace_runs_out" = "I den här takten tar gränsen ”%1$@” slut om %2$@, %3$@ innan den nollställs.";
 "dock_usage_pace_lasts" = "I den här takten räcker gränsen ”%@” tills den nollställs.";
 "dock_usage_pace_both_last" = "I den här takten räcker båda gränserna tills de nollställs.";
+"dock_usage_pace_all_last" = "I den här takten räcker alla gränser tills de nollställs.";
 "dock_usage_pace_daily" = "För att den ska räcka, använd ungefär %d%% per dag.";
 "dock_usage_today" = "I dag: %@ tokens.";
 "dock_usage_today_cost" = "I dag: %1$@ tokens, ungefär %2$@ till API-priser.";

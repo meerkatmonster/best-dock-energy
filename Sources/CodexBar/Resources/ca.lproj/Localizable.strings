@@ -3080,6 +3080,7 @@
 "dock_usage_pace_runs_out" = "A aquest ritme, el límit «%1$@» s’esgota d’aquí a %2$@, %3$@ abans de reiniciar-se.";
 "dock_usage_pace_lasts" = "A aquest ritme, el límit «%@» dura fins que es reinicia.";
 "dock_usage_pace_both_last" = "A aquest ritme, tots dos límits duren fins que es reinicien.";
+"dock_usage_pace_all_last" = "A aquest ritme, tots els límits duren fins que es reinicien.";
 "dock_usage_pace_daily" = "Perquè duri, fes servir aproximadament un %d%% al dia.";
 "dock_usage_today" = "Avui: %@ tokens.";
 "dock_usage_today_cost" = "Avui: %1$@ tokens, uns %2$@ a preus de l’API.";

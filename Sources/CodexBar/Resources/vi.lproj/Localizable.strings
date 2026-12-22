@@ -3079,6 +3079,7 @@
 "dock_usage_pace_runs_out" = "Với tốc độ này, giới hạn %1$@ sẽ hết sau %2$@, trước khi đặt lại %3$@.";
 "dock_usage_pace_lasts" = "Với tốc độ này, giới hạn %@ đủ dùng đến khi đặt lại.";
 "dock_usage_pace_both_last" = "Với tốc độ này, cả hai giới hạn đủ dùng đến khi đặt lại.";
+"dock_usage_pace_all_last" = "Với tốc độ này, tất cả giới hạn đủ dùng đến khi đặt lại.";
 "dock_usage_pace_daily" = "Để đủ dùng, hãy dùng khoảng %d%% mỗi ngày.";
 "dock_usage_today" = "Hôm nay: %@ token.";
 "dock_usage_today_cost" = "Hôm nay: %1$@ token, khoảng %2$@ theo giá API.";
