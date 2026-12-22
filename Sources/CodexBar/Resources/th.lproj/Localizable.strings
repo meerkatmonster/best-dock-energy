@@ -3315,3 +3315,6 @@
 "dock_widget_menu_heat" = "ความร้อน";
 "dock_widget_menu_heat_high" = "สูง: macOS อาจลดความเร็ว";
 "dock_widget_menu_heat_critical" = "วิกฤต: macOS กำลังลดความเร็ว";
+"dock_widget_menu_battery_health" = "สุขภาพแบตเตอรี่";
+"dock_widget_menu_battery_capacity" = "%@ ของความจุเดิม";
+"dock_widget_menu_battery_cycles" = "รอบการชาร์จแบตเตอรี่";

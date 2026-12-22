@@ -3291,3 +3291,6 @@
 "dock_widget_menu_heat" = "發熱";
 "dock_widget_menu_heat_high" = "高：macOS 可能正在降速";
 "dock_widget_menu_heat_critical" = "危急：macOS 正在降速";
+"dock_widget_menu_battery_health" = "電池健康度";
+"dock_widget_menu_battery_capacity" = "原始容量的 %@";
+"dock_widget_menu_battery_cycles" = "電池循環次數";

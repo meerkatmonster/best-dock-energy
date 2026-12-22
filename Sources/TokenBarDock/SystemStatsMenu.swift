@@ -26,6 +26,8 @@ public enum SystemStatsMenu {
     ///   history submenu. Nil when nothing records them.
     /// - Parameter showsTemperature: False while the temperature is switched off: there is no reading to wait for,
     ///   so its rows are left out. Stored history stays in its submenu.
+    /// - Parameter batteryHealth: Asked once the menu is built, for the battery rows under More Readings. Nil leaves
+    ///   them out.
     public static func make(
         snapshot: SystemStatsSnapshot,
         processes: [SystemProcessUsage]? = nil,
@@ -37,7 +39,8 @@ public enum SystemStatsMenu {
         showCapacityDetails: (@MainActor () -> Void)? = nil,
         temperature: TemperatureOverview? = nil,
         temperatureCalendar: Calendar = .autoupdatingCurrent,
-        showsTemperature: Bool = true)
+        showsTemperature: Bool = true,
+        batteryHealth: SystemBatteryHealthSource? = nil)
         -> NSMenu
     {
         let menu = NSMenu()
@@ -121,6 +124,10 @@ public enum SystemStatsMenu {
         self.layOutReadOnlyItems(in: menu)
         if processes == nil {
             self.loadProcesses(into: menu)
+        }
+        batteryHealth?.read { [weak menu] health in
+            guard let menu, let health else { return }
+            self.update(menu, batteryHealth: health)
         }
         return menu
     }
@@ -293,7 +300,35 @@ public enum SystemStatsMenu {
         return self.tagged(items, .readings)
     }
 
+    /// What More Readings shows, kept on its item: readings and the battery's health arrive separately, and either one
+    /// rebuilds the rows.
+    private struct MoreReadings {
+        var snapshot: SystemStatsSnapshot
+        var unit: SystemTemperatureUnit
+        var batteryHealth: SystemBatteryHealth?
+    }
+
+    /// Adds the battery's health to More Readings. Safe while the menu is open.
+    static func update(_ menu: NSMenu, batteryHealth: SystemBatteryHealth) {
+        guard let item = menu.items.first(where: { $0.tag == Section.moreReadings.rawValue }),
+              var readings = item.representedObject as? MoreReadings
+        else { return }
+        readings.batteryHealth = batteryHealth
+        item.representedObject = readings
+        self.fillMoreReadings(of: menu, with: readings)
+    }
+
     private static func fillMoreReadings(of menu: NSMenu, snapshot: SystemStatsSnapshot, unit: SystemTemperatureUnit) {
+        guard let item = menu.items.first(where: { $0.tag == Section.moreReadings.rawValue }) else { return }
+        let health = (item.representedObject as? MoreReadings)?.batteryHealth
+        let readings = MoreReadings(snapshot: snapshot, unit: unit, batteryHealth: health)
+        item.representedObject = readings
+        self.fillMoreReadings(of: menu, with: readings)
+    }
+
+    private static func fillMoreReadings(of menu: NSMenu, with readings: MoreReadings) {
+        let snapshot = readings.snapshot
+        let unit = readings.unit
         self.fill(.moreReadings, of: menu) { submenu in
             if let user = snapshot.cpuUser, let system = snapshot.cpuSystem {
                 submenu.addItem(self.row(self.text("dock_widget_menu_cpu_user"), "\(Int(user.rounded()))%"))
@@ -319,6 +354,14 @@ public enum SystemStatsMenu {
                 submenu.addItem(self.row(
                     self.text("dock_widget_menu_battery_temperature"),
                     SystemStatsFormatting.temperature(battery, unit: unit)))
+            }
+            if let capacity = readings.batteryHealth?.maximumCapacity {
+                submenu.addItem(self.row(
+                    self.text("dock_widget_menu_battery_health"),
+                    DockWidgetText.format("dock_widget_menu_battery_capacity", "\(capacity)%")))
+            }
+            if let cycles = readings.batteryHealth?.cycleCount {
+                submenu.addItem(self.row(self.text("dock_widget_menu_battery_cycles"), "\(cycles)"))
             }
             submenu.addItem(self.row(
                 self.text("dock_widget_menu_thermal_state"),

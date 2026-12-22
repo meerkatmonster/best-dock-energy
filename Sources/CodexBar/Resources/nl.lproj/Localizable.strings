@@ -3310,3 +3310,6 @@
 "dock_widget_menu_heat" = "Hitte";
 "dock_widget_menu_heat_high" = "Hoog: macOS vertraagt mogelijk";
 "dock_widget_menu_heat_critical" = "Kritiek: macOS vertraagt deze Mac";
+"dock_widget_menu_battery_health" = "Batterijconditie";
+"dock_widget_menu_battery_capacity" = "%@ van oorspronkelijke capaciteit";
+"dock_widget_menu_battery_cycles" = "Batterijcycli";

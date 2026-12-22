@@ -3317,3 +3317,6 @@
 "dock_widget_menu_heat" = "گرما";
 "dock_widget_menu_heat_high" = "زیاد: شاید macOS این Mac را کند کند";
 "dock_widget_menu_heat_critical" = "بحرانی: macOS این Mac را کند می‌کند";
+"dock_widget_menu_battery_health" = "سلامت باتری";
+"dock_widget_menu_battery_capacity" = "%@ از ظرفیت اولیه";
+"dock_widget_menu_battery_cycles" = "چرخه‌های باتری";

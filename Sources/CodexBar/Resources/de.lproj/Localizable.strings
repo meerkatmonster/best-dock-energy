@@ -3311,3 +3311,6 @@
 "dock_widget_menu_heat" = "Hitze";
 "dock_widget_menu_heat_high" = "Hoch: macOS bremst diesen Mac evtl.";
 "dock_widget_menu_heat_critical" = "Kritisch: macOS bremst diesen Mac";
+"dock_widget_menu_battery_health" = "Batteriezustand";
+"dock_widget_menu_battery_capacity" = "%@ der ursprünglichen Kapazität";
+"dock_widget_menu_battery_cycles" = "Batteriezyklen";

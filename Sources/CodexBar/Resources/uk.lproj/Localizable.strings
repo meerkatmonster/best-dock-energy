@@ -3314,3 +3314,6 @@
 "dock_widget_menu_heat" = "Нагрів";
 "dock_widget_menu_heat_high" = "Високий: macOS може сповільнювати";
 "dock_widget_menu_heat_critical" = "Критичний: macOS сповільнює Mac";
+"dock_widget_menu_battery_health" = "Стан батареї";
+"dock_widget_menu_battery_capacity" = "%@ початкової ємності";
+"dock_widget_menu_battery_cycles" = "Цикли батареї";

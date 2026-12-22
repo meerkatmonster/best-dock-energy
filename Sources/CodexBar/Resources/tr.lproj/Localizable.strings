@@ -3316,3 +3316,6 @@
 "dock_widget_menu_heat" = "Isı";
 "dock_widget_menu_heat_high" = "Yüksek: macOS yavaşlatıyor olabilir";
 "dock_widget_menu_heat_critical" = "Kritik: macOS bu Mac’i yavaşlatıyor";
+"dock_widget_menu_battery_health" = "Pil sağlığı";
+"dock_widget_menu_battery_capacity" = "Özgün kapasitenin %@ kadarı";
+"dock_widget_menu_battery_cycles" = "Pil döngüleri";

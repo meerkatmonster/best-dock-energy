@@ -3312,3 +3312,6 @@
 "dock_widget_menu_heat" = "Värme";
 "dock_widget_menu_heat_high" = "Hög: macOS kan sänka farten";
 "dock_widget_menu_heat_critical" = "Kritisk: macOS sänker farten";
+"dock_widget_menu_battery_health" = "Batterihälsa";
+"dock_widget_menu_battery_capacity" = "%@ av ursprunglig kapacitet";
+"dock_widget_menu_battery_cycles" = "Battericykler";

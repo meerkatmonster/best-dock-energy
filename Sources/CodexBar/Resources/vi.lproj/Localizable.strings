@@ -3314,3 +3314,6 @@
 "dock_widget_menu_heat" = "Nhiệt";
 "dock_widget_menu_heat_high" = "Cao: macOS có thể đang giảm tốc";
 "dock_widget_menu_heat_critical" = "Nguy cấp: macOS đang giảm tốc";
+"dock_widget_menu_battery_health" = "Tình trạng pin";
+"dock_widget_menu_battery_capacity" = "%@ dung lượng ban đầu";
+"dock_widget_menu_battery_cycles" = "Số chu kỳ pin";

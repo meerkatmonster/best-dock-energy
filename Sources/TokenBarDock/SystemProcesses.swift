@@ -43,29 +43,11 @@ public enum SystemProcessSampler {
     }
 
     private static func run(timeout: TimeInterval?) -> [SystemProcessUsage]? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-Ao", "pid=,pcpu=,rss=,ucomm="]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-        } catch {
-            return nil
-        }
-        let deadline = timeout.map { timeout in
-            let box = RunningProcess(process)
-            let item = DispatchWorkItem { box.stop() }
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: item)
-            return item
-        }
-        // Ends when `ps` exits or is stopped, either of which closes its end of the pipe.
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        deadline?.cancel()
-        guard process.terminationReason == .exit, process.terminationStatus == 0,
-              let output = String(data: data, encoding: .utf8)
+        guard let data = SystemToolOutput.read(
+            "/bin/ps",
+            arguments: ["-Ao", "pid=,pcpu=,rss=,ucomm="],
+            timeout: timeout),
+            let output = String(data: data, encoding: .utf8)
         else { return nil }
         return self.parse(output)
     }
@@ -151,20 +133,5 @@ public enum SystemProcessSampler {
         let bytes = buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }
         let name = (String(decoding: bytes, as: UTF8.self) as NSString).lastPathComponent
         return name.isEmpty || name == "/" ? nil : name
-    }
-}
-
-/// A `ps` run the deadline may stop from another queue.
-private final class RunningProcess: @unchecked Sendable {
-    private let process: Process
-
-    init(_ process: Process) {
-        self.process = process
-    }
-
-    func stop() {
-        if self.process.isRunning {
-            self.process.terminate()
-        }
     }
 }

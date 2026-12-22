@@ -3312,3 +3312,6 @@
 "dock_widget_menu_heat" = "Calor";
 "dock_widget_menu_heat_high" = "Alta: macOS pode ralentizar o Mac";
 "dock_widget_menu_heat_critical" = "Crítica: macOS ralentiza este Mac";
+"dock_widget_menu_battery_health" = "Estado da batería";
+"dock_widget_menu_battery_capacity" = "%@ da capacidade orixinal";
+"dock_widget_menu_battery_cycles" = "Ciclos da batería";

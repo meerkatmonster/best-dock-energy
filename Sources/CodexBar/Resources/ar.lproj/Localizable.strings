@@ -3317,3 +3317,6 @@
 "dock_widget_menu_heat" = "السخونة";
 "dock_widget_menu_heat_high" = "مرتفعة: قد يبطئ macOS هذا الجهاز";
 "dock_widget_menu_heat_critical" = "حرجة: يبطئ macOS هذا الجهاز";
+"dock_widget_menu_battery_health" = "صحة البطارية";
+"dock_widget_menu_battery_capacity" = "%@ من السعة الأصلية";
+"dock_widget_menu_battery_cycles" = "دورات البطارية";

@@ -102,6 +102,9 @@ The widget menu also shows:
   "Critical: macOS is slowing this Mac". It is macOS's own verdict (`ProcessInfo.thermalState`), not a sensor reading,
   so it shows with the temperature switched off too. The strip's hover text and accessibility value then end with the
   same news.
+- **Battery health** and **Battery cycles** under More Readings, on Macs with a battery. They come from
+  `system_profiler -json SPPowerDataType`, run in the background when the menu opens, stopped after three seconds, at
+  most once a day. Only those two figures are decoded; the rest of the report, serial number included, is dropped.
 
 These features run only in a bundle `Scripts/package_tokenbar.sh` produced: it marks the bundle with
 `TokenBarFeatures` in Info.plist. Any other build of this source, such as upstream's `package_app.sh`,

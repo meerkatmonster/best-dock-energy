@@ -24,6 +24,7 @@ final class TokenBarDockCoordinator {
     /// The widget strip at the Dock's other end.
     private let statsPanel: DockPanelController
     private let statsMonitor = SystemStatsMonitor()
+    private let batteryHealth = SystemBatteryHealthSource()
     private let calendarMonitor = DockCalendarMonitor()
     /// Pauses widget sampling while the displays sleep, the screen is locked, or the session is switched away.
     private let activity = SystemActivityMonitor()
@@ -390,7 +391,8 @@ final class TokenBarDockCoordinator {
                 self?.openSettings()
             },
             temperature: self.temperatureRecorder.overview,
-            showsTemperature: self.preferences.showsTemperature)
+            showsTemperature: self.preferences.showsTemperature,
+            batteryHealth: self.batteryHealth)
         self.widgetsMenu = menu
         defer { self.widgetsMenu = nil }
         self.statsMonitor.sampleForMenu { [weak self, weak menu] snapshot in

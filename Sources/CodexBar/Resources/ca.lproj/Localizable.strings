@@ -3315,3 +3315,6 @@
 "dock_widget_menu_heat" = "Calor";
 "dock_widget_menu_heat_high" = "Alta: el macOS pot alentir el Mac";
 "dock_widget_menu_heat_critical" = "Crítica: el macOS alenteix el Mac";
+"dock_widget_menu_battery_health" = "Salut de la bateria";
+"dock_widget_menu_battery_capacity" = "%@ de la capacitat original";
+"dock_widget_menu_battery_cycles" = "Cicles de la bateria";

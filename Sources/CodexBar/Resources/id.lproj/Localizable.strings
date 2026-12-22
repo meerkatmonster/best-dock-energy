@@ -3315,3 +3315,6 @@
 "dock_widget_menu_heat" = "Panas";
 "dock_widget_menu_heat_high" = "Tinggi: macOS mungkin melambat";
 "dock_widget_menu_heat_critical" = "Kritis: macOS memperlambat Mac ini";
+"dock_widget_menu_battery_health" = "Kesehatan baterai";
+"dock_widget_menu_battery_capacity" = "%@ dari kapasitas awal";
+"dock_widget_menu_battery_cycles" = "Siklus baterai";

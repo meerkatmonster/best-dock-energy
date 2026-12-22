@@ -3281,3 +3281,6 @@
 "dock_widget_menu_heat" = "발열";
 "dock_widget_menu_heat_high" = "높음: 속도가 느려질 수 있음";
 "dock_widget_menu_heat_critical" = "위험: macOS가 속도를 낮추는 중";
+"dock_widget_menu_battery_health" = "배터리 성능 상태";
+"dock_widget_menu_battery_capacity" = "원래 용량의 %@";
+"dock_widget_menu_battery_cycles" = "배터리 사이클";

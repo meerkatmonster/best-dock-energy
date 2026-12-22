@@ -3318,3 +3318,6 @@
 "dock_widget_menu_heat" = "Heat";
 "dock_widget_menu_heat_high" = "High: macOS may be slowing this Mac";
 "dock_widget_menu_heat_critical" = "Critical: macOS is slowing this Mac";
+"dock_widget_menu_battery_health" = "Battery health";
+"dock_widget_menu_battery_capacity" = "%@ of original capacity";
+"dock_widget_menu_battery_cycles" = "Battery cycles";

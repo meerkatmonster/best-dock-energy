@@ -3313,3 +3313,6 @@
 "dock_widget_menu_heat" = "Calor";
 "dock_widget_menu_heat_high" = "Alto: o macOS pode reduzir o ritmo";
 "dock_widget_menu_heat_critical" = "Crítico: o macOS reduz o ritmo";
+"dock_widget_menu_battery_health" = "Saúde da bateria";
+"dock_widget_menu_battery_capacity" = "%@ da capacidade original";
+"dock_widget_menu_battery_cycles" = "Ciclos da bateria";
