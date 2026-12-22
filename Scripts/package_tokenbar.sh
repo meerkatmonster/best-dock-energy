@@ -275,6 +275,12 @@ if [[ "$NOTARIZE" == 1 ]]; then
   [[ -n "$NOTARY_PROFILE" ]] || die "TOKENBAR_NOTARIZE=1 needs TOKENBAR_NOTARY_PROFILE (a notarytool keychain profile)."
   [[ ! -L "$DIST" && ( ! -e "$DIST" || -d "$DIST" ) ]] || die "Expected a real directory for the downloads at $DIST."
   require_clean_tree
+  # While main is ahead of the public download, both pages say so. The release is that next version.
+  for page in .github/README.md PRIVACY.md; do
+    [[ -f "$ROOT/$page" ]] || die "Missing $page."
+    ! grep -q "This page describes the next version" "$ROOT/$page" ||
+      die "$page still says \"This page describes the next version\"; remove that note in the release commit."
+  done
 fi
 printf 'Packaging %s %s (build %s).\n' "$APP_NAME" "$VERSION" "$BUILD"
 if [[ -n "$TEAM" ]]; then

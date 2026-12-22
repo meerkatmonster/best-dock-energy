@@ -998,6 +998,11 @@ notarytool profile and GitHub CLI authenticated to github.com with release write
 `TOKENBAR_VERSION` to the version, `TOKENBAR_IDENTITY` to the local certificate fingerprint and `TOKENBAR_NOTARY_PROFILE`
 to the existing local profile name in the shell. Never put credentials in the notes.
 
+**First remove the "next version" notes.** While `main` is ahead of the public download, `.github/README.md` and
+`PRIVACY.md` each carry a note beginning "This page describes the next version". Take both out in the commit that adds
+the release notes. With `TOKENBAR_NOTARIZE=1` packaging stops while either is there. When `main` moves ahead again, put
+them back with the same words and a link to the pages of the version just released.
+
 ```bash
 (
   set -eu

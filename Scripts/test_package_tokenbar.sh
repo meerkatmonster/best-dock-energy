@@ -31,6 +31,12 @@ def version_parts(value):
 released = max((path.stem for path in (repo / "docs/release-notes").glob("*.md")), key=version_parts)
 assert version_parts(default) >= version_parts(released), (
     f"DEFAULT_VERSION {default} is older than the newest release notes, {released}")
+# Packaging finds the "next version" notes by their words, so a reworded note, which links to the older page, is caught.
+next_version_note = "This page describes the next version"
+for page in (".github/README.md", "PRIVACY.md"):
+    text = (repo / page).read_text()
+    assert (next_version_note in text) == ("/blob/bde-v" in text), (
+        f'{page}: keep the words "{next_version_note}" in the note; Scripts/package_tokenbar.sh looks for them')
 upstream_key = json.loads((repo / ".github/release.json").read_text())["sparkle_public_key"]
 
 with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".build") as temp:
@@ -48,6 +54,8 @@ with tempfile.TemporaryDirectory(prefix="tokenbar-package-test.", dir=repo / ".b
     # Names upstream's update key, which packaging refuses.
     (root / ".github").mkdir()
     shutil.copy2(repo / ".github/release.json", root / ".github/release.json")
+    for page in (".github/README.md", "PRIVACY.md"):
+        (root / page).write_text("Test page\n")
     notices_source = root / "Sources/CodexBar/Resources/TokenBar/THIRD_PARTY_NOTICES.txt"
     notices_source.parent.mkdir(parents=True)
     notices_source.write_text("Test notices\n")
@@ -582,6 +590,16 @@ else:
     info_path.write_bytes(clean_info)
     assert not dist.exists()
     verify_previous_output()
+
+    # Neither public page may still say that it describes the next version.
+    for page in (".github/README.md", "PRIVACY.md"):
+        (root / page).write_text(f"> **{next_version_note}.** For 1.0.0, read the older page.\n")
+        log = run(f'{page} still says "{next_version_note}"; remove that note', MOCK_LOG=str(tool_log), **notarized)
+        assert not notary_calls()
+        run("mock signature verification failure", MOCK_FAILURE="verify")
+        (root / page).unlink()
+        run(f"Missing {page}", **notarized)
+        (root / page).write_text("Test page\n")
 
     # The line of Scripts/package_app.sh that marks such a build.
     stamp_source = (repo / "Scripts/package_app.sh").read_text()
