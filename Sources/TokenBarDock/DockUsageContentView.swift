@@ -131,6 +131,7 @@ final class DockUsageContentView: DockPanelContentView {
             edge: self.edge,
             isCompact: self.isCompact,
             showsAgents: self.agents != nil,
+            hasLoneProvider: self.snapshot.providers.count == 1,
             badgeWidth: self.agents.map { self.agentsBadgeContent(for: $0).width } ?? 0,
             hairline: self.hairline,
             notice: self.accessibilityNoticeRect)
@@ -291,7 +292,7 @@ final class DockUsageContentView: DockPanelContentView {
                     case let .attention(index): part = .attention(index)
                     case let .more(count): part = .more(count)
                     case .clear where inner.clearHiddenCount > 0: part = .more(inner.clearHiddenCount)
-                    case .active, .peak, .frozen, .pauseTime, .resume, .clear: continue
+                    case .active, .peak, .attentionCount, .frozen, .pauseTime, .resume, .clear: continue
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale
@@ -524,12 +525,14 @@ final class DockUsageContentView: DockPanelContentView {
         let lastColumn = CGRect(
             x: content.maxX - columnWidth, y: content.maxY - headerHeight, width: columnWidth, height: headerHeight)
         let shift = lastColumn.maxX - self.clearingNotice(lastColumn).maxX
+        let badgeMaxX = self.sectionLayout?.badge.map { $0.maxX + 1 * scale }
         for column in columns {
             let header = self.headerText(String(column.title.prefix(1)))
             let inset = column.kind == .weekly ? shift : shift / 2
-            header.draw(at: CGPoint(
-                x: column.minX + columnWidth - inset - header.size().width,
-                y: content.maxY - headerHeight))
+            let x = column.minX + columnWidth - inset - header.size().width
+            // A wide agents badge ("99+") reaches the first initial and takes its place.
+            if let badgeMaxX, x < badgeMaxX { continue }
+            header.draw(at: CGPoint(x: x, y: content.maxY - headerHeight))
         }
 
         // The corner above the icons is free while no agents badge sits there.
@@ -547,7 +550,9 @@ final class DockUsageContentView: DockPanelContentView {
             for: providers.flatMap { provider in columns.map { self.displayValue(provider.window($0.kind)) } },
             unit: "",
             preferredSize: min(13 * scale, rowHeight - barHeight - 1 * scale),
-            fitting: columnWidth)
+            // On a small Dock "100" beside "100" needs less than the usual smallest size to stay two numbers.
+            fitting: columnWidth,
+            smallest: 5.5)
 
         for (index, provider) in providers.enumerated() {
             let rowMinY = rowsTop - CGFloat(index + 1) * rowHeight - CGFloat(index) * rowGap
@@ -898,14 +903,17 @@ final class DockUsageContentView: DockPanelContentView {
 
     /// A faintly red, outlined track. Anything stronger reads as a full bar, which means plenty left; the red figure
     /// carries the alarm.
-    private func drawExhaustedTrack(in bar: CGRect) {
+    func drawExhaustedTrack(in bar: CGRect) {
         let radius = bar.height / 2
-        NSColor.systemRed.withAlphaComponent(self.increasesContrast ? 0.45 : 0.25).setFill()
+        (self.increasesContrast ? self.trackColor : .systemRed.withAlphaComponent(0.25)).setFill()
         NSBezierPath(roundedRect: bar, xRadius: radius, yRadius: radius).fill()
+        // On a bar this thin a 1 pt outline would leave nothing hollow: its two edges meet.
+        let lineWidth: CGFloat = bar.height < 4 ? 0.5 : 1
+        let inset = lineWidth / 2
         let outline = NSBezierPath(
-            roundedRect: bar.insetBy(dx: 0.5, dy: 0.5), xRadius: radius - 0.5, yRadius: radius - 0.5)
-        outline.lineWidth = 1
-        NSColor.systemRed.setStroke()
+            roundedRect: bar.insetBy(dx: inset, dy: inset), xRadius: radius - inset, yRadius: radius - inset)
+        outline.lineWidth = lineWidth
+        self.meterFillColor(.systemRed).setStroke()
         outline.stroke()
     }
 

@@ -2822,7 +2822,7 @@
 "dock_show_orca_agents_title" = "顯示 Orca 代理程式";
 "dock_show_orca_agents_subtitle" = "在用量面板中加入代理程式區塊：目前活躍的代理程式、今日高峰，以及需要你處理的代理程式。工作區名稱只會出現在提示與選單中。";
 "dock_orca_include_ended_title" = "包含失敗與已停止的代理程式";
-"dock_orca_include_ended_subtitle" = "列出上次執行失敗或已停止的代理程式，直到你在 Orca 中查看過它們。";
+"dock_orca_include_ended_subtitle" = "列出上次執行失敗或已停止的代理程式，直到你在 Orca 中查看過它們或在面板中清除它們。";
 "dock_orca_highlight_title" = "代理程式需要你時醒目標示面板";
 "dock_orca_highlight_subtitle" = "有代理程式在等你時，用量面板會變成琥珀色；有代理程式失敗或已停止時會變成玫瑰色。顏色只會緩慢淡入一次，絕不閃爍。";
 "dock_orca_not_installed" = "此 Mac 未安裝 Orca。";

@@ -89,11 +89,79 @@ struct DockIncreaseContrastTests {
         #expect(view.trackColor == .labelColor.withAlphaComponent(0.18))
         #expect(view.dividerColor == .labelColor.withAlphaComponent(0.14))
         #expect(view.dimmedAlpha == 0.45)
+        #expect(view.trackOutlineColor == nil)
+        #expect(view.meterFillColor(.systemRed) == .systemRed)
         view.increasesContrast = true
         #expect(view.secondaryTextColor == .labelColor)
         #expect(view.tertiaryTextColor == .labelColor)
-        #expect(view.trackColor == .labelColor.withAlphaComponent(0.45))
         #expect(view.dimmedAlpha == 0.7)
+    }
+
+    private static func luminance(_ parts: [CGFloat]) -> CGFloat {
+        let linear = parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    }
+
+    private static func parts(_ color: NSColor) throws -> [CGFloat] {
+        let color = try #require(color.usingColorSpace(.sRGB))
+        return [color.redComponent, color.greenComponent, color.blueComponent]
+    }
+
+    /// `color` at `alpha` over `panel`.
+    private static func blend(_ color: [CGFloat], _ alpha: CGFloat, over panel: [CGFloat]) -> [CGFloat] {
+        zip(color, panel).map { $0 * alpha + $1 * (1 - alpha) }
+    }
+
+    /// The panels a bar can be drawn on: glass over a light and a dark wallpaper and the solid dark style, each as it
+    /// is and with either highlight.
+    private static func panels() -> [[CGFloat]] {
+        let glass: [(CGFloat, CGFloat)] = [
+            (0.63, DockPanelController.glassRestingShade), (0.17, DockPanelController.glassRestingShade), (0.09, 0),
+        ]
+        let options = DockAttentionDisplayOptions(increaseContrast: true)
+        return glass.flatMap { white, shade in
+            [[CGFloat](repeating: white * (1 - shade), count: 3)]
+                + [DockAttentionLevel.needsYou, .endedBadly].map { level in
+                    let treatment = DockAttentionTreatment.make(level: level, options: options)
+                    let wash = treatment.washTop
+                    return Self.blend(
+                        [wash.red, wash.green, wash.blue],
+                        wash.alpha,
+                        over: [CGFloat](repeating: white * (1 - max(shade, treatment.shade)), count: 3))
+                }
+        }
+    }
+
+    /// The bars' own colours, amber and red, the rings' blue, and the darkest provider colours: black, violet, blue.
+    @Test
+    func `on, the filled part stands out from the empty part at 3 to 1 on every panel`() throws {
+        let view = DockPanelContentView(frame: CGRect(x: 0, y: 0, width: 128, height: 72))
+        view.increasesContrast = true
+        let fills: [NSColor] = [
+            NSColor(srgbRed: 73 / 255, green: 163 / 255, blue: 176 / 255, alpha: 1),
+            NSColor(srgbRed: 204 / 255, green: 124 / 255, blue: 94 / 255, alpha: 1),
+            NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1),
+            NSColor(srgbRed: 111 / 255, green: 66 / 255, blue: 193 / 255, alpha: 1),
+            NSColor(srgbRed: 11 / 255, green: 92 / 255, blue: 1, alpha: 1),
+            .systemOrange, .systemRed, .systemGreen, DockWidgetsContentView.gaugeColor,
+        ]
+        for appearance in [NSAppearance.Name.darkAqua, .accessibilityHighContrastDarkAqua] {
+            try #require(NSAppearance(named: appearance)).performAsCurrentDrawingAppearance {
+                for panel in Self.panels() {
+                    let black: [CGFloat] = [0, 0, 0]
+                    let track = Self.blend(black, view.trackColor.alphaComponent, over: panel)
+                    for color in fills {
+                        guard let fill = try? Self.parts(view.meterFillColor(color)) else {
+                            Issue.record("no sRGB for \(color)")
+                            continue
+                        }
+                        let ratio = (Self.luminance(fill) + 0.05) / (Self.luminance(track) + 0.05)
+                        #expect(ratio >= 3, "\(color) on \(panel)")
+                    }
+                }
+            }
+        }
+        #expect(view.trackColor.usingColorSpace(.sRGB)?.brightnessComponent == 0)
     }
 
     @Test(arguments: [DockPanelContent.usage, .widgets])

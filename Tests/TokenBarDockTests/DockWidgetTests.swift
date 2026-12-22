@@ -398,6 +398,17 @@ struct DockCalendarTests {
     }
 
     @Test
+    func `a caption is spoken in lower case by its own language's rules`() {
+        func spoken(_ caption: String, _ language: String) -> String {
+            DockWidgetsContentView.spokenCaption(caption, locale: Locale(identifier: language))
+        }
+        #expect(spoken("UP NEXT", "en") == "Up next")
+        #expect(spoken("ŞİMDİ", "tr") == "Şimdi")
+        #expect(spoken("SIRADAKİ", "tr") == "Sıradaki")
+        #expect(spoken("ALS NÄCHSTES", "de") == "Als nächstes")
+    }
+
+    @Test
     func `captions say when the event happens`() {
         func caption(_ event: DockCalendarEvent) -> String {
             DockCalendarFormatting.caption(for: event, now: Self.now, calendar: Self.calendar)

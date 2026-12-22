@@ -2846,7 +2846,7 @@
 "dock_show_orca_agents_title" = "Mostrar agentes do Orca";
 "dock_show_orca_agents_subtitle" = "Adiciona uma seção de agentes ao painel de uso: agentes ativos agora, o pico de hoje e quais precisam de você. Os nomes dos espaços de trabalho aparecem apenas em dicas e menus.";
 "dock_orca_include_ended_title" = "Incluir agentes com falha e parados";
-"dock_orca_include_ended_subtitle" = "Mostra os agentes cuja última execução falhou ou parou até você vê-los no Orca.";
+"dock_orca_include_ended_subtitle" = "Mostra os agentes cuja última execução falhou ou parou até você vê-los no Orca ou limpá-los no painel.";
 "dock_orca_highlight_title" = "Destacar o painel quando agentes precisarem de você";
 "dock_orca_highlight_subtitle" = "O painel de uso fica âmbar enquanto um agente espera por você, ou rosado quando um falhou ou parou. A mudança aparece gradualmente uma vez e nunca pisca.";
 "dock_orca_not_installed" = "O Orca não está instalado neste Mac.";

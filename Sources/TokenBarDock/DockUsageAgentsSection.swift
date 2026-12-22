@@ -8,6 +8,9 @@ import AppKit
 //   and two rows: counts, or up to two attention rows, or one attention row and "+N more need you".
 // - 3 icons: a narrow section with the counts only and a needs-you dot.
 // - 1–2 icons: a corner badge with the active count and a dot, or a pause symbol while paused.
+// Dock icons under 34 pt leave no room for headers. There only 6 icons on a bottom Dock have the full section; shorter
+// panels and side Docks have the narrow one, or the reset countdowns would go. In both the first row keeps the active
+// count and the second says what needs attention: which agent (full section), or how many.
 // Side Docks stack the section below WEEKLY. Workspace names are never drawn, only shown in hover previews.
 
 // MARK: - Layout
@@ -44,6 +47,8 @@ struct DockUsageSectionLayout: Equatable {
 
     static let fullTiles = 4
     static let narrowTiles = 3
+    /// The shortest panel with a full section where there is no room for headers.
+    static let fullTilesWithoutHeader = 6
     /// Below this icon size there is no room for header rows.
     static let headerMinimumTileSize: CGFloat = 34
 
@@ -58,6 +63,13 @@ struct DockUsageSectionLayout: Equatable {
         (9 * metrics.scale).rounded(.up)
     }
 
+    /// The section's length along the Dock.
+    static func sectionExtent(style: DockAgentsStyle, metrics: DockPanelMetrics) -> CGFloat {
+        style == .full
+            ? (1.5 * metrics.tileSize + metrics.tileSpacing).rounded()
+            : (0.85 * metrics.tileSize).rounded()
+    }
+
     static func gap(metrics: DockPanelMetrics, edge: DockEdge) -> CGFloat {
         (edge.isHorizontal ? 12 : 10) * metrics.scale
     }
@@ -69,6 +81,7 @@ struct DockUsageSectionLayout: Equatable {
         edge: DockEdge,
         isCompact: Bool,
         showsAgents: Bool,
+        hasLoneProvider: Bool = false,
         badgeWidth: CGFloat = 0,
         hairline: CGFloat = 0.5,
         notice: CGRect? = nil)
@@ -86,10 +99,11 @@ struct DockUsageSectionLayout: Equatable {
         if showsAgents {
             if isCompact || tiles < Self.narrowTiles {
                 style = .badge
-            } else if tiles >= Self.fullTiles, metrics.tileSize >= Self.headerMinimumTileSize {
-                style = .full
+            } else if metrics.tileSize >= Self.headerMinimumTileSize {
+                style = tiles >= Self.fullTiles ? .full : .narrow
             } else {
-                style = .narrow
+                // A lone provider's large figure needs the width for its countdown.
+                style = horizontal && tiles >= Self.fullTilesWithoutHeader && !hasLoneProvider ? .full : .narrow
             }
         }
         self.agentsStyle = style
@@ -97,9 +111,7 @@ struct DockUsageSectionLayout: Equatable {
         // The section takes a fixed share along the Dock; usage keeps the rest.
         var usage = content
         if let style, style != .badge {
-            let extent = style == .full
-                ? (1.5 * metrics.tileSize + metrics.tileSpacing).rounded()
-                : (0.85 * metrics.tileSize).rounded()
+            let extent = Self.sectionExtent(style: style, metrics: metrics)
             let section: CGRect
             let region: CGRect
             if horizontal {
@@ -125,9 +137,10 @@ struct DockUsageSectionLayout: Equatable {
             }
             self.agentsSection = section
             self.agentsRegion = region
+            // On a side Dock the section is the lower of the two.
             self.separators.append(Self.separator(
-                between: usage,
-                and: section,
+                between: horizontal ? usage : section,
+                and: horizontal ? section : usage,
                 gap: gap,
                 horizontal: horizontal,
                 hairline: hairline))
@@ -225,6 +238,9 @@ enum DockAgentsRow: Equatable {
     case attention(Int)
     /// "+N more need you", for the attention items past the rows.
     case more(Int)
+    /// How many agents need the user, or failed or stopped when none does. The one attention row where there is no
+    /// room for several.
+    case attentionCount(Int)
     /// While paused: how many agents are paused.
     case frozen
     /// While paused, on a side Dock whose header has no room for it: how long, or how long is left.
@@ -253,6 +269,8 @@ struct DockAgentsSectionLayout: Equatable {
     var clearFontSize: CGFloat?
     /// The attention items counted beside it, in the first row, because they have no row of their own.
     var clearHiddenCount = 0
+    /// The size of the active count beside it, in the first row of a full section without a header.
+    var clearActiveFontSize: CGFloat?
 
     /// Two rows beside the halves; three on a side Dock, which has height to spare but no width for counts in
     /// the header. A narrow side section takes the third row only while paused, for the time.
@@ -268,6 +286,19 @@ struct DockAgentsSectionLayout: Equatable {
             return (0..<count).map { .attention($0) }
         }
         return (0..<(capacity - 1)).map { .attention($0) } + [.more(count - capacity + 1)]
+    }
+
+    /// The agents a single attention row speaks for: those waiting for the user, or else every one that ended badly.
+    static func mostUrgent(_ summary: DockAgentsSummary) -> [OrcaAgent] {
+        let waiting = summary.attention.filter(\.state.needsUser)
+        return waiting.isEmpty ? summary.attention : waiting
+    }
+
+    /// One row for everything that needs attention: the agent's name and state when a full section has a single one
+    /// to show, otherwise how many there are.
+    static func singleAttentionRow(style: DockAgentsStyle, summary: DockAgentsSummary) -> DockAgentsRow {
+        let count = self.mostUrgent(summary).count
+        return style == .full && count == 1 ? .attention(0) : .attentionCount(count)
     }
 
     /// Whether the summary's attention list is current enough to draw: hidden while Orca cannot be read.
@@ -332,8 +363,11 @@ struct DockAgentsSectionLayout: Equatable {
         } else if failed {
             // Agents may still be frozen: the way out takes the last row, and the active count keeps the first.
             self.rowContents = rowCount == 3 ? [.active, .peak, .resume] : [.active, .resume]
-        } else if style == .full, Self.showsAttention(summary) {
-            if rowCount == 3 {
+        } else if Self.showsAttention(summary), style == .full || !showsHeader {
+            if !showsHeader {
+                // No header to take over the active count, so it keeps its row and the peak gives way.
+                self.rowContents = [.active, Self.singleAttentionRow(style: style, summary: summary)]
+            } else if rowCount == 3 {
                 // The active count keeps the first row; the peak stays while there is room for it.
                 let attention = Self.attentionRows(count: summary.attention.count, capacity: 2)
                 self.rowContents = attention.count == 1 ? [.active, .peak] + attention : [.active] + attention
@@ -440,27 +474,9 @@ extension DockUsageContentView {
             }
             switch content {
             case .active:
-                // Not a missing figure: a full section has the room to say why there is none.
-                let saysClosed = style == .full && summary.status == .notRunning && self.drawOrcaClosedRow(in: row)
-                if saysClosed || self.drawActiveBelowClear(in: row, of: inner, style: style, summary: summary) {
-                    continue
-                }
-                let dot = style == .narrow ? self.drawnUrgentColor(for: summary) : nil
-                var label = self.activeRowLabel
-                var labelColor = self.secondaryTextColor
-                if case .failed = summary.pause, inner.header == nil {
-                    // No header at this size to say a pause went wrong, so the row marks it.
-                    label = "!"
-                    labelColor = .systemRed
-                }
-                self.drawAgentsCountRow(
-                    in: row,
-                    labels: [label],
-                    value: self.agentsCountText(summary.activeCount, summary: summary),
-                    color: .labelColor,
-                    labelColor: labelColor,
-                    dot: dot,
-                    minimumLevel: level)
+                self.drawActiveRow(in: row, of: inner, style: style, summary: summary, minimumLevel: level)
+            case .attentionCount:
+                self.drawAttentionCountRow(summary, in: row, minimumLevel: level)
             case .peak:
                 self.drawAgentsCountRow(
                     in: row,
@@ -497,8 +513,41 @@ extension DockUsageContentView {
         }
     }
 
+    private func drawActiveRow(
+        in row: CGRect,
+        of inner: DockAgentsSectionLayout,
+        style: DockAgentsStyle,
+        summary: DockAgentsSummary,
+        minimumLevel: Int)
+    {
+        // Not a missing figure: a full section has the room to say why there is none.
+        if style == .full, summary.status == .notRunning, self.drawOrcaClosedRow(in: row) { return }
+        if self.drawActiveBelowClear(in: row, of: inner, style: style, summary: summary) { return }
+        if inner.header == nil, case .failed = summary.pause {
+            self.drawPauseProblemRow(in: row, summary: summary)
+            return
+        }
+        self.drawAgentsCountRow(
+            in: row,
+            labels: [self.activeRowLabel],
+            value: self.agentsCountText(summary.activeCount, summary: summary),
+            color: .labelColor,
+            dot: self.activeRowDot(of: inner, style: style, summary: summary),
+            minimumLevel: minimumLevel)
+    }
+
     private var activeRowLabel: String {
         DockAgentsText.string("dock_agents_row_active")
+    }
+
+    /// The attention dot beside the active count, in a narrow section with a header. Without one a row of its own says
+    /// how many need attention.
+    private func activeRowDot(
+        of inner: DockAgentsSectionLayout,
+        style: DockAgentsStyle,
+        summary: DockAgentsSummary) -> NSColor?
+    {
+        style == .narrow && inner.header != nil ? self.drawnUrgentColor(for: summary) : nil
     }
 
     private func peakRowLabels(style: DockAgentsStyle) -> [String] {
@@ -522,13 +571,19 @@ extension DockUsageContentView {
                 self.countRowFit(
                     labels: [self.activeRowLabel],
                     value: self.agentsCountText(summary.activeCount, summary: summary),
-                    hasDot: style == .narrow && self.drawnUrgentColor(for: summary) != nil,
+                    dot: self.activeRowDot(of: inner, style: style, summary: summary) == nil ? .none : .besideNumber,
                     in: row)?.level
+            case .attentionCount:
+                self.countRowFit(
+                    labels: [self.attentionCountLabel(summary)],
+                    value: self.attentionCountValue(summary),
+                    dot: .leading,
+                    in: row,
+                    weight: self.attentionLabelWeight)?.level
             case .peak:
                 self.countRowFit(
                     labels: self.peakRowLabels(style: style),
                     value: self.peakRowValue(summary),
-                    hasDot: false,
                     in: row)?.level
             default:
                 nil
@@ -784,22 +839,32 @@ extension DockUsageContentView {
         value: String?,
         color: NSColor,
         labelColor: NSColor? = nil,
+        labelWeight: NSFont.Weight = .medium,
         dot: NSColor?,
+        dotLeads: Bool = false,
         minimumLevel: Int = 0)
     {
         let scale = self.metrics.scale
         let textArea = self.agentsTextArea(for: row)
-        let fit = self.countRowFit(labels: labels, value: value, hasDot: dot != nil, in: row, from: minimumLevel)
+        let fit = self.countRowFit(
+            labels: labels,
+            value: value,
+            dot: dot == nil ? .none : dotLeads ? .leading : .besideNumber,
+            in: row,
+            from: minimumLevel,
+            weight: labelWeight)
         let number = self.countNumber(value, color: color, level: fit?.level ?? minimumLevel, textArea: textArea)
         let numberSize = number.text.size()
         let baseline = textArea.midY - number.font.capHeight / 2
         let numberX = textArea.maxX - numberSize.width
         number.text.draw(at: CGPoint(x: numberX, y: baseline + number.font.descender))
 
+        let leads = dot != nil && dotLeads && fit != nil
+        let side = ((leads ? 5 : 4.5) * scale).rounded()
         if let dot {
-            let side = (4.5 * scale).rounded()
+            // Beside the number where no label fits, whichever it would lead.
             let dotRect = CGRect(
-                x: numberX - 3 * scale - side,
+                x: leads ? textArea.minX : numberX - 3 * scale - side,
                 y: baseline + number.font.capHeight / 2 - side / 2,
                 width: side,
                 height: side)
@@ -807,9 +872,9 @@ extension DockUsageContentView {
             NSBezierPath(ovalIn: dotRect).fill()
         }
         guard let fit else { return }
-        let font = self.countLabelFont(level: fit.level)
+        let font = self.countLabelFont(level: fit.level, weight: labelWeight)
         self.agentsSmallText(fit.label, color: labelColor ?? self.secondaryTextColor, font: font).draw(at: CGPoint(
-            x: textArea.minX,
+            x: textArea.minX + (leads ? side + 3 * scale : 0),
             y: baseline + font.descender + (number.font.capHeight - font.capHeight) / 2))
     }
 
@@ -819,8 +884,103 @@ extension DockUsageContentView {
         (1, 8.5), (1, 7.5), (0.8, 7.5), (0.8, 6.5),
     ]
 
-    private func countLabelFont(level: Int) -> NSFont {
-        NSFont.systemFont(ofSize: Self.countRowLevels[level].label * self.metrics.scale, weight: .medium)
+    private func countLabelFont(level: Int, weight: NSFont.Weight) -> NSFont {
+        NSFont.systemFont(ofSize: Self.countRowLevels[level].label * self.metrics.scale, weight: weight)
+    }
+
+    private var attentionLabelWeight: NSFont.Weight {
+        self.neutralAttentionAccents ? .bold : .semibold
+    }
+
+    private func attentionCountValue(_ summary: DockAgentsSummary) -> String {
+        let count = DockAgentsSectionLayout.mostUrgent(summary).count
+        return count > 99 ? "99+" : "\(count)"
+    }
+
+    /// "need you" or "failed" beside a count, and "question" beside a single one.
+    func attentionCountLabel(_ summary: DockAgentsSummary) -> String {
+        let agents = DockAgentsSectionLayout.mostUrgent(summary)
+        guard let first = agents.first else { return "" }
+        if agents.count > 1, first.state.needsUser { return DockAgentsText.string("dock_agents_row_need_you") }
+        // Some failed and some stopped.
+        guard agents.allSatisfy({ $0.state == first.state }) else {
+            return DockAgentsText.string("dock_agents_row_need_attention")
+        }
+        return DockAgentsFormatting.stateWord(first.state)
+    }
+
+    /// "● need you 2" or "● failed 12": the dot marks the number, so it cannot pass for the active count above it.
+    private func drawAttentionCountRow(_ summary: DockAgentsSummary, in row: CGRect, minimumLevel: Int) {
+        guard let first = DockAgentsSectionLayout.mostUrgent(summary).first else { return }
+        let color = self.attentionAccent(for: first.state)
+        self.drawAgentsCountRow(
+            in: row,
+            labels: [self.attentionCountLabel(summary)],
+            value: self.attentionCountValue(summary),
+            color: .labelColor,
+            labelColor: color,
+            labelWeight: self.attentionLabelWeight,
+            dot: color,
+            dotLeads: true,
+            minimumLevel: minimumLevel)
+    }
+
+    /// An attention item's dot and word as drawn: in the label colour on the tinted panel.
+    private func attentionAccent(for state: OrcaAgentState) -> NSColor {
+        // A stopped agent's grey is too faint for Increase Contrast.
+        let isNeutral = self.neutralAttentionAccents || (self.increasesContrast && state == .stopped)
+        return isNeutral ? .labelColor : Self.attentionColor(for: state)
+    }
+
+    /// A pause that went wrong, where no header says so: "Problem" in red with "7 active" beside it, or a red "!" in
+    /// a narrow section. The word stays with the count, so it is not read as the number of problems.
+    private func drawPauseProblemRow(in row: CGRect, summary: DockAgentsSummary) {
+        let scale = self.metrics.scale
+        let textArea = self.agentsTextArea(for: row)
+        let text = self.pauseProblemRowTexts(summary, fitting: textArea.width)
+        let font = self.agentsLabelFont
+        let y = textArea.midY - font.capHeight / 2 + font.descender
+        text.problem.draw(at: CGPoint(x: textArea.minX, y: y))
+        guard let active = text.active else { return }
+        let activeX = textArea.maxX - active.size().width
+        active.draw(at: CGPoint(x: activeX, y: y))
+        if let dot = self.drawnUrgentColor(for: summary) {
+            let side = (4.5 * scale).rounded()
+            let dotX = activeX - 1.5 * scale - side
+            // Resume has the row that would say what needs attention; the dot says it where there is room.
+            guard dotX >= textArea.minX + text.problem.size().width + 1.5 * scale else { return }
+            dot.setFill()
+            NSBezierPath(ovalIn: CGRect(x: dotX, y: textArea.midY - side / 2, width: side, height: side)).fill()
+        }
+    }
+
+    /// The warning and "7 active", at the first size at which both fit; otherwise the warning in words alone.
+    func pauseProblemRowTexts(_ summary: DockAgentsSummary, fitting width: CGFloat)
+        -> (problem: NSAttributedString, active: NSAttributedString?)
+    {
+        let scale = self.metrics.scale
+        let problems = ["dock_agents_header_pause_problem", "dock_agents_header_problem"].map(DockAgentsText.string)
+        let sizes: [CGFloat] = [8.5, 7.5, 6.5]
+        func warning(_ text: String, _ size: CGFloat) -> NSAttributedString {
+            self.agentsSmallText(
+                text, color: .systemRed, font: NSFont.systemFont(ofSize: size * scale, weight: .semibold))
+        }
+        // Larger words before longer ones: "Problem" says enough above Resume.
+        for texts in [problems, ["!"]] {
+            for size in sizes {
+                let active = self.headerActiveText(summary, fontScale: size / 7.5)
+                let room = width - active.size().width - 3 * scale
+                if let fit = texts.lazy.map({ warning($0, size) }).first(where: { $0.size().width <= room }) {
+                    return (fit, active)
+                }
+            }
+        }
+        for size in sizes {
+            if let fit = problems.lazy.map({ warning($0, size) }).first(where: { $0.size().width <= width }) {
+                return (fit, nil)
+            }
+        }
+        return (warning("!", sizes[0]), nil)
     }
 
     private func countNumber(_ value: String?, color: NSColor, level: Int, textArea: CGRect)
@@ -836,16 +996,25 @@ extension DockUsageContentView {
     }
 
     /// The first size from `level` on at which one of `labels` fits beside the figure; nil when none does.
-    func countRowFit(labels: [String], value: String?, hasDot: Bool, in row: CGRect, from level: Int = 0)
-        -> (level: Int, label: String)?
+    func countRowFit(
+        labels: [String],
+        value: String?,
+        dot: DockAgentsDotPlace = .none,
+        in row: CGRect,
+        from level: Int = 0,
+        weight: NSFont.Weight = .medium) -> (level: Int, label: String)?
     {
         let scale = self.metrics.scale
         let textArea = self.agentsTextArea(for: row)
         for level in level..<Self.countRowLevels.count {
             let number = self.countNumber(value, color: .labelColor, level: level, textArea: textArea)
-            let dot = hasDot ? (4.5 * scale).rounded() + 1.5 * scale : 0
+            let dot = switch dot {
+            case .none: CGFloat(0)
+            case .besideNumber: (4.5 * scale).rounded() + 1.5 * scale
+            case .leading: (5 * scale).rounded() + 3 * scale
+            }
             let room = textArea.width - number.text.size().width - 3 * scale - dot
-            let font = self.countLabelFont(level: level)
+            let font = self.countLabelFont(level: level, weight: weight)
             if let label = labels.first(where: {
                 self.agentsSmallText($0, color: .labelColor, font: font).size().width <= room
             }) {
@@ -879,9 +1048,7 @@ extension DockUsageContentView {
     private func drawAttentionRow(_ agent: OrcaAgent, in row: CGRect) {
         let scale = self.metrics.scale
         let textArea = self.agentsTextArea(for: row)
-        // A stopped agent's grey is too faint for Increase Contrast.
-        let isNeutral = self.neutralAttentionAccents || (self.increasesContrast && agent.state == .stopped)
-        let color = isNeutral ? NSColor.labelColor : Self.attentionColor(for: agent.state)
+        let color = self.attentionAccent(for: agent.state)
         let font = self.agentsLabelFont
         let midY = textArea.midY
         let baselineY = midY - font.capHeight / 2 + font.descender
@@ -958,10 +1125,7 @@ extension DockUsageContentView {
         let reminder = DockAgentsFormatting.isPauseReminderDue(summary.pause, now: now)
         let labels: [String]
         if !hasHeader {
-            // No PAUSED header at this size: the row says it, and says "still paused" once the reminder is due.
-            let paused = DockAgentsText.string("dock_agents_row_paused")
-            let words = reminder ? [DockAgentsText.string("dock_agents_row_still_paused"), paused] : [paused]
-            labels = (words + [time?.short ?? ""]).filter { !$0.isEmpty }
+            labels = self.frozenRowLabels(summary.pause, count: count, in: row, showsTime: showsTime, now: now)
         } else if showsTime, let time {
             self.drawPausedTime(
                 in: row,
@@ -980,6 +1144,22 @@ extension DockUsageContentView {
             color: .labelColor,
             labelColor: reminder && !hasHeader ? .systemOrange : self.secondaryTextColor,
             dot: nil)
+    }
+
+    /// What the paused row says without a PAUSED header, in order of preference: "still paused" once the reminder is
+    /// due, and with the time where both fit. A time left keeps its "left", or it would read as time passed.
+    func frozenRowLabels(_ pause: AgentPauseState, count: String, in row: CGRect, showsTime: Bool, now: Date)
+        -> [String]
+    {
+        let paused = DockAgentsText.string("dock_agents_row_paused")
+        let words = DockAgentsFormatting.isPauseReminderDue(pause, now: now)
+            ? [DockAgentsText.string("dock_agents_row_still_paused"), paused] : [paused]
+        // A side Dock's narrow section has a row for the time.
+        guard showsTime, let time = DockAgentsFormatting.pauseTime(pause, now: now) else { return words }
+        let timed = words.map { "\($0) \(time.full)" }
+        if let fit = self.countRowFit(labels: timed, value: count, in: row), fit.level <= 1 { return [fit.label] }
+        if case .paused(_, .some, _) = pause { return [time.full] + words }
+        return words + [time.short]
     }
 
     /// A narrow section's time and count. Time since an untimed pause began is led by the pause symbol; time left on
@@ -1027,21 +1207,27 @@ extension DockUsageContentView {
         let textArea = self.agentsTextArea(for: row)
         let reminder = DockAgentsFormatting.isPauseReminderDue(summary.pause, now: now)
         let font = self.agentsLabelFont
-        let value = self.agentsSmallText(
-            time.short,
-            color: reminder ? .systemOrange : .labelColor,
-            font: Self.roundedDigitFont(ofSize: 8.5 * scale, weight: .semibold))
+        func value(_ string: String, size: CGFloat = 8.5) -> NSAttributedString {
+            self.agentsSmallText(
+                string,
+                color: reminder ? .systemOrange : .labelColor,
+                font: Self.roundedDigitFont(ofSize: size * scale, weight: .semibold))
+        }
         let baselineY = textArea.midY - font.capHeight / 2 + font.descender
-        let valueX = textArea.maxX - value.size().width
-        value.draw(at: CGPoint(x: valueX, y: baselineY))
+        let short = value(time.short)
+        let valueX = textArea.maxX - short.size().width
         let labels = (resumesAt == nil ? ["dock_agents_row_paused_for", "dock_agents_row_for"]
             : ["dock_agents_row_resumes_in", "dock_agents_row_left"]).map(DockAgentsText.string)
-        for label in labels {
-            let text = self.agentsSmallText(label, color: self.secondaryTextColor, font: font)
-            guard text.size().width <= valueX - 3 * scale - textArea.minX else { continue }
-            text.draw(at: CGPoint(x: textArea.minX, y: baselineY))
-            break
+        let label = labels.lazy.map { self.agentsSmallText($0, color: self.secondaryTextColor, font: font) }
+            .first { $0.size().width <= valueX - 3 * scale - textArea.minX }
+        if resumesAt != nil, label == nil {
+            // Alone, a time left would read as time passed.
+            [8.5, 7.5, 6.5].lazy.map { value(time.full, size: $0) }.first { $0.size().width <= textArea.width }?
+                .draw(at: CGPoint(x: textArea.minX, y: baselineY))
+            return
         }
+        short.draw(at: CGPoint(x: valueX, y: baselineY))
+        label?.draw(at: CGPoint(x: textArea.minX, y: baselineY))
     }
 
     /// A capsule button: a play triangle and "Resume". After the reminder time it turns orange, and after a pause
@@ -1061,6 +1247,7 @@ extension DockUsageContentView {
         }
         fill.setFill()
         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+        self.outlineControl(rect)
 
         let label = self.resumeLabel(fitting: rect.width)
         let font = label?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
@@ -1206,6 +1393,14 @@ extension DockUsageContentView {
         text.draw(at: point)
         NSGraphicsContext.restoreGraphicsState()
     }
+}
+
+/// Where a count row's attention dot goes.
+enum DockAgentsDotPlace {
+    case none
+    case besideNumber
+    /// Before the label.
+    case leading
 }
 
 /// A symbol the corner badge shows instead of the count.
