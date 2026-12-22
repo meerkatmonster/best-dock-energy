@@ -324,11 +324,11 @@ extension CostUsageStore {
                 self.requiresReadReopen = true
                 return CostUsageStoreReadView(cache: CostUsageCache(), purpose: purpose)
             }
-            if let retained = self.retainedCodexRead,
-               retained.stamp == before,
-               retained.purpose.includes(purpose),
-               retained.source?.scope == sourceScope
-            {
+            // Best Dock Energy: the reports of one refresh share a decoded history (`CostUsageRefreshPolicy`).
+            if let retained = [self.retainedCodexRead, self.sharedCodexReport].compactMap(\.self).first(where: {
+                $0.stamp == before && $0.purpose.includes(purpose) && $0.source?.scope == sourceScope
+            }) {
+                if retained.purpose == .report { self.dropSharedCodexReportLater() }
                 guard retained.decoded.timeZoneIdentifier == nil
                     || retained.decoded.timeZoneIdentifier == calendar.timeZone.identifier
                 else { return CostUsageStoreReadView(cache: CostUsageCache(), purpose: purpose) }
@@ -399,13 +399,17 @@ extension CostUsageStore {
             let persistence = CodexPersistenceState(snapshot: snapshot, rowCounts: usageRows?.rowCounts)
             // Activity is a superset of status and becomes the one bounded warm read state.
             // Detailed reports keep their larger event history transient.
+            let retained = RetainedCodexRead(
+                decoded: decoded,
+                persistence: persistence,
+                stamp: after,
+                purpose: purpose,
+                source: source)
             if purpose != .report {
-                self.retainedCodexRead = RetainedCodexRead(
-                    decoded: decoded,
-                    persistence: persistence,
-                    stamp: after,
-                    purpose: purpose,
-                    source: source)
+                self.retainedCodexRead = retained
+            } else if CostUsageRefreshPolicy.current.sharingWindow > 0 {
+                self.sharedCodexReport = retained
+                self.dropSharedCodexReportLater()
             }
             recorder?.recordReadViewConversion(database: database)
             return CostUsageStoreReadView(
@@ -413,6 +417,21 @@ extension CostUsageStore {
                 purpose: purpose,
                 source: source)
         }
+    }
+
+    /// Frees the shared report once `sharingWindow` passes without another read of it.
+    private func dropSharedCodexReportLater() {
+        self.sharedCodexReportUse += 1
+        let use = self.sharedCodexReportUse
+        let window = CostUsageRefreshPolicy.current.sharingWindow
+        Task.detached(priority: .utility) { [weak self] in
+            try? await Task.sleep(for: .seconds(window))
+            await self?.dropSharedCodexReport(lastUse: use)
+        }
+    }
+
+    private func dropSharedCodexReport(lastUse: Int) {
+        if self.sharedCodexReportUse == lastUse { self.sharedCodexReport = nil }
     }
 
     func loadCodexReportView(_ request: CodexReportViewRequest) -> CostUsageStoreReadView {

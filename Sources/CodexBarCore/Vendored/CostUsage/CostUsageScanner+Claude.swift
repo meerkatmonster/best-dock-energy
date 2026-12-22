@@ -691,7 +691,7 @@ extension CostUsageScanner {
     {
         try state.checkCancellation?()
         let cached = state.cache.files[path]
-        let sameFile = state.sourceFileIDs[path] == stamp.fileID
+        let sameFile = CostUsageClaudeFileStamp.sameFile(state.sourceFileIDs[path], stamp.fileID)
 
         if let cached, sameFile,
            cached.mtimeUnixMs == stamp.mtimeUnixMs,
@@ -762,6 +762,15 @@ extension CostUsageScanner {
         checkCancellation: CancellationCheck?) throws -> [String: CostUsageClaudeFileStamp]
     {
         var inventory: [String: CostUsageClaudeFileStamp] = [:]
+        // Best Dock Energy: the reports of one refresh share a folder listing (`CostUsageRefreshPolicy`).
+        let sharedRoots = CostUsageRefreshPolicy.current.sharingWindow > 0
+            ? try Self.shareableClaudeRoots(roots) : nil
+        if let sharedRoots, let shared = try CostUsageClaudeFolderListing.shared
+            .inventory(roots: sharedRoots, checkCancellation: checkCancellation)
+        {
+            return shared
+        }
+        let recorder = sharedRoots.map { _ in CostUsageClaudeFolderListing.Recorder() }
 
         for root in roots {
             try checkCancellation?()
@@ -777,6 +786,7 @@ extension CostUsageScanner {
                 inventory[existingRoot.path] = stamp
                 continue
             }
+            recorder?.noteFolder(existingRoot.resolvingSymlinksInPath().path)
             var enumerationError: Error?
             guard let enumerator = FileManager.default.enumerator(
                 at: existingRoot.resolvingSymlinksInPath(),
@@ -798,13 +808,30 @@ extension CostUsageScanner {
 
             for case let url as URL in enumerator {
                 try checkCancellation?()
+                if url.hasDirectoryPath { recorder?.noteFolder(url.path) }
                 guard url.pathExtension.lowercased() == "jsonl" else { continue }
+                recorder?.noteTranscript(url)
                 guard let stamp = try CostUsageClaudeFileStamp.readIfPresent(at: url), stamp.size > 0 else { continue }
                 inventory[url.path] = stamp
             }
             if let enumerationError { throw enumerationError }
         }
+        if let recorder, let sharedRoots {
+            CostUsageClaudeFolderListing.shared.store(recorder, roots: sharedRoots)
+        }
         return inventory
+    }
+
+    /// The resolved roots that exist now, or nil when one is a single transcript, which has no folder to check.
+    private static func shareableClaudeRoots(_ roots: [URL]) throws -> [String]? {
+        var paths: [String] = []
+        for root in roots {
+            guard root.pathExtension != "jsonl" else { return nil }
+            guard let existing = try Self.claudeRootCandidates(for: root.path)
+                .first(where: { try Self.claudeRootExists(atPath: $0) }) else { continue }
+            paths.append(URL(fileURLWithPath: existing).resolvingSymlinksInPath().path)
+        }
+        return paths
     }
 
     static func loadClaudeDaily(
@@ -869,7 +896,7 @@ extension CostUsageScanner {
         let priorMemo = memo.entry(provider: provider, canonicalCachePath: canonicalCachePath)
 
         if !options.forceRescan,
-           let priorMemo,
+           let priorMemo, !priorMemo.isCertificateOnly,
            reportContext == nil || priorMemo.hasWindowScopedRows,
            priorMemo.sourceInventory == sourceInventory,
            priorMemo.reportKey == reportKey,
@@ -900,7 +927,10 @@ extension CostUsageScanner {
         let scanConfigurationChanged = priorMemo.map {
             $0.reportKey.scanConfiguration != reportKey.scanConfiguration
         } ?? false
-        let sourceIdentitiesChanged = artifact.sourceFileIDs != sourceInventory.mapValues(\.fileID)
+        let sourceIdentitiesChanged = artifact.sourceFileIDs.count != sourceInventory.count
+            || !sourceInventory.allSatisfy {
+                CostUsageClaudeFileStamp.sameFile(artifact.sourceFileIDs[$0.key], $0.value.fileID)
+            }
         let shouldMutateCache = options.forceRescan
             || sourceIdentitiesChanged
             || windowExpanded
@@ -926,7 +956,7 @@ extension CostUsageScanner {
                 artifact.sourceDayBounds = [:]
                 artifact.sourceProjectPaths = [:]
             }
-            let changedPaths: Set<String> = if let priorMemo {
+            let changedPaths: Set<String> = if let priorMemo, !priorMemo.isCertificateOnly {
                 Set(sourceInventory.keys.filter { path in
                     priorMemo.sourceInventory[path] != sourceInventory[path]
                 })
@@ -1081,7 +1111,7 @@ extension CostUsageScanner {
 
     static func buildClaudeReportFromCache(
         cache: CostUsageCache,
-        rows: [ClaudeUsageRow],
+        rows: some Collection<ClaudeUsageRow>,
         range: CostUsageDayRange,
         pricingResolver: CostUsagePricing.ClaudeResolver,
         hasCompleteRows knownHasCompleteRows: Bool? = nil,
@@ -1090,6 +1120,11 @@ extension CostUsageScanner {
         unresolvedDayModels: Set<ClaudeDayModelKey> = []) -> CostUsageDailyReport
     {
         var entries: [CostUsageDailyReport.Entry] = []
+        #if DEBUG
+        if !includesTemporal, let materialized = rows as? [ClaudeUsageRow] {
+            Self.recordClaudeScanWork(.groupedRowCopies(materialized.count))
+        }
+        #endif
         var temporalBuckets = TemporalBuckets()
         var totalInput = CostUsageDailyReport.OptionalCountAccumulator(0)
         var totalOutput = CostUsageDailyReport.OptionalCountAccumulator(0)
@@ -1234,7 +1269,7 @@ extension CostUsageScanner {
     }
 
     private static func claudeTemporalPricing(
-        rows: [ClaudeUsageRow],
+        rows: some Collection<ClaudeUsageRow>,
         range: CostUsageDayRange,
         pricingResolver: CostUsagePricing.ClaudeResolver,
         includesTemporal: Bool,
