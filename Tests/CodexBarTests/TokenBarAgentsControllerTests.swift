@@ -214,6 +214,8 @@ struct TokenBarAgentsControllerTests {
         var changes = 0
         var quitChoice: AgentQuitPrompt.Choice = .cancel
         var prompts = 0
+        /// Runs while the quit question is open.
+        var whileAsking: (@MainActor () -> Void)?
         /// What each quit held open came to, in order: true went ahead.
         var settled: [Bool] = []
         var terminations: Int {
@@ -246,6 +248,7 @@ struct TokenBarAgentsControllerTests {
             now: { [unowned self] in self.now },
             askBeforeQuit: { [unowned self] _ in
                 self.prompts += 1
+                self.whileAsking?()
                 return self.quitChoice
             },
             announce: { [unowned self] in self.announcements.append($0) },
@@ -1136,6 +1139,49 @@ extension TokenBarAgentsControllerTests {
         // Cancelled for good: the next quit asks again.
         #expect(harness.quit() == .terminateCancel)
         #expect(harness.prompts == 2)
+    }
+
+    @Test(arguments: [AgentPauseState.running, .failed(message: "Some agents could not be resumed.")])
+    func `don't quit after a slow resume leaves resuming, and the late result still arrives`(
+        _ result: AgentPauseState) async
+    {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let harness = Harness(engine: FakeEngine(state: paused))
+        harness.engine.resumeDelay = .seconds(1)
+        harness.engine.resumeResult = result
+        harness.controller.resumeBeforeQuitTimeout = 0.05
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.quitChoice = .resumeAndQuit
+        harness.quitAnyway = false
+        #expect(harness.quit() == .terminateLater)
+        await Self.settle { harness.settled == [false] }
+        #expect(harness.problems == [.resumeIncomplete])
+        // The engine's own word replaces "Resuming" at once, so Resume is offered again.
+        await Self.settle { harness.controller.pauseState == paused }
+        #expect(harness.controller.pauseState == paused)
+        // Nothing asks the engine again before the late result does its work.
+        await Self.settle { harness.controller.pauseState == result }
+        #expect(harness.controller.pauseState == result)
+        #expect(harness.engine.count("resume") == 1)
+    }
+
+    @Test
+    func `keep paused and quit goes on when the pause ended while the question was open`() async {
+        let paused = AgentPauseState.paused(since: Self.now, resumesAt: nil, agentCount: 2)
+        let engine = QuitAwareEngine(state: paused)
+        engine.keepFails = true
+        let harness = Harness(engine: engine)
+        harness.controller.start()
+        await Self.settle { harness.controller.pauseState == paused }
+
+        harness.quitChoice = .keepPausedAndQuit
+        harness.whileAsking = { engine.state = .running }
+        #expect(harness.quit() == .terminateLater)
+        await Self.settle { !harness.settled.isEmpty }
+        #expect(harness.settled == [true])
+        #expect(harness.problems.isEmpty)
     }
 
     /// AppKit waits for the reply in a modal loop. When the quit came in on the main dispatch queue, as this test

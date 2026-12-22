@@ -995,13 +995,20 @@ final class TokenBarAgentsController {
                 self?.finishOperation(generation, state: state)
             }
             done(state)
+        } late: { [weak self] state in
+            // After Don't Quit the panel still has to show how the resume ended.
+            self?.finishOperation(generation, state: state)
         }
     }
 
     private func keepPausedThenQuit() {
         let handler = self.engine as? AgentPauseQuitHandling
+        let engine = self.engine
         self.whileQuitting {
-            await handler?.keepPausedForQuit() ?? false
+            if await handler?.keepPausedForQuit() == true { return true }
+            // The pause may have ended while the question was open: nothing is left to keep. The engine is asked,
+            // because its reports may not reach the main actor while an alert is up.
+            return await engine.currentState() == .running
         } then: { [weak self] saved in
             if saved == true {
                 self?.settleQuit(true)
@@ -1011,18 +1018,21 @@ final class TokenBarAgentsController {
         }
     }
 
-    /// Runs `work` off the main actor and hands its result, or nil after `resumeBeforeQuitTimeout`, to `done`.
+    /// Runs `work` off the main actor and hands its result, or nil after `resumeBeforeQuitTimeout`, to `done`. A
+    /// result that comes after that nil goes to `late`.
     ///
     /// AppKit waits for the reply inside a modal loop that may have been entered from the main dispatch queue. A
     /// main-actor task cannot run there, so nothing on this path may need one: `done` comes through the run loop.
     private func whileQuitting<T: Sendable>(
         _ work: @escaping @Sendable () async -> T,
-        then done: @escaping @MainActor (T?) -> Void)
+        then done: @escaping @MainActor (T?) -> Void,
+        late: @escaping @MainActor (T) -> Void = { _ in })
     {
         let timeout = self.resumeBeforeQuitTimeout
         let done = MainRunLoopCallback(done)
+        let late = MainRunLoopCallback(late)
         Task.detached {
-            await done.deliver(Self.value(within: timeout, of: work))
+            await done.deliver(Self.value(within: timeout, of: work, late: { late.deliver($0) }))
         }
     }
 
@@ -1030,6 +1040,8 @@ final class TokenBarAgentsController {
         let quits = self.askAfterQuitProblem(problem)
         self.settleQuit(quits)
         if !quits {
+            // A resume that is still running no longer holds the panel at "Resuming"; its result comes later.
+            if problem == .resumeIncomplete { self.operationInFlight = false }
             // Show whatever the engine now knows, for example a partial resume.
             self.reconcileWithEngine()
         }
@@ -1042,10 +1054,12 @@ final class TokenBarAgentsController {
         settled?(approved)
     }
 
-    /// `work`'s result, or nil when it takes longer than `timeout`. The work itself keeps running.
+    /// `work`'s result, or nil when it takes longer than `timeout`. The work itself keeps running, and `late` gets
+    /// the result it then ends with.
     nonisolated static func value<T: Sendable>(
         within timeout: TimeInterval,
-        of work: @escaping @Sendable () async -> T) async -> T?
+        of work: @escaping @Sendable () async -> T,
+        late: @escaping @Sendable (T) -> Void = { _ in }) async -> T?
     {
         let finished = OSAllocatedUnfairLock(initialState: false)
         return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
@@ -1054,7 +1068,11 @@ final class TokenBarAgentsController {
                     defer { done = true }
                     return !done
                 }
-                if first { continuation.resume(returning: value) }
+                if first {
+                    continuation.resume(returning: value)
+                } else if let value {
+                    late(value)
+                }
             }
             Task.detached { await finish(work()) }
             Task.detached {
