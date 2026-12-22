@@ -24,9 +24,17 @@ enum TokenBarPaceWarnings {
         TokenBarBuild.isCurrentProcess && userDefaults.bool(forKey: self.onByDefaultKey)
     }
 
+    private static let modelSeparator = "|model:"
+
     /// Keeps a model limit's readings and warnings apart from those of the account's regular week.
     static func modelDiscriminator(account: String, model: String) -> String {
-        "\(account)|model:\(model)"
+        "\(account)\(self.modelSeparator)\(model)"
+    }
+
+    /// The discriminator with its account part replaced; a model's name stays.
+    static func discriminator(_ value: String, account: (String) -> String) -> String {
+        let end = value.range(of: self.modelSeparator)?.lowerBound ?? value.endIndex
+        return account(String(value[..<end])) + value[end...]
     }
 
     /// A warning nobody turned on sounds only with its notification, so it is silent while notifications are not
@@ -86,8 +94,39 @@ extension UsageStore {
             observedAt: observedAt)
     }
 
+    /// Claude's account goes by another name while its account file cannot be read. A warning already given under one
+    /// name moves to the other, so it does not come again. Only for a limit that resets at the same time, as another
+    /// account may have signed in meanwhile.
+    func tokenBarCarryPaceWarning(to key: PredictivePaceWarningStateKey) {
+        guard TokenBarBuild.isCurrentProcess, key.provider == .claude,
+              !self.predictivePaceWarningNotifiedKeys.isEmpty
+        else { return }
+        let bindings = Self.loadClaudeOAuthAccountUuidMap(from: self.settings.userDefaults)
+        func knownName(_ discriminator: String) -> String {
+            TokenBarPaceWarnings.discriminator(discriminator) { account in
+                if account == "claude-account:unknown" { return self.lastClaudeQuotaWarningAccount ?? account }
+                let owner = "claude-oauth-owner:"
+                guard account.hasPrefix(owner), let bound = bindings[String(account.dropFirst(owner.count))]
+                else { return account }
+                return "claude-account:\(bound)"
+            }
+        }
+        let account = knownName(key.accountDiscriminator)
+        let moved = self.predictivePaceWarningNotifiedKeys.filter { other in
+            other.provider == key.provider && other.window == key.window
+                && other.accountDiscriminator != key.accountDiscriminator
+                && other.resetWindow.windowMinutes == key.resetWindow.windowMinutes
+                && abs(other.resetWindow.resetsAt.timeIntervalSince(key.resetWindow.resetsAt)) <= 60
+                && knownName(other.accountDiscriminator) == account
+        }
+        guard !moved.isEmpty else { return }
+        self.predictivePaceWarningNotifiedKeys.subtract(moved)
+        self.predictivePaceWarningNotifiedKeys.insert(key)
+    }
+
     /// Warns once in a quota period, after two readings in a row, that the model limit the usage panel names runs out
-    /// before it resets. Silent while the regular week does so too: that warning covers the same moment.
+    /// before it resets. Silent while the regular week's own warning says about the same: the week runs out early too,
+    /// in less than twice the model's time.
     /// - Parameter weekPace: The regular week's pace in the same reading.
     func tokenBarWarnOfModelWeek(
         provider: UsageProvider,
@@ -114,6 +153,7 @@ extension UsageStore {
             account: accountDiscriminator,
             except: key)
         guard let model, let key else { return }
+        self.tokenBarCarryPaceWarning(to: key)
         PredictivePaceWarningNotificationLogic.reconcileSiblingWindowKeys(
             activeKey: key, notifiedKeys: &self.predictivePaceWarningNotifiedKeys)
 
@@ -125,9 +165,12 @@ extension UsageStore {
         let isAtRisk = pace.map(PredictivePaceWarningNotificationLogic.shouldNotify) ?? false
         let isConfirmed = self.tokenBarPaceWarningConfirmations.confirms(
             key, isAtRisk: isAtRisk, observedAt: snapshot.updatedAt)
-        let weekWarns = weekPace.map(PredictivePaceWarningNotificationLogic.shouldNotify) ?? false
+        let weekSaysTheSame = weekPace.map {
+            PredictivePaceWarningNotificationLogic.shouldNotify(pace: $0)
+                && ($0.etaSeconds ?? 0) < 2 * (pace?.etaSeconds ?? 0)
+        } ?? false
         // Not taken back by a healthy reading, unlike the week's: one warning in a period is enough.
-        guard isAtRisk, isConfirmed, !weekWarns,
+        guard isAtRisk, isConfirmed, !weekSaysTheSame,
               self.predictivePaceWarningNotifiedKeys.insert(key).inserted
         else { return }
         self.postPredictivePaceWarning(

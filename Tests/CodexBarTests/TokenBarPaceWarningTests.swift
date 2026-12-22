@@ -239,14 +239,96 @@ struct TokenBarPaceWarningTests {
     }
 
     @Test
-    func `the model is not warned of while the week itself runs out early`() {
-        func reading(_ minute: Double, week: Double) -> UsageSnapshot {
-            Self.modelSnapshot(minute: minute, week: week, models: [("Fable", 92)])
+    func `the model is not warned of while the week's warning says about the same`() {
+        func reading(_ minute: Double, week: Double, model: Double) -> UsageSnapshot {
+            Self.modelSnapshot(minute: minute, week: week, models: [("Fable", model)])
         }
-        #expect(Self.modelsWarned([0, 5, 10].map { reading($0, week: 85) }) == [nil])
+        // 73% lasts about 44 hours, 75% about 40.
+        let same = [0, 5, 10].map { reading($0, week: 73, model: 75) }
+        #expect(Self.modelsWarned(same) == [nil])
         // The week recovers and the model does not: now the model is the news.
-        #expect(Self.modelsWarned([reading(0, week: 85), reading(5, week: 85), reading(10, week: 40)])
-            == [nil, "Fable"])
+        #expect(Self.modelsWarned(same + [reading(15, week: 40, model: 75)]) == [nil, "Fable"])
+    }
+
+    @Test
+    func `a model that runs out much earlier than the week is warned of too, once`() {
+        // The week lasts about 44 hours, the model about 2.
+        let readings = [0.0, 5, 10, 15].map {
+            Self.modelSnapshot(minute: $0, week: 73, models: [("Fable", 98)])
+        }
+        #expect(Self.modelsWarned(readings) == [nil, "Fable"])
+    }
+
+    // MARK: - One account, two names
+
+    private enum Account {
+        case known(String), unknown, owner(String)
+    }
+
+    /// Hands the readings over under the account names a refresh gives them, and returns the models warned of, nil for
+    /// the regular week.
+    private static func modelsWarned(
+        week: Double,
+        model: Double,
+        _ readings: [(account: Account, minute: Double, cycle: Double)]) -> [String?]
+    {
+        TokenBarBuild.withOverrideForTesting(true) {
+            let notifier = NotifierSpy()
+            // In use before and turned on: the week is warned of at the first reading.
+            let settings = self.settings {
+                $0.set("fiveMinutes", forKey: "refreshFrequency")
+                $0.set(true, forKey: self.choiceKey)
+            }
+            let store = self.store(settings, notifier)
+            store.persistClaudeOAuthAccountUuidMap(["owner-a": "a"])
+            for reading in readings {
+                let names = switch reading.account {
+                case let .known(identity):
+                    store.warningClaudeAccountDiscriminators(
+                        strategyKind: .cli, observation: .stable(identity: identity))
+                case .unknown:
+                    store.warningClaudeAccountDiscriminators(strategyKind: .cli, observation: .changed)
+                case let .owner(owner):
+                    store.warningClaudeAccountDiscriminators(
+                        strategyKind: .oauth, observation: .changed, oauthHistoryOwnerIdentifier: owner)
+                }
+                store.handlePredictivePaceWarningTransitions(
+                    provider: .claude,
+                    snapshot: self.modelSnapshot(
+                        minute: reading.minute, week: week, models: [("Fable", model)], cycle: reading.cycle),
+                    accountDiscriminatorOverride: names.source,
+                    requiresKnownAccount: true)
+            }
+            return notifier.models
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func `a warning is not repeated while the Claude account cannot be read`(isModel: Bool) {
+        // Either only the model runs out early, or only the week.
+        let (week, model, expected): (Double, Double, String?) = isModel ? (30, 88, "Fable") : (85, 30, nil)
+        func warned(_ accounts: [Account]) -> [String?] {
+            Self.modelsWarned(
+                week: week, model: model, accounts.enumerated().map { ($1, Double($0) * 5, 0) })
+        }
+        let known = Account.known("a")
+        #expect(warned([known, known, .unknown, .unknown, known, known]) == [expected])
+        #expect(warned([.unknown, .unknown, known, known, .unknown, .unknown]) == [expected])
+        // Read through the sign-in, the account goes by the sign-in's name instead.
+        #expect(warned([known, known, .owner("owner-a"), .owner("owner-a"), known, known]) == [expected])
+        // Another account, and a sign-in that belongs to no known one, are warned of on their own.
+        #expect(warned([known, known, .known("b"), .known("b")]) == [expected, expected])
+        #expect(warned([known, known, .owner("owner-c"), .owner("owner-c")]) == [expected, expected])
+    }
+
+    @Test
+    func `a warning is not carried to a week that resets at another time`() {
+        // An hour later is the same week to one account, but not proof that the unknown account is that one.
+        let hour = 1.0 / (7 * 24)
+        let readings: [(account: Account, minute: Double, cycle: Double)] = [
+            (.known("a"), 0, 0), (.known("a"), 5, 0), (.unknown, 0, hour), (.unknown, 5, hour),
+        ]
+        #expect(Self.modelsWarned(week: 30, model: 88, readings) == ["Fable", "Fable"])
     }
 
     @Test

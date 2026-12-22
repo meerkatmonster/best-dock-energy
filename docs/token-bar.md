@@ -258,9 +258,14 @@ notifications are not allowed. The switch is Settings → Notifications, and usi
 
 Under the same switch, every Best Dock Energy install, one that turned the switch on itself included, is also warned
 when a model's own weekly limit will run out before it resets ("Claude Fable weekly pace warning"). It is the limit the
-usage panel names (`TokenBarModelWeek`). The warning always needs two at-risk readings in a row, comes once in a quota
-week, and is left out while the regular week runs out early too. Like upstream's, what was warned of is kept in memory,
-so a relaunch can warn again.
+usage panel names (`TokenBarModelWeek`). The warning always needs two at-risk readings in a row and comes once in a
+quota week. It is left out while the regular week's warning says about the same, that is while the week runs out early
+too and lasts less than twice as long as the model: 44 and 40 hours are one warning, 44 and 2 hours are two. Like
+upstream's, what was warned of is kept in memory, so a relaunch can warn again.
+
+While Claude's account file cannot be read cleanly, its account goes by another name (unknown, or that of its OAuth
+sign-in). A pace warning already given moves with it (`tokenBarCarryPaceWarning`), for the session, the week and a model,
+so it does not come twice. The limit must reset at the same time, within a minute, as another account may have signed in.
 
 **Asking to show notifications.** Upstream asks at launch. A Best Dock Energy build asks when the user turns an alert
 on (the one for a long Orca wait in Settings → Dock included), or when the first alert is due
@@ -455,7 +460,9 @@ Hooks in upstream files, to re-check after every upstream merge:
   - `CostUsagePricing.swift`: GPT-5.6 Sol's price after its promotion, the promotion as a dated period in
     `codexHistoricalPricing` (now a list per model), and GPT-6 Sol's Fast rate. `codexBuiltInPricingFingerprint` still
     lists these two as CodexBar 0.87.0 does, and `CodexParserHash` stays its value too: both apps share the saved
-    costs, and a difference would make each read all history again after the other's refresh.
+    costs, and a difference would make each read all history again after the other's refresh. Codex's own logs are
+    priced when they are read, so their figures are right either way. Pi and OMP costs are saved as amounts: they keep
+    the price of whichever app saved them until the next price-list change or upstream merge.
   - `ModelsDevPricing.swift`: `ModelsDevCacheMemo.store` reuses an equal catalog it already holds.
   - `CodexbarApp.swift`: the last line of `applicationWillTerminate` writes the held memos.
   - Upstream's 347fc425c (lower peak memory for Claude cost refreshes) is cherry-picked ahead of the merge that will
@@ -493,7 +500,8 @@ Hooks in upstream files, to re-check after every upstream merge:
   clear the waiting readings where they clear the notified keys; `SessionQuotaNotifications.swift` asks
   `playsSoundAtOnce` whether the sound comes with the notification instead. For a model's weekly limit,
   `PredictivePaceWarnings.swift` has `modelName` on the event, in its text and identifier, and one call to
-  `tokenBarWarnOfModelWeek` after the loop.
+  `tokenBarWarnOfModelWeek` after the loop. One line in the loop calls `tokenBarCarryPaceWarning` before
+  `reconcileSiblingWindowKeys`.
 - `Sources/CodexBar/CodexbarApp.swift`, `applicationDidFinishLaunching`: a fork build calls
   `TokenBarNotificationRequest.shared.follow` in place of `requestAuthorizationOnStartup`.
 - `Sources/CodexBar/AppNotifications.swift`: `agentWait`, and one branch each in `handleResponse` (which also gets the

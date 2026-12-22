@@ -133,6 +133,7 @@ extension UsageStore {
                 window: candidate.window,
                 resetWindow: PredictivePaceWarningResetWindow(
                     windowMinutes: candidate.rateWindow.windowMinutes, resetsAt: resetsAt))
+            self.tokenBarCarryPaceWarning(to: key)
             PredictivePaceWarningNotificationLogic.reconcileSiblingWindowKeys(
                 activeKey: key,
                 notifiedKeys: &self.predictivePaceWarningNotifiedKeys)
