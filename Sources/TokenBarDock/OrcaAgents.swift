@@ -77,6 +77,9 @@ public struct OrcaAgent: Sendable, Equatable, Identifiable, Codable {
     public var workspace: OrcaWorkspaceRef
     /// For a terminal agent without a session ID, the ID it has while its pane is parked, when known.
     public var paneID: String?
+    /// When an agent that needs the user is listed more than once: every time Orca gives for the start of that. `since`
+    /// is the earliest.
+    public var waitStarts: Set<Date>?
 
     public init(
         id: String,

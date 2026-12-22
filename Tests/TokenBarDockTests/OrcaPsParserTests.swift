@@ -331,6 +331,8 @@ struct OrcaPsParserTests {
             let agents = try Self.agents(OrcaFixtures.result([OrcaFixtures.worktree(agents: rows)]))
             #expect(agents.map(\.state) == [.needsApproval])
             #expect(agents.first?.since == Date(timeIntervalSince1970: 1_700_000_000))
+            #expect(agents.first?
+                .waitStarts == Set([1_700_000_000, 1_700_000_060].map(Date.init(timeIntervalSince1970:))))
         }
     }
 

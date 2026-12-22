@@ -1395,7 +1395,7 @@ keyed by the agent and when the wait began (`Sources/TokenBarDock/OrcaWaitAlerts
 together share one. It names the kind of agent and what it wants, never the workspace, because Orca can derive that
 name from a prompt and notifications show on the lock screen. When Orca does not say when a wait began, it counts from
 the first reading that showed it. A terminal agent is followed by its pane as well as its ID, which changes when Orca
-parks or reopens the pane; an agent in two panes waits since the earlier of the two times. Held-over readings and paused agents are never announced, and a notification whose
+parks or reopens the pane; an agent in two panes waits since the earlier of the two times, also after that pane is closed. Held-over readings and paused agents are never announced, and a notification whose
 agent was answered before delivery is dropped. Polling stops while the display sleeps or the screen is locked, so an
 agent that crosses the limit then is announced once you are back; this does not reach you when you are away. Orca can
 send notifications of its own, so the two may overlap.
