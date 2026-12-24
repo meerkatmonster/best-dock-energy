@@ -2774,6 +2774,7 @@
 "dock_usage_side_before" = "程序坞左侧";
 "dock_section_usage_panel" = "用量面板";
 "dock_usage_panel_footer" = "小组件条位于程序坞的另一端。";
+"dock_usage_panel_subagents_footer" = "程序坞位于底部且宽度为 7 个图标时，还会显示运行中的子代理数量。程序坞拥挤时，会最先省略它们。";
 "dock_size" = "大小";
 "dock_size_readable" = "标准";
 "dock_size_match_dock" = "与程序坞大小一致";
@@ -2893,6 +2894,7 @@
 "dock_agents_header_resuming" = "正在恢复…";
 "dock_agents_header_active_count" = "%@ 活跃";
 "dock_agents_row_active" = "活跃";
+"dock_agents_row_subagents" = "子代理";
 "dock_agents_row_peak_today" = "今日峰值";
 "dock_agents_row_peak" = "峰值";
 "dock_agents_row_agents_frozen" = "代理";

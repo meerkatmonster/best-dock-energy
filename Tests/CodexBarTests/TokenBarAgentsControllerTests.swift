@@ -12,8 +12,9 @@ struct TokenBarAgentsControllerTests {
     // MARK: - Fakes
 
     @MainActor
-    final class FakeFeed: OrcaAgentFeeding, OrcaAgentReadingProviding {
+    final class FakeFeed: OrcaAgentFeeding, OrcaAgentReadingProviding, OrcaSubagentPeakProviding {
         var reading: OrcaAgentMonitor.Reading = .none
+        var subagentPeak: OrcaAgentsPeak = .none
         var starts = 0
         var stops = 0
         var refreshes = 0
@@ -1448,6 +1449,24 @@ extension TokenBarAgentsControllerTests {
     private static func send(_ agents: [OrcaAgent], after seconds: TimeInterval, to harness: Harness) {
         harness.feed.send(OrcaAgentsSnapshot(
             status: .ready, agents: agents, takenAt: self.now.addingTimeInterval(seconds)))
+    }
+
+    @Test
+    func `subagents reach the panel and the open menu apart from the agents`() {
+        let harness = Harness()
+        harness.controller.start()
+        var agent = Self.agent("a", .working)
+        agent.subagents = 11
+        harness.feed.subagentPeak = OrcaAgentsPeak(count: 17, at: nil)
+        Self.send([agent], after: 0, to: harness)
+        #expect(harness.controller.summary?.activeCount == 1)
+        #expect(harness.controller.summary?.subagentCount == 11)
+        #expect(harness.controller.summary?.subagentPeakToday == 17)
+
+        // A subagent that ends is a change worth drawing.
+        agent.subagents = 10
+        Self.send([agent], after: 3, to: harness)
+        #expect(harness.controller.summary?.subagentCount == 10)
     }
 
     @Test

@@ -2786,6 +2786,7 @@
 "dock_usage_side_before" = "ด้านซ้ายของ Dock";
 "dock_section_usage_panel" = "แผงการใช้งาน";
 "dock_usage_panel_footer" = "แถบวิดเจ็ตจะอยู่ที่ปลายอีกด้านของ Dock";
+"dock_usage_panel_subagents_footer" = "เมื่อกว้าง 7 ไอคอนและ Dock อยู่ด้านล่าง จะนับเอเจนต์ย่อยที่กำลังทำงานด้วย และจะถูกตัดออกก่อนเมื่อ Dock แน่น";
 "dock_size" = "ขนาด";
 "dock_size_readable" = "มาตรฐาน";
 "dock_size_match_dock" = "ตามขนาด Dock";
@@ -2905,6 +2906,7 @@
 "dock_agents_header_resuming" = "กำลังทำต่อ…";
 "dock_agents_header_active_count" = "ทำงาน %@";
 "dock_agents_row_active" = "ทำงาน";
+"dock_agents_row_subagents" = "เอเจนต์ย่อย";
 "dock_agents_row_peak_today" = "สูงสุดวันนี้";
 "dock_agents_row_peak" = "สูงสุด";
 "dock_agents_row_agents_frozen" = "เอเจนต์";

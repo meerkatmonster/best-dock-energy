@@ -84,6 +84,7 @@ public enum OrcaAgentsMenu {
     public static func make(
         snapshot: OrcaAgentsSnapshot,
         peak: OrcaAgentsPeak,
+        subagentPeak: OrcaAgentsPeak = .none,
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness = .live,
         includesEnded: Bool = true,
@@ -100,6 +101,7 @@ public enum OrcaAgentsMenu {
             with: Content(
                 snapshot: snapshot,
                 peak: peak,
+                subagentPeak: subagentPeak,
                 pause: pause,
                 freshness: freshness,
                 includesEnded: includesEnded,
@@ -116,6 +118,7 @@ public enum OrcaAgentsMenu {
         _ menu: NSMenu,
         snapshot: OrcaAgentsSnapshot,
         peak: OrcaAgentsPeak,
+        subagentPeak: OrcaAgentsPeak = .none,
         pause: AgentPauseState,
         freshness: OrcaAgentsMenuFreshness = .live,
         includesEnded: Bool = true,
@@ -130,6 +133,7 @@ public enum OrcaAgentsMenu {
             with: Content(
                 snapshot: snapshot,
                 peak: peak,
+                subagentPeak: subagentPeak,
                 pause: pause,
                 freshness: freshness,
                 includesEnded: includesEnded,
@@ -143,6 +147,7 @@ public enum OrcaAgentsMenu {
     private struct Content {
         var snapshot: OrcaAgentsSnapshot
         var peak: OrcaAgentsPeak
+        var subagentPeak: OrcaAgentsPeak
         var pause: AgentPauseState
         var freshness: OrcaAgentsMenuFreshness
         var includesEnded: Bool
@@ -158,6 +163,9 @@ public enum OrcaAgentsMenu {
         for line in self.statusLines(
             snapshot: snapshot, peak: content.peak, isSlow: freshness.isSlow, isPaused: pause.isPaused, now: now)
         {
+            menu.addItem(AgentMenuParts.note(line))
+        }
+        if let line = self.subagentLine(snapshot: snapshot, peak: content.subagentPeak, isPaused: pause.isPaused) {
             menu.addItem(AgentMenuParts.note(line))
         }
         for line in self.freshnessLines(freshness, status: snapshot.status, takenAt: snapshot.takenAt, now: now) {
@@ -272,6 +280,16 @@ public enum OrcaAgentsMenu {
         case .notInstalled:
             return [DockAgentsText.string("dock_agents_menu_not_installed")]
         }
+    }
+
+    /// "11 subagents · peak today 17 at 14:05" under the agents' own line. Nil on a day without any, and while paused,
+    /// when Orca still counts the paused ones as working.
+    static func subagentLine(snapshot: OrcaAgentsSnapshot, peak: OrcaAgentsPeak, isPaused: Bool = false) -> String? {
+        guard !isPaused, snapshot.status == .ready || (snapshot.status == .unreachable && !snapshot.agents.isEmpty),
+              snapshot.subagentCount > 0 || peak.hasAgents
+        else { return nil }
+        let count = DockAgentsText.plural("dock_agents_subagents_count", count: snapshot.subagentCount)
+        return "\(count) · \(self.peakText(peak))"
     }
 
     /// "Updated 2 min ago" for a list held over from an earlier answer, and "Partial list…" when Orca left some out.
@@ -498,11 +516,14 @@ public enum OrcaAgentsMenu {
         return item
     }
 
-    /// "Claude asks a question · 3 min ago".
+    /// "Claude asks a question · 3 min ago", and " · 11 subagents" while it runs any.
     static func detail(for agent: OrcaAgent, now: Date) -> String {
         var text = DockAgentsText.format("dock_agents_kind_state", self.kindName(agent), self.stateWords(agent.state))
         if let since = agent.since {
             text += " · \(AgentMenuFormatting.ago(since: since, now: now))"
+        }
+        if agent.subagents > 0 {
+            text += " · " + DockAgentsText.plural("dock_agents_subagents_count", count: agent.subagents)
         }
         return text
     }

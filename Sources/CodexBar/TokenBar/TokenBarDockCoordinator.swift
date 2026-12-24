@@ -656,6 +656,9 @@ final class TokenBarDockCoordinator {
         return TokenBarAgentsController(
             feed: OrcaAgentMonitor(
                 recorder: AgentActivityRecorder(trace: TokenBarDockCoordinator.logAgentActivityEvent),
+                subagentRecorder: AgentActivityRecorder(
+                    fileURL: AgentActivityRecorder.subagentFileURL(),
+                    trace: TokenBarDockCoordinator.logAgentActivityEvent),
                 trace: TokenBarDockCoordinator.logOrcaFeed),
             engine: engine,
             workspaces: workspaces,

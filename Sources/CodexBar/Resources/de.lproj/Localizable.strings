@@ -2782,6 +2782,7 @@
 "dock_usage_side_before" = "Links vom Dock";
 "dock_section_usage_panel" = "Nutzungsbereich";
 "dock_usage_panel_footer" = "Die Widget-Leiste nimmt das andere Ende des Docks ein.";
+"dock_usage_panel_subagents_footer" = "Bei 7 Symbolen Breite und einem Dock am unteren Rand zählt sie auch laufende Subagenten. Bei vollem Dock fallen diese als Erstes weg.";
 "dock_size" = "Größe";
 "dock_size_readable" = "Standard";
 "dock_size_match_dock" = "Wie das Dock";
@@ -2901,6 +2902,7 @@
 "dock_agents_header_resuming" = "Setze fort…";
 "dock_agents_header_active_count" = "%@ aktiv";
 "dock_agents_row_active" = "aktiv";
+"dock_agents_row_subagents" = "Subagenten";
 "dock_agents_row_peak_today" = "Spitze heute";
 "dock_agents_row_peak" = "Spitze";
 "dock_agents_row_agents_frozen" = "Agenten";

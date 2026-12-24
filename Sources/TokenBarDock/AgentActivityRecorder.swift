@@ -20,7 +20,8 @@ import TokenBarPauseKit
 /// hardened read and atomic write as the capacity history. It is written when the peak changes (again on the next
 /// reading if that failed), on `stop()`, and on
 /// SIGTERM once ``saveOnTerminationSignal()`` (or `CapacityRecorder.saveOnTerminationSignal()`) has been called.
-/// It holds counts and times only.
+/// It holds counts and times only. A second recorder keeps the peak of subagents the same way, in
+/// `subagent-activity.json` beside it (``subagentFileURL(fileManager:)``).
 @MainActor
 public final class AgentActivityRecorder {
     public private(set) var history: AgentActivityHistory
@@ -247,6 +248,13 @@ public final class AgentActivityRecorder {
         fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent(TokenBarProduct.folderName, isDirectory: true)
             .appendingPathComponent("agent-activity.json")
+    }
+
+    /// Where the recorder of subagents keeps its days.
+    public nonisolated static func subagentFileURL(fileManager: FileManager = .default) -> URL? {
+        self.defaultFileURL(fileManager: fileManager)?
+            .deletingLastPathComponent()
+            .appendingPathComponent("subagent-activity.json")
     }
 
     nonisolated static func load(

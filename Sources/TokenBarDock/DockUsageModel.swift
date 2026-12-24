@@ -835,6 +835,17 @@ public enum DockAgentsFormatting {
             : DockAgentsText.format("dock_agents_counts", activeText)
     }
 
+    /// The agents' counts, and the subagents' on a day that had any: "2 agents active, peak 4 today. 11 subagents,
+    /// peak 17 today."
+    static func countsSentence(for agents: DockAgentsSummary) -> String {
+        let counts = self.countsSentence(active: agents.activeCount, peak: agents.peakToday)
+        guard agents.subagentCount > 0 || agents.subagentPeakToday > 0 else { return counts }
+        let subagents = DockAgentsText.plural("dock_agents_subagents_count", count: agents.subagentCount)
+        return counts + " " + (agents.subagentPeakToday > 0
+            ? DockAgentsText.format("dock_agents_counts_peak", subagents, agents.subagentPeakToday)
+            : DockAgentsText.format("dock_agents_counts", subagents))
+    }
+
     /// The section's hover preview and spoken text: the pause, the counts, and the first few attention items
     /// with their workspaces. While paused it leaves out how many agents are active: Orca still counts the paused
     /// ones as working, which would contradict the sentence above.
@@ -869,11 +880,11 @@ public enum DockAgentsFormatting {
             lines.append(DockAgentsText.format(
                 agents.isSlow ? "dock_agents_slow_sentence" : "dock_agents_unreachable_sentence",
                 age,
-                self.countsSentence(active: agents.activeCount, peak: agents.peakToday)))
+                self.countsSentence(for: agents)))
         case .ready:
             lines.append(DockAgentsText.format(
                 "dock_agents_ready_sentence",
-                self.countsSentence(active: agents.activeCount, peak: agents.peakToday)))
+                self.countsSentence(for: agents)))
         }
 
         if agents.pause.isPaused {

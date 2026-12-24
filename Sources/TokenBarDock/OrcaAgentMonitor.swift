@@ -267,10 +267,14 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
 
     public private(set) var snapshot: OrcaAgentsSnapshot
     public private(set) var peak: OrcaAgentsPeak = .none
+    /// Today's peak of subagents running at once.
+    public private(set) var subagentPeak: OrcaAgentsPeak = .none
     public private(set) var reading: Reading = .none
 
     private let transport: any OrcaFeedTransport
     private let recorder: AgentActivityRecorder
+    /// Keeps the peak of subagents; without one there is none.
+    private let subagentRecorder: AgentActivityRecorder?
     private let environment: Environment
     /// Told each time ``FeedState`` changes (transitions only, not every poll), for the app's log.
     private let trace: (@MainActor (FeedState) -> Void)?
@@ -308,11 +312,13 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
     public init(
         transport: any OrcaFeedTransport = OrcaLiveTransport(),
         recorder: AgentActivityRecorder,
+        subagentRecorder: AgentActivityRecorder? = nil,
         environment: Environment = .live,
         trace: (@MainActor (FeedState) -> Void)? = nil)
     {
         self.transport = transport
         self.recorder = recorder
+        self.subagentRecorder = subagentRecorder
         self.environment = environment
         self.trace = trace
         self.snapshot = .unavailable(.notRunning, at: environment.now())
@@ -353,6 +359,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         }
         self.observers.removeAll()
         self.recorder.stop()
+        self.subagentRecorder?.stop()
     }
 
     public func refreshNow() {
@@ -421,9 +428,14 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             self.resume(.sessionInactive)
         case .systemWoke:
             // Timers did not run during sleep; agents may have changed. Readings start a new run.
-            self.recorder.markGap()
+            self.markGap()
             if !self.isPaused { self.poll() }
         }
+    }
+
+    private func markGap() {
+        self.recorder.markGap()
+        self.subagentRecorder?.markGap()
     }
 
     private func pause(_ reason: PauseReason) {
@@ -434,7 +446,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
         self.cancelScheduledPoll = nil
         self.fence()
         // Nothing is seen while paused, so the next reading must not assume agents stayed as they were.
-        self.recorder.markGap()
+        self.markGap()
     }
 
     private func resume(_ reason: PauseReason) {
@@ -566,6 +578,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             snapshot = OrcaAgentsSnapshot(status: .ready, agents: agents, takenAt: now)
             // An incomplete list still proves at least this many agents were active together.
             self.peak = self.recorder.record(agents, at: now)
+            self.subagentPeak = self.subagentRecorder?.record(activeCount: snapshot.subagentCount, at: now) ?? .none
             self.reading = Reading(source: source, lastSuccessAt: now, gap: gap, isHeldOver: false)
         case .notRunning:
             self.lastGood = nil
@@ -577,6 +590,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             snapshot = .unavailable(installed ? .notRunning : .notInstalled, at: now)
             // Nothing runs without Orca: a known zero, so the day can still roll over.
             self.peak = self.recorder.record([], at: now)
+            self.subagentPeak = self.subagentRecorder?.record(activeCount: 0, at: now) ?? .none
             self.reading = Reading(source: nil, lastSuccessAt: nil, isHeldOver: false)
         case .failed, .formatChanged:
             let lastSuccessAt = self.lastGood?.at
@@ -586,7 +600,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
             if self.formatChangeConfirmed {
                 // Confirmed by the CLI: neither a transport failure nor an older fallback list hides it.
                 self.missedPolls += 1
-                self.recorder.markGap()
+                self.markGap()
                 snapshot = OrcaAgentsSnapshot(status: .formatChanged, agents: [], takenAt: lastSuccessAt ?? now)
                 self.reading = Reading(
                     source: nil, lastSuccessAt: lastSuccessAt, isHeldOver: false, failure: failure)
@@ -599,7 +613,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
                     source: .cli, lastSuccessAt: lastGood.at, gap: lastGood.gap, isHeldOver: true, failure: failure)
             } else {
                 self.missedPolls += 1
-                self.recorder.markGap()
+                self.markGap()
                 let kept = self.missedPolls <= Self.pollsKeptWhenUnreachable ? self.lastGood : nil
                 // Dated when Orca last answered: an emptied list is an unknown count, not a reading of zero now.
                 snapshot = OrcaAgentsSnapshot(
@@ -612,6 +626,7 @@ public final class OrcaAgentMonitor: OrcaAgentFeeding {
                     failure: failure)
             }
             self.peak = self.recorder.peak(now: now)
+            self.subagentPeak = self.subagentRecorder?.peak(now: now) ?? .none
         }
         self.snapshot = snapshot
         self.traceIfChanged()

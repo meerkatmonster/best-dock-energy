@@ -2760,6 +2760,7 @@
 "dock_usage_side_before" = "Dock 左側";
 "dock_section_usage_panel" = "用量面板";
 "dock_usage_panel_footer" = "小工具列位於 Dock 的另一端。";
+"dock_usage_panel_subagents_footer" = "Dock 位於底部且寬度為 7 個圖像時，還會顯示執行中的子代理數量。Dock 擁擠時，會最先省略它們。";
 "dock_size" = "大小";
 "dock_size_readable" = "標準";
 "dock_size_match_dock" = "與 Dock 大小相符";
@@ -2879,6 +2880,7 @@
 "dock_agents_header_resuming" = "正在恢復…";
 "dock_agents_header_active_count" = "%@ 活躍";
 "dock_agents_row_active" = "活躍";
+"dock_agents_row_subagents" = "子代理";
 "dock_agents_row_peak_today" = "今日峰值";
 "dock_agents_row_peak" = "峰值";
 "dock_agents_row_agents_frozen" = "代理";

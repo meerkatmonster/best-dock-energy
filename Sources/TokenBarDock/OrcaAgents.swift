@@ -80,6 +80,8 @@ public struct OrcaAgent: Sendable, Equatable, Identifiable, Codable {
     /// When an agent that needs the user is listed more than once: every time Orca gives for the start of that. `since`
     /// is the earliest.
     public var waitStarts: Set<Date>?
+    /// Subagents running inside it now. They are not agents of their own: they never need the user themselves.
+    public var subagents = 0
 
     public init(
         id: String,
@@ -199,6 +201,11 @@ public struct OrcaAgentsSnapshot: Sendable, Equatable {
         self.agents.count { $0.state.isActive }
     }
 
+    /// Subagents running inside all agents together.
+    public var subagentCount: Int {
+        self.agents.reduce(0) { $0 + $1.subagents }
+    }
+
     /// Agents to surface quietly, most urgent first: everything waiting on the user, then failed or stopped agents
     /// the user has not looked at yet. Within a group, the longest-waiting comes first.
     public var attention: [OrcaAgent] {
@@ -242,6 +249,10 @@ public struct DockAgentsSummary: Sendable, Equatable {
     /// The most agents active at once today, counted while Token Bar was running.
     public var peakToday: Int
     public var peakAt: Date?
+    /// Subagents running inside the agents, never part of `activeCount`.
+    public var subagentCount: Int
+    /// The most subagents running at once today, counted while Token Bar was running.
+    public var subagentPeakToday: Int
     /// Most urgent first (see `OrcaAgentsSnapshot.attention`).
     public var attention: [OrcaAgent]
     public var pause: AgentPauseState
@@ -266,6 +277,8 @@ public struct DockAgentsSummary: Sendable, Equatable {
         activeCount: Int,
         peakToday: Int,
         peakAt: Date?,
+        subagentCount: Int = 0,
+        subagentPeakToday: Int = 0,
         attention: [OrcaAgent],
         pause: AgentPauseState,
         takenAt: Date,
@@ -278,6 +291,8 @@ public struct DockAgentsSummary: Sendable, Equatable {
         self.activeCount = activeCount
         self.peakToday = peakToday
         self.peakAt = peakAt
+        self.subagentCount = subagentCount
+        self.subagentPeakToday = subagentPeakToday
         self.attention = attention
         self.pause = pause
         self.takenAt = takenAt

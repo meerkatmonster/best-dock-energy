@@ -2784,6 +2784,7 @@
 "dock_usage_side_before" = "Ліворуч від Dock";
 "dock_section_usage_panel" = "Панель використання";
 "dock_usage_panel_footer" = "Смуга віджетів займає інший кінець Dock.";
+"dock_usage_panel_subagents_footer" = "За ширини 7 значків і Dock унизу екрана рахуються й запущені субагенти. Коли в Dock тісно, вони зникають першими.";
 "dock_size" = "Розмір";
 "dock_size_readable" = "Стандартний";
 "dock_size_match_dock" = "Як у Dock";
@@ -2903,6 +2904,7 @@
 "dock_agents_header_resuming" = "Відновлення…";
 "dock_agents_header_active_count" = "активні: %@";
 "dock_agents_row_active" = "активні";
+"dock_agents_row_subagents" = "субагенти";
 "dock_agents_row_peak_today" = "пік сьогодні";
 "dock_agents_row_peak" = "пік";
 "dock_agents_row_agents_frozen" = "агенти";

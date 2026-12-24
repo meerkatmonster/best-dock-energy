@@ -57,13 +57,16 @@ public enum DockPanelPlacementResolver {
     ///
     /// A long Dock leaves little room at its ends, so a wide panel narrows (down to a compact
     /// one-icon readout) rather than sit on top of Dock icons. Free placements keep the requested
-    /// width. When the Dock's frame is unknown its length is too, so the panel takes the minimum:
+    /// width. The extra icons past ``DockPanelConfiguration/widthWithoutExtras`` go first, before the panel moves to
+    /// the Dock's other end, rises above it or narrows, wherever it sits and even when `minimum` keeps its size. When
+    /// the Dock's frame is unknown its length is too, so the panel takes the minimum:
     /// the screen corner is the one spot a long Dock is least likely to reach.
     public static func fittingTiles(
         requested: Int,
         minimum: Int = 1,
         placement: DockPanelPlacement,
         allowsAlternateEnd: Bool = true,
+        avoiding obstacles: [CGRect] = [],
         geometry: DockGeometry)
         -> Int
     {
@@ -75,7 +78,12 @@ public enum DockPanelPlacementResolver {
         let edgeLimit = sharesEdge && geometry.dockBarFrame == nil
             ? self.sharedCornerLength(geometry: geometry)
             : self.maximumLength(geometry: geometry)
-        let requested = self.tiles(atMost: requested, fitting: edgeLimit, geometry: geometry)
+        var requested = self.tiles(atMost: requested, fitting: edgeLimit, geometry: geometry)
+        while requested > DockPanelConfiguration.widthWithoutExtras,
+              !self.fitsInPlace(tiles: requested, placement: placement, obstacles: obstacles, geometry: geometry)
+        {
+            requested -= 1
+        }
         let minimum = min(minimum, requested)
         if case .free = placement { return requested }
         guard geometry.dockBarFrame != nil else { return minimum }
@@ -97,6 +105,31 @@ public enum DockPanelPlacementResolver {
         return sharesEdge
             ? self.tiles(atMost: minimum, fitting: self.sharedCornerLength(geometry: geometry), geometry: geometry)
             : minimum
+    }
+
+    /// Whether a panel this wide sits on the Dock's row, at the end of the Dock it was asked for.
+    private static func fitsInPlace(
+        tiles: Int,
+        placement: DockPanelPlacement,
+        obstacles: [CGRect],
+        geometry: DockGeometry) -> Bool
+    {
+        guard geometry.dockBarFrame != nil else { return false }
+        let length = geometry.metrics.length(tiles: tiles)
+        guard case let .free(fraction) = placement else {
+            return self.availableLength(placement: placement, geometry: geometry).map { length <= $0 } ?? false
+        }
+        // On the side of the Dock it would be on without the extra icons.
+        let without = geometry.metrics.length(tiles: DockPanelConfiguration.widthWithoutExtras)
+        guard let room = self.availableLength(besideDockAt: fraction, minimum: without, geometry: geometry),
+              length <= room
+        else { return false }
+        return !self.resolve(
+            placement: placement,
+            size: geometry.metrics.size(tiles: tiles, edge: geometry.preferences.edge),
+            allowsAlternateEnd: false,
+            obstacles: obstacles,
+            geometry: geometry).isRaised
     }
 
     /// The most tiles, up to `requested` and never fewer than one, whose panel is at most `limit` long.

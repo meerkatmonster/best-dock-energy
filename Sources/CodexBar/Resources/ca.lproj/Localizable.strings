@@ -2786,6 +2786,7 @@
 "dock_usage_side_before" = "A l’esquerra del Dock";
 "dock_section_usage_panel" = "Tauler d’ús";
 "dock_usage_panel_footer" = "La franja de ginys ocupa l’altre extrem del Dock.";
+"dock_usage_panel_subagents_footer" = "Amb 7 icones d’amplada i el Dock a baix, també compta els subagents en marxa. Són el primer que s’omet quan el Dock està ple.";
 "dock_size" = "Mida";
 "dock_size_readable" = "Estàndard";
 "dock_size_match_dock" = "Igual que el Dock";
@@ -2905,6 +2906,7 @@
 "dock_agents_header_resuming" = "Reprenent…";
 "dock_agents_header_active_count" = "%@ actius";
 "dock_agents_row_active" = "actius";
+"dock_agents_row_subagents" = "subagents";
 "dock_agents_row_peak_today" = "màxim avui";
 "dock_agents_row_peak" = "màxim";
 "dock_agents_row_agents_frozen" = "agents";

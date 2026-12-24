@@ -289,6 +289,7 @@ public enum OrcaPsParser {
                 || row.hasParentPane,
             workspace: workspace)
         agent.paneID = keys.parkedID
+        agent.subagents = row.runningSubagents
         return (agent, keys)
     }
 
@@ -395,6 +396,8 @@ public enum OrcaPsParser {
             kept.waitStarts = starts.count > 1 ? starts : nil
         }
         kept.unread = first.unread || second.unread
+        // The same subagents, listed under each row.
+        kept.subagents = max(first.subagents, second.subagents)
         kept.isOrchestrationWorker = first.isOrchestrationWorker || second.isOrchestrationWorker
         if case .chat = kept.surface {
             for other in [first, second] {
@@ -504,7 +507,7 @@ public enum OrcaPsParser {
 
     /// One agent row. `state` is required; everything else is optional and a wrong type reads as absent, so one
     /// retyped field does not cost the whole row. The row's `children[]` (subagents and tool commands inside the
-    /// agent) is deliberately not declared: they are not agents.
+    /// agent) are read only to count the running subagents: they are not agents of their own.
     struct AgentRow: Decodable, Sendable {
         var state: String
         var orcaSessionId: String?
@@ -517,10 +520,20 @@ public enum OrcaPsParser {
         var hasParentPane: Bool
         var mainAgent: MainAgent?
         var activity: Activity?
+        var children: [Lossy<Child>]?
+        /// `live` when Orca can vouch for `children`; `unverifiable` when it cannot.
+        var subagentObservation: String?
+
+        /// Running subagents, those inside a workflow included. A finished agent's children count only while Orca
+        /// vouches for them: a list left over from an ended session would never go away.
+        var runningSubagents: Int {
+            guard self.state != "done" || self.subagentObservation == "live" else { return 0 }
+            return self.children?.count { $0.value?.isRunningSubagent == true } ?? 0
+        }
 
         private enum CodingKeys: String, CodingKey {
             case state, orcaSessionId, address, paneKey, agentType, stateStartedAt, workingMode, parentPaneKey
-            case mainAgent, activity
+            case mainAgent, activity, children, subagentObservation
         }
 
         init(from decoder: any Decoder) throws {
@@ -535,6 +548,35 @@ public enum OrcaPsParser {
             self.hasParentPane = container.isPresent(.parentPaneKey)
             self.mainAgent = container.lenient(MainAgent.self, .mainAgent)
             self.activity = container.lenient(Activity.self, .activity)
+            self.children = container.lenient([Lossy<Child>].self, .children)
+            self.subagentObservation = container.lenient(String.self, .subagentObservation)
+        }
+    }
+
+    /// Something an agent runs inside itself. Its name, description and last message are deliberately not declared:
+    /// they can hold prompt text.
+    struct Child: Decodable, Sendable {
+        /// `agent` for a subagent; also `workflow` (its subagents are listed beside it), `command` and `monitor`.
+        var kind: String?
+        var state: String?
+        /// `live`, or `settled` once it has ended.
+        var membership: String?
+
+        /// Orca's own rule for a live child: listed as live, and working or waiting.
+        var isRunningSubagent: Bool {
+            guard self.kind == "agent", self.membership ?? "live" == "live" else { return false }
+            return self.state == "working" || self.state == "waiting" || self.state == "blocked"
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case kind, state, membership
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = container.lenient(String.self, .kind)
+            self.state = container.lenient(String.self, .state)
+            self.membership = container.lenient(String.self, .membership)
         }
     }
 

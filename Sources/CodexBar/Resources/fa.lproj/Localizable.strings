@@ -2788,6 +2788,7 @@
 "dock_usage_side_before" = "سمت چپ Dock";
 "dock_section_usage_panel" = "پانل مصرف";
 "dock_usage_panel_footer" = "نوار ابزارک‌ها انتهای دیگر Dock را می‌گیرد.";
+"dock_usage_panel_subagents_footer" = "با پهنای ۷ نماد و Dock در پایین، زیرعامل‌های در حال اجرا را هم می‌شمارد. وقتی Dock شلوغ است، پیش از همه آن‌ها حذف می‌شوند.";
 "dock_size" = "اندازه";
 "dock_size_readable" = "استاندارد";
 "dock_size_match_dock" = "هم‌اندازهٔ Dock";
@@ -2907,6 +2908,7 @@
 "dock_agents_header_resuming" = "در حال ادامه…";
 "dock_agents_header_active_count" = "%@ فعال";
 "dock_agents_row_active" = "فعال";
+"dock_agents_row_subagents" = "زیرعامل";
 "dock_agents_row_peak_today" = "اوج امروز";
 "dock_agents_row_peak" = "اوج";
 "dock_agents_row_agents_frozen" = "عامل";

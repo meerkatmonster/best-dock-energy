@@ -2,6 +2,7 @@ import AppKit
 
 // The AGENTS section's Clear control: a small capsule while failed or stopped agents are showing. It sits in the header
 // between the title and the pause glyph where the word fits there, and in the section's first row everywhere else.
+// With a second column it takes that column's first row, and what needs attention the one below.
 // Never the last row, where Resume appears while paused.
 
 /// The words for clearing failed and stopped agents, shared by the menu item, the tooltip and VoiceOver.
@@ -32,7 +33,7 @@ extension DockAgentsSectionLayout {
     static let clearMinimumTarget = CGSize(width: 24, height: 14)
 
     var isClearInHeader: Bool {
-        self.clear != nil && self.rowContents.first != .clear
+        self.clear != nil && self.rowContents.first != .clear && self.sideRowContents.first != .clear
     }
 
     /// Sets the control unless its click target would be too small to offer.
@@ -58,6 +59,7 @@ extension DockUsageContentView {
     {
         guard summary.pause == .running, !summary.clearable.isEmpty else { return inner }
         return self.clearInHeader(of: inner, style: style, region: region)
+            ?? self.clearInSecondColumn(of: inner, style: style, summary: summary, region: region)
             ?? self.clearInFirstRow(of: inner, style: style, summary: summary, region: region)
             ?? inner
     }
@@ -91,6 +93,32 @@ extension DockUsageContentView {
             return inner.setClear(pill, hit: hit, fontSize: size) ? inner : nil
         }
         return nil
+    }
+
+    /// Beside the counts, so both of them stay: Clear, and what needs attention below it. The peaks are left to the
+    /// hover text and menu.
+    private func clearInSecondColumn(
+        of inner: DockAgentsSectionLayout,
+        style: DockAgentsStyle,
+        summary: DockAgentsSummary,
+        region: CGRect) -> DockAgentsSectionLayout?
+    {
+        guard inner.sideRows.count >= 2 else { return nil }
+        let scale = self.metrics.scale
+        var inner = inner
+        inner.sideRowContents = [.clear, DockAgentsSectionLayout.singleAttentionRow(style: style, summary: summary)]
+        let row = self.clearingNotice(inner.sideRows[0])
+        let height = min(row.height, max(12, (13 * scale).rounded()))
+        let midY = min(max(self.agentsTextArea(for: row).midY, row.minY + height / 2), row.maxY - height / 2)
+        let pill = CGRect(x: row.minX, y: midY - height / 2, width: row.width, height: height)
+        let size = stride(from: max(8, 8.5 * scale), through: 5.5, by: -0.5).first {
+            self.clearLabel(ofSize: $0).size().width + 4 <= row.width
+        }
+        // Out to the panel's edge and down to halfway to the next row, like the first row's.
+        let minX = row.minX - 2 * scale
+        let minY = (inner.sideRows[0].minY + inner.sideRows[1].maxY) / 2
+        let hit = CGRect(x: minX, y: minY, width: region.maxX - minX, height: region.maxY - minY)
+        return inner.setClear(pill, hit: hit, fontSize: size) ? inner : nil
     }
 
     /// The first row becomes Clear. The next holds the active count, or in a full section the agent waiting longest

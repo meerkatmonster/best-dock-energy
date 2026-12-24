@@ -136,6 +136,8 @@ failed) by reading Orca's local runtime on your Mac, using the local access toke
 states, times and workspace names, never your prompts or replies.
 
 - **Click the agents part** of the usage panel for a menu of your agents. Choose one to open it in Orca.
+- **Subagents** are in the hover text and that menu. Choose **Width → 7 Dock icons** to see them on the panel too, beside
+  today's peaks, when your Dock is at the bottom. They are the first thing left out when the Dock is crowded.
 - **Amber** means an agent waits for your answer or approval. **Rose** means one failed or stopped.
 - **Clear**, in the panel where there is room or in that menu, dismisses failed and stopped agents. Orca still lists
   them.

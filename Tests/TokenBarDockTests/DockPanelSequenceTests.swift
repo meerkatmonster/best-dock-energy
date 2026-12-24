@@ -120,7 +120,8 @@ struct DockPanelSequenceTests {
             case 9: pair.preferences.size = DockPanelSize.allCases.randomElement(using: &random) ?? .standard
                 log.append("size \(pair.preferences.size)")
             case 10:
-                pair.preferences.usageWidthInTiles = Int.random(in: 2...6, using: &random)
+                pair.preferences.usageWidthInTiles = Int.random(
+                    in: DockPanelConfiguration.widthRange, using: &random)
                 pair.preferences.shrinksWhenCrowded.toggle()
                 log.append("width \(pair.preferences.usageWidthInTiles) \(pair.preferences.shrinksWhenCrowded)")
             case 11: stats.battery = stats.battery == nil

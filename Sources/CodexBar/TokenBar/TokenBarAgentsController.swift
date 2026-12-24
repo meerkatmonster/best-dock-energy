@@ -61,6 +61,14 @@ protocol OrcaAgentHistoryProviding: AnyObject {
 
 extension OrcaAgentMonitor: OrcaAgentHistoryProviding {}
 
+/// A feed that also counts the subagents running inside the agents.
+@MainActor
+protocol OrcaSubagentPeakProviding: AnyObject {
+    var subagentPeak: OrcaAgentsPeak { get }
+}
+
+extension OrcaAgentMonitor: OrcaSubagentPeakProviding {}
+
 /// The Orca choices from Settings → Dock that the controller reads.
 struct TokenBarAgentsSettings: Equatable {
     var showsAgents: Bool
@@ -123,6 +131,8 @@ final class TokenBarAgentsController {
     /// Says why a pause was refused before anything was frozen.
     private let showPauseError: @MainActor (String) -> Void
     private(set) var peak: OrcaAgentsPeak = .none
+    /// Today's peak of subagents running at once.
+    private(set) var subagentPeak: OrcaAgentsPeak = .none
     private(set) var pauseState: AgentPauseState = .running
     private(set) var isFeedRunning = false
     private var isStarted = false
@@ -313,6 +323,7 @@ final class TokenBarAgentsController {
         let orcaWasRunning = self.snapshot.map { Self.isOrcaRunning($0.status) } ?? false
         let shown = self.summary.map(Self.withoutHiddenAge)
         self.peak = peak
+        self.subagentPeak = (self.feed as? OrcaSubagentPeakProviding)?.subagentPeak ?? .none
         self.reading = (self.feed as? OrcaAgentReadingProviding)?.reading ?? .none
         self.pruneCleared(against: snapshot)
         self.snapshot = self.cleared.applied(to: snapshot)
@@ -414,6 +425,8 @@ final class TokenBarAgentsController {
             activeCount: snapshot.activeCount,
             peakToday: self.peak.count,
             peakAt: self.peak.at,
+            subagentCount: snapshot.subagentCount,
+            subagentPeakToday: self.subagentPeak.count,
             attention: attention,
             pause: self.pauseState,
             takenAt: snapshot.takenAt,
@@ -477,6 +490,7 @@ final class TokenBarAgentsController {
         let menu = OrcaAgentsMenu.make(
             snapshot: content.snapshot,
             peak: content.peak,
+            subagentPeak: content.subagentPeak,
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
@@ -494,30 +508,13 @@ final class TokenBarAgentsController {
         self.panel?.popUp(menu: menu)
     }
 
-    /// Everything the Agents menu shows, so an open menu is rebuilt only when some of it changed.
-    struct AgentsMenuContent: Equatable {
-        var snapshot: OrcaAgentsSnapshot
-        var peak: OrcaAgentsPeak
-        var pause: AgentPauseState
-        var freshness: OrcaAgentsMenuFreshness
-        var includesEnded: Bool
-        var busiest: [OrcaAgentsBusyDay]
-
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            // The reading's time alone changes on every poll; ignore it unless the menu shows it.
-            lhs.snapshot.status == rhs.snapshot.status && lhs.snapshot.agents == rhs.snapshot.agents
-                && (lhs.snapshot.status != .unreachable || lhs.snapshot.takenAt == rhs.snapshot.takenAt)
-                && lhs.peak == rhs.peak && lhs.pause == rhs.pause && lhs.includesEnded == rhs.includesEnded
-                && lhs.freshness == rhs.freshness && lhs.busiest == rhs.busiest
-        }
-    }
-
     private var currentMenuContent: AgentsMenuContent {
         AgentsMenuContent(
             snapshot: self.snapshot ?? .unavailable(
                 self.orca.isOrcaInstalled ? .notRunning : .notInstalled,
                 at: self.now()),
             peak: self.peak,
+            subagentPeak: self.subagentPeak,
             pause: self.pauseState,
             freshness: OrcaAgentsMenuFreshness(
                 gap: self.reading.gap,
@@ -541,6 +538,7 @@ final class TokenBarAgentsController {
             menu,
             snapshot: content.snapshot,
             peak: content.peak,
+            subagentPeak: content.subagentPeak,
             pause: content.pause,
             freshness: content.freshness,
             includesEnded: content.includesEnded,
@@ -1279,6 +1277,30 @@ private final class MenuCloseObserver: NSObject, NSMenuDelegate {
     nonisolated func menuDidClose(_ menu: NSMenu) {
         MainActor.assumeIsolated {
             self.onClose()
+        }
+    }
+}
+
+// MARK: - What the open menu shows
+
+extension TokenBarAgentsController {
+    /// Everything the Agents menu shows, so an open menu is rebuilt only when some of it changed.
+    struct AgentsMenuContent: Equatable {
+        var snapshot: OrcaAgentsSnapshot
+        var peak: OrcaAgentsPeak
+        var subagentPeak: OrcaAgentsPeak
+        var pause: AgentPauseState
+        var freshness: OrcaAgentsMenuFreshness
+        var includesEnded: Bool
+        var busiest: [OrcaAgentsBusyDay]
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            // The reading's time alone changes on every poll; ignore it unless the menu shows it.
+            lhs.snapshot.status == rhs.snapshot.status && lhs.snapshot.agents == rhs.snapshot.agents
+                && (lhs.snapshot.status != .unreachable || lhs.snapshot.takenAt == rhs.snapshot.takenAt)
+                && lhs.peak == rhs.peak && lhs.subagentPeak == rhs.subagentPeak && lhs.pause == rhs.pause
+                && lhs.includesEnded == rhs.includesEnded
+                && lhs.freshness == rhs.freshness && lhs.busiest == rhs.busiest
         }
     }
 }

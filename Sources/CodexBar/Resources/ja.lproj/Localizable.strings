@@ -2784,6 +2784,7 @@
 "dock_usage_side_before" = "Dockの左";
 "dock_section_usage_panel" = "使用状況パネル";
 "dock_usage_panel_footer" = "ウィジェットストリップはDockの反対側の端に表示されます。";
+"dock_usage_panel_subagents_footer" = "Dockが画面の下にあり、幅がアイコン7個分のときは、実行中のサブエージェント数も表示します。Dockが混み合うと、最初に省かれます。";
 "dock_size" = "サイズ";
 "dock_size_readable" = "標準";
 "dock_size_match_dock" = "Dockのサイズに合わせる";
@@ -2903,6 +2904,7 @@
 "dock_agents_header_resuming" = "再開中…";
 "dock_agents_header_active_count" = "稼働中 %@";
 "dock_agents_row_active" = "稼働中";
+"dock_agents_row_subagents" = "サブ";
 "dock_agents_row_peak_today" = "今日の最大";
 "dock_agents_row_peak" = "最大";
 "dock_agents_row_agents_frozen" = "エージェント";

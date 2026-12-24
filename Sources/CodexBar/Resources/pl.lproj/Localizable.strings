@@ -2787,6 +2787,7 @@
 "dock_usage_side_before" = "Po lewej stronie Docka";
 "dock_section_usage_panel" = "Panel użycia";
 "dock_usage_panel_footer" = "Pasek widżetów zajmuje drugi koniec Docka.";
+"dock_usage_panel_subagents_footer" = "Przy szerokości 7 ikon i Docku na dole liczy też działających podagentów. Gdy w Docku jest tłoczno, znikają jako pierwsi.";
 "dock_size" = "Rozmiar";
 "dock_size_readable" = "Standardowy";
 "dock_size_match_dock" = "Jak Dock";
@@ -2907,6 +2908,7 @@
 "dock_agents_header_resuming" = "Wznawianie…";
 "dock_agents_header_active_count" = "aktywni: %@";
 "dock_agents_row_active" = "aktywni";
+"dock_agents_row_subagents" = "podagenci";
 "dock_agents_row_peak_today" = "szczyt dziś";
 "dock_agents_row_peak" = "szczyt";
 "dock_agents_row_agents_frozen" = "agenci";

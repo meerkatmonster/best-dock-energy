@@ -9,7 +9,10 @@ public enum DockPanelStyle: String, CaseIterable, Equatable, Sendable {
 }
 
 public struct DockPanelConfiguration: Equatable, Sendable {
-    public static let widthRange = 2...6
+    public static let widthRange = 2...7
+    /// Icons past this add the subagents beside the agents (see `DockAgentsSubagentsPlace`). They are extra: the first
+    /// thing to go when the Dock is crowded.
+    public static let widthWithoutExtras = 6
 
     /// Preferred panel length measured in Dock icons. A crowded Dock can narrow it, down to one icon.
     public var widthInTiles: Int
@@ -711,6 +714,7 @@ public final class DockPanelController {
                 minimum: self.configuration.shrinksWhenCrowded ? 1 : self.configuration.widthInTiles,
                 placement: self.configuration.placement,
                 allowsAlternateEnd: self.configuration.allowsAlternateEnd,
+                avoiding: self.obstacles(),
                 geometry: geometry)
             self.currentLength = min(
                 geometry.metrics.length(tiles: self.effectiveTiles),
@@ -767,7 +771,10 @@ public final class DockPanelController {
     /// length there.
     private func shortestLength(geometry: DockGeometry) -> CGFloat? {
         guard self.content == .usage else { return self.shortestWidgetLength(geometry: geometry) }
-        return self.configuration.shrinksWhenCrowded ? geometry.metrics.length(tiles: 1) : nil
+        if self.configuration.shrinksWhenCrowded { return geometry.metrics.length(tiles: 1) }
+        // A panel that keeps its size still gives up the extra icons.
+        let kept = DockPanelConfiguration.widthWithoutExtras
+        return self.configuration.widthInTiles > kept ? geometry.metrics.length(tiles: kept) : nil
     }
 
     private static let animationDuration: TimeInterval = 0.2

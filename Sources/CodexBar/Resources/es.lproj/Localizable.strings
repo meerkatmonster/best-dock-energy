@@ -2782,6 +2782,7 @@
 "dock_usage_side_before" = "A la izquierda del Dock";
 "dock_section_usage_panel" = "Panel de uso";
 "dock_usage_panel_footer" = "La franja de widgets ocupa el otro extremo del Dock.";
+"dock_usage_panel_subagents_footer" = "Con 7 iconos de ancho y el Dock abajo, también cuenta los subagentes en marcha. Son lo primero que se omite cuando el Dock está lleno.";
 "dock_size" = "Tamaño";
 "dock_size_readable" = "Estándar";
 "dock_size_match_dock" = "Igual que el Dock";
@@ -2902,6 +2903,7 @@
 "dock_agents_header_resuming" = "Reanudando…";
 "dock_agents_header_active_count" = "%@ activos";
 "dock_agents_row_active" = "activos";
+"dock_agents_row_subagents" = "subagentes";
 "dock_agents_row_peak_today" = "máximo hoy";
 "dock_agents_row_peak" = "máximo";
 "dock_agents_row_agents_frozen" = "agentes";

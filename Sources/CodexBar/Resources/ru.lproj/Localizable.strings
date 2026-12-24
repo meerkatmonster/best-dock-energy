@@ -2785,6 +2785,7 @@
 "dock_usage_side_before" = "Слева от Dock";
 "dock_section_usage_panel" = "Панель использования";
 "dock_usage_panel_footer" = "Полоса виджетов занимает другой конец Dock.";
+"dock_usage_panel_subagents_footer" = "При ширине в 7 значков и Dock внизу экрана считаются и работающие субагенты. Когда в Dock тесно, они убираются первыми.";
 "dock_size" = "Размер";
 "dock_size_readable" = "Стандартный";
 "dock_size_match_dock" = "Как у Dock";
@@ -2904,6 +2905,7 @@
 "dock_agents_header_resuming" = "Возобновление…";
 "dock_agents_header_active_count" = "активны: %@";
 "dock_agents_row_active" = "активны";
+"dock_agents_row_subagents" = "субагенты";
 "dock_agents_row_peak_today" = "пик сегодня";
 "dock_agents_row_peak" = "пик";
 "dock_agents_row_agents_frozen" = "агенты";

@@ -2781,6 +2781,7 @@
 "dock_usage_side_before" = "Links van het Dock";
 "dock_section_usage_panel" = "Gebruikspaneel";
 "dock_usage_panel_footer" = "De widgetstrook neemt het andere uiteinde van het Dock in.";
+"dock_usage_panel_subagents_footer" = "Bij 7 symbolen breed en een Dock onderaan telt het ook actieve subagents. Die vallen als eerste weg als het Dock vol is.";
 "dock_size" = "Grootte";
 "dock_size_readable" = "Standaard";
 "dock_size_match_dock" = "Gelijk aan Dock";
@@ -2900,6 +2901,7 @@
 "dock_agents_header_resuming" = "Hervatten…";
 "dock_agents_header_active_count" = "%@ actief";
 "dock_agents_row_active" = "actief";
+"dock_agents_row_subagents" = "subagents";
 "dock_agents_row_peak_today" = "piek vandaag";
 "dock_agents_row_peak" = "piek";
 "dock_agents_row_agents_frozen" = "agents";

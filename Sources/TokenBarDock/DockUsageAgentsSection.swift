@@ -8,6 +8,9 @@ import AppKit
 //   and two rows: counts, or up to two attention rows, or one attention row and "+N more need you".
 // - 3 icons: a narrow section with the counts only and a needs-you dot.
 // - 1–2 icons: a corner badge with the active count and a dot, or a pause symbol while paused.
+// - 7 icons on a bottom Dock: the full section with a second column. "agents" and "subagents" on the left, each with
+//   today's peak beside it; what needs attention, and Clear, take the peaks' places. This is the first thing to go
+//   when the Dock is crowded (see `DockPanelPlacementResolver.fittingTiles`).
 // Dock icons under 34 pt leave no room for headers. There only 6 icons on a bottom Dock have the full section; shorter
 // panels and side Docks have the narrow one, or the reset countdowns would go. In both the first row keeps the active
 // count and the second says what needs attention: which agent (full section), or how many.
@@ -22,6 +25,15 @@ enum DockAgentsStyle: Equatable {
     case badge
 }
 
+/// Where the running subagents are drawn. At every other size they are in the hover text and the Agents menu.
+enum DockAgentsSubagentsPlace: Equatable {
+    case none
+    /// In the second row, where today's peak goes otherwise: beside a lone provider, whose figure needs the width.
+    case row
+    /// In a column with the agents, with a second column for the peaks.
+    case columns
+}
+
 /// Where the usage panel's parts go once the AGENTS section shares it.
 struct DockUsageSectionLayout: Equatable {
     /// Panel length in Dock icons, recovered from its bounds.
@@ -34,6 +46,7 @@ struct DockUsageSectionLayout: Equatable {
     /// What the usage readout draws in: both halves, or the compact grid.
     var usage: CGRect
     var agentsStyle: DockAgentsStyle?
+    var subagents = DockAgentsSubagentsPlace.none
     /// The full or narrow section.
     var agentsSection: CGRect?
     /// The part of the panel the section owns for clicks and hover previews, out to the panel's edges.
@@ -49,6 +62,8 @@ struct DockUsageSectionLayout: Equatable {
     static let narrowTiles = 3
     /// The shortest panel with a full section where there is no room for headers.
     static let fullTilesWithoutHeader = 6
+    /// The shortest panel with room for the subagents.
+    static let subagentsTiles = DockPanelConfiguration.widthWithoutExtras + 1
     /// Below this icon size there is no room for header rows.
     static let headerMinimumTileSize: CGFloat = 34
 
@@ -64,9 +79,15 @@ struct DockUsageSectionLayout: Equatable {
     }
 
     /// The section's length along the Dock.
-    static func sectionExtent(style: DockAgentsStyle, metrics: DockPanelMetrics) -> CGFloat {
-        style == .full
-            ? (1.5 * metrics.tileSize + metrics.tileSpacing).rounded()
+    static func sectionExtent(
+        style: DockAgentsStyle,
+        subagents: DockAgentsSubagentsPlace = .none,
+        metrics: DockPanelMetrics) -> CGFloat
+    {
+        // The second column takes the whole of the extra icon, so the usage bars are as long as without it.
+        let extra = subagents == .columns ? metrics.tileSize + metrics.tileSpacing : 0
+        return style == .full
+            ? (1.5 * metrics.tileSize + metrics.tileSpacing + extra).rounded()
             : (0.85 * metrics.tileSize).rounded()
     }
 
@@ -102,7 +123,11 @@ struct DockUsageSectionLayout: Equatable {
             } else if metrics.tileSize >= Self.headerMinimumTileSize {
                 style = tiles >= Self.fullTiles ? .full : .narrow
             } else {
-                style = horizontal && tiles >= Self.fullTilesWithoutHeader && !keepsUsageWide ? .full : .narrow
+                let isFull = tiles >= Self.subagentsTiles || (tiles >= Self.fullTilesWithoutHeader && !keepsUsageWide)
+                style = horizontal && isFull ? .full : .narrow
+            }
+            if horizontal, tiles >= Self.subagentsTiles {
+                self.subagents = keepsUsageWide ? .row : .columns
             }
         }
         self.agentsStyle = style
@@ -110,7 +135,7 @@ struct DockUsageSectionLayout: Equatable {
         // The section takes a fixed share along the Dock; usage keeps the rest.
         var usage = content
         if let style, style != .badge {
-            let extent = Self.sectionExtent(style: style, metrics: metrics)
+            let extent = Self.sectionExtent(style: style, subagents: self.subagents, metrics: metrics)
             let section: CGRect
             let region: CGRect
             if horizontal {
@@ -233,6 +258,10 @@ enum DockAgentsRow: Equatable {
     case active
     /// "peak today" and today's peak.
     case peak
+    /// "subagents" and how many run now.
+    case subagents
+    /// Today's peak of subagents.
+    case subagentPeak
     /// An attention item, by its index in ``DockAgentsSummary/attention``.
     case attention(Int)
     /// "+N more need you", for the attention items past the rows.
@@ -255,6 +284,9 @@ struct DockAgentsSectionLayout: Equatable {
     var header: CGRect?
     var rows: [CGRect]
     var rowContents: [DockAgentsRow]
+    /// The second column's rows, beside the counts of agents and subagents; empty without one.
+    var sideRows: [CGRect] = []
+    var sideRowContents: [DockAgentsRow] = []
     /// The pause glyph in the header, and where a click on it may land.
     var glyph: CGRect?
     var glyphHitRect: CGRect?
@@ -328,6 +360,7 @@ struct DockAgentsSectionLayout: Equatable {
         bounds: CGRect,
         metrics: DockPanelMetrics,
         edge: DockEdge,
+        subagents: DockAgentsSubagentsPlace = .none,
         notice: CGRect? = nil)
     {
         let scale = metrics.scale
@@ -357,7 +390,17 @@ struct DockAgentsSectionLayout: Equatable {
 
         var failed = false
         if case .failed = summary.pause { failed = true }
-        if summary.pause.isPaused {
+        // Without an answer from Orca there is nothing to say about subagents; while paused, or after a pause that went
+        // wrong, Resume and what it is about have the whole section.
+        let countsSubagents = subagents != .none && !summary.pause.isPaused && !failed
+            && (summary.status == .ready || summary.status == .unreachable)
+        if countsSubagents, subagents == .columns {
+            self.rowContents = [.active, .subagents]
+            self.splitColumns(metrics: metrics)
+            self.sideRowContents = Self.showsAttention(summary)
+                ? [Self.singleAttentionRow(style: style, summary: summary), .subagentPeak]
+                : [.peak, .subagentPeak]
+        } else if summary.pause.isPaused {
             self.rowContents = rowCount == 3 ? [.frozen, .pauseTime, .resume] : [.frozen, .resume]
         } else if failed {
             // Agents may still be frozen: the way out takes the last row, and the active count keeps the first.
@@ -376,7 +419,7 @@ struct DockAgentsSectionLayout: Equatable {
                 self.rowContents = attention.count == 1 ? [.active] + attention : attention
             }
         } else {
-            self.rowContents = [.active, .peak]
+            self.rowContents = [.active, countsSubagents ? .subagents : .peak]
         }
 
         // Narrow sections have no pause glyph; the Agents menu and the accessibility actions still pause.
@@ -405,6 +448,26 @@ struct DockAgentsSectionLayout: Equatable {
                 y: bounds.minY,
                 width: region.width,
                 height: top - bounds.minY)
+        }
+    }
+}
+
+extension DockAgentsSectionLayout {
+    /// Every row with what it shows, both columns.
+    var allRows: [(rect: CGRect, content: DockAgentsRow)] {
+        zip(self.rows + self.sideRows, self.rowContents + self.sideRowContents).map { ($0, $1) }
+    }
+
+    /// Gives the last icon's width of each row to a second column.
+    private mutating func splitColumns(metrics: DockPanelMetrics) {
+        // Wide enough that a count is not read with the word in the next column.
+        let gap = 9.5 * metrics.scale
+        let width = metrics.tileSize
+        self.sideRows = self.rows.map { row in
+            CGRect(x: row.maxX - width, y: row.minY, width: width, height: row.height)
+        }
+        self.rows = self.rows.map { row in
+            CGRect(x: row.minX, y: row.minY, width: row.width - width - gap, height: row.height)
         }
     }
 }
@@ -462,8 +525,13 @@ extension DockUsageContentView {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
         defer { context.restoreGState() }
-        let level = self.sharedCountRowLevel(inner: inner, style: style, summary: summary)
-        for (row, content) in zip(inner.rows, inner.rowContents) {
+        // Each column has its own size: a long word in one must not shrink the other.
+        let level = self.sharedCountRowLevel(
+            rows: inner.rows, contents: inner.rowContents, inner: inner, style: style, summary: summary)
+        let sideLevel = self.sharedCountRowLevel(
+            rows: inner.sideRows, contents: inner.sideRowContents, inner: inner, style: style, summary: summary)
+        for (index, (row, content)) in inner.allRows.enumerated() {
+            let level = index < inner.rows.count ? level : sideLevel
             context.saveGState()
             defer { context.restoreGState() }
             if summary.isDimmed, content != .resume, content != .clear {
@@ -476,11 +544,19 @@ extension DockUsageContentView {
                 self.drawActiveRow(in: row, of: inner, style: style, summary: summary, minimumLevel: level)
             case .attentionCount:
                 self.drawAttentionCountRow(summary, in: row, minimumLevel: level)
-            case .peak:
+            case .subagents:
                 self.drawAgentsCountRow(
                     in: row,
-                    labels: self.peakRowLabels(style: style),
-                    value: self.peakRowValue(summary),
+                    labels: [DockAgentsText.string("dock_agents_row_subagents")],
+                    value: self.agentsCountText(summary.subagentCount, summary: summary),
+                    color: .labelColor,
+                    dot: nil,
+                    minimumLevel: level)
+            case .peak, .subagentPeak:
+                self.drawAgentsCountRow(
+                    in: row,
+                    labels: self.peakRowLabels(style: inner.sideRows.isEmpty ? style : .narrow),
+                    value: content == .peak ? self.peakRowValue(summary) : "\(summary.subagentPeakToday)",
                     color: self.secondaryTextColor,
                     dot: nil,
                     minimumLevel: level)
@@ -528,15 +604,17 @@ extension DockUsageContentView {
         }
         self.drawAgentsCountRow(
             in: row,
-            labels: [self.activeRowLabel],
+            labels: [self.activeRowLabel(of: inner)],
             value: self.agentsCountText(summary.activeCount, summary: summary),
             color: .labelColor,
             dot: self.activeRowDot(of: inner, style: style, summary: summary),
             minimumLevel: minimumLevel)
     }
 
-    private var activeRowLabel: String {
-        DockAgentsText.string("dock_agents_row_active")
+    /// "active", or "agents" above "subagents".
+    private func activeRowLabel(of inner: DockAgentsSectionLayout) -> String {
+        DockAgentsText.string(
+            inner.rowContents.contains(.subagents) ? "dock_agents_row_agents_frozen" : "dock_agents_row_active")
     }
 
     /// The attention dot beside the active count, in a narrow section with a header. Without one a row of its own says
@@ -558,17 +636,19 @@ extension DockUsageContentView {
         summary.status == .formatChanged && summary.peakToday == 0 ? nil : "\(summary.peakToday)"
     }
 
-    /// The active and peak rows take one size, the smaller of what each needs for its label.
+    /// A column's count rows take one size, the smaller of what each needs for its label.
     private func sharedCountRowLevel(
+        rows: [CGRect],
+        contents: [DockAgentsRow],
         inner: DockAgentsSectionLayout,
         style: DockAgentsStyle,
         summary: DockAgentsSummary) -> Int
     {
-        zip(inner.rows, inner.rowContents).compactMap { row, content in
+        zip(rows, contents).compactMap { row, content in
             switch content {
             case .active:
                 self.countRowFit(
-                    labels: [self.activeRowLabel],
+                    labels: [self.activeRowLabel(of: inner)],
                     value: self.agentsCountText(summary.activeCount, summary: summary),
                     dot: self.activeRowDot(of: inner, style: style, summary: summary) == nil ? .none : .besideNumber,
                     in: row)?.level
@@ -579,10 +659,15 @@ extension DockUsageContentView {
                     dot: .leading,
                     in: row,
                     weight: self.attentionLabelWeight)?.level
-            case .peak:
+            case .subagents:
                 self.countRowFit(
-                    labels: self.peakRowLabels(style: style),
-                    value: self.peakRowValue(summary),
+                    labels: [DockAgentsText.string("dock_agents_row_subagents")],
+                    value: self.agentsCountText(summary.subagentCount, summary: summary),
+                    in: row)?.level
+            case .peak, .subagentPeak:
+                self.countRowFit(
+                    labels: self.peakRowLabels(style: inner.sideRows.isEmpty ? style : .narrow),
+                    value: content == .peak ? self.peakRowValue(summary) : "\(summary.subagentPeakToday)",
                     in: row)?.level
             default:
                 nil

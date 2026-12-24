@@ -237,6 +237,30 @@
       <string>%d وكيل</string>
     </dict>
   </dict>
+  <key>dock_agents_subagents_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>zero</key>
+      <string>لا وكلاء فرعيين</string>
+      <key>one</key>
+      <string>وكيل فرعي واحد</string>
+      <key>two</key>
+      <string>وكيلان فرعيان</string>
+      <key>few</key>
+      <string>%d وكلاء فرعيين</string>
+      <key>many</key>
+      <string>%d وكيلًا فرعيًا</string>
+      <key>other</key>
+      <string>%d وكيل فرعي</string>
+    </dict>
+  </dict>
   <key>dock_agents_paused_count</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

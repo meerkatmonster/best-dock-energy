@@ -2783,6 +2783,7 @@
 "dock_usage_side_before" = "Á esquerda do Dock";
 "dock_section_usage_panel" = "Panel de uso";
 "dock_usage_panel_footer" = "A franxa de widgets ocupa o outro extremo do Dock.";
+"dock_usage_panel_subagents_footer" = "Con 7 iconas de ancho e o Dock abaixo, tamén conta os subaxentes en marcha. Son o primeiro que se omite cando o Dock está cheo.";
 "dock_size" = "Tamaño";
 "dock_size_readable" = "Estándar";
 "dock_size_match_dock" = "Igual que o Dock";
@@ -2902,6 +2903,7 @@
 "dock_agents_header_resuming" = "Retomando…";
 "dock_agents_header_active_count" = "%@ activos";
 "dock_agents_row_active" = "activos";
+"dock_agents_row_subagents" = "subaxentes";
 "dock_agents_row_peak_today" = "máximo hoxe";
 "dock_agents_row_peak" = "máximo";
 "dock_agents_row_agents_frozen" = "axentes";

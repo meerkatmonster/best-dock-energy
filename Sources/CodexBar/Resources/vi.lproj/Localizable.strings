@@ -2785,6 +2785,7 @@
 "dock_usage_side_before" = "Bên trái Dock";
 "dock_section_usage_panel" = "Bảng sử dụng";
 "dock_usage_panel_footer" = "Dải tiện ích chiếm đầu còn lại của Dock.";
+"dock_usage_panel_subagents_footer" = "Khi rộng 7 biểu tượng và Dock ở dưới cùng, bảng còn đếm các tác tử con đang chạy. Chúng bị bỏ bớt đầu tiên khi Dock bị chật.";
 "dock_size" = "Kích thước";
 "dock_size_readable" = "Tiêu chuẩn";
 "dock_size_match_dock" = "Khớp kích thước Dock";
@@ -2904,6 +2905,7 @@
 "dock_agents_header_resuming" = "Đang tiếp tục…";
 "dock_agents_header_active_count" = "%@ hoạt động";
 "dock_agents_row_active" = "hoạt động";
+"dock_agents_row_subagents" = "tác tử con";
 "dock_agents_row_peak_today" = "đỉnh hôm nay";
 "dock_agents_row_peak" = "đỉnh";
 "dock_agents_row_agents_frozen" = "tác tử";

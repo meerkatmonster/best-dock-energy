@@ -1328,6 +1328,25 @@ VoiceOver text and both menus follow the app's language.
 question), with orchestration workers counted as agents. Terminal agents count too. The daily peak is what Token
 Bar saw while it was running; the Agents menu says so in its footer.
 
+**Subagents.** An agent's running subagents are counted apart from the agents, never in the active count or its peak,
+and never raise the highlight or a notification: the agent that started them is the one that asks. They come from the
+same reading, from each agent row's `children[]`: those of kind `agent` that Orca lists as live and that work or wait,
+the ones inside a workflow included. Commands, monitors and the workflow itself are not subagents. Only the kind, state
+and liveness are decoded; names and descriptions can hold prompt text. A finished agent's children count only while
+Orca can vouch for them (`subagentObservation` is `live`). Their daily peak has a file of its own,
+`subagent-activity.json`, written like `agent-activity.json`.
+
+- **A panel 7 icons wide on a bottom Dock** shows both: "agents 2 · peak 4" over "subagents 11 · peak 17". The second
+  column takes the whole of the seventh icon, so the usage bars are as long as at 6. What needs attention takes the
+  agents' peak's place, and Clear the row above it (or the header, from 34 pt icons); both counts stay. While paused,
+  after a pause that went wrong, and while Orca is closed or unreadable, the section has its usual rows. A lone provider
+  keeps its width: its section has "agents" over "subagents" without the peaks.
+- **At any other size and on side Docks** the hover text and VoiceOver ("2 agents active, peak 4 today. 11 subagents,
+  peak 17 today.") and the Agents menu have them. The menu also says how many each working agent runs.
+- **The seventh icon is the first thing to go when the Dock is crowded** (`DockPanelConfiguration.widthWithoutExtras`):
+  before the panel narrows further, moves to the Dock's other end or rises above it, wherever it was dragged, and also
+  with "Keep its size and float above the Dock".
+
 **The attention highlight.** While any agent waits for an approval or an answer, the whole usage panel turns
 amber: the glass warms and a soft glow lights the inside of its edge. While the only agents needing attention are
 failed or stopped ones you have not looked at (and Include failed and stopped agents is on), it turns a muted rose
@@ -1798,7 +1817,7 @@ and keep upstream's behaviour. Reports are the same either way.
   logged by the `token-bar-capacity` logger with the failing step and errno. If Clear History cannot delete
   everything, it keeps the whole history, says so in Settings, and logs the errno. Swap traffic is recorded per
   hour since this change; older history has only allocated swap, which counts toward advice only under pressure.
-- **Agent peaks** that cannot be saved are logged by the `token-bar-agent-activity` logger, once per failure in a row,
+- **Agent and subagent peaks** that cannot be saved are logged by the `token-bar-agent-activity` logger, once per failure in a row,
   and the save is tried again on the next reading.
 - **A history file that cannot be read whole is kept once.** If the capacity, temperature or agent-peak file is
   corrupt, unreadable, written by a newer version (`version` above 1), or holds records that had to be dropped (such as

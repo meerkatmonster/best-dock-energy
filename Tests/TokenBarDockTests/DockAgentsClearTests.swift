@@ -533,7 +533,7 @@ struct DockAgentsClearTests {
     // MARK: - Rendering
 
     /// The readout alone, as PNG-able pixels at 3x.
-    private static func render(
+    static func render(
         _ view: DockUsageContentView,
         backdrop: DockAttentionTreatment? = nil,
         white: CGFloat = 0.27) throws -> Data

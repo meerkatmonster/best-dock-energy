@@ -2783,6 +2783,7 @@
 "dock_usage_side_before" = "Till vänster om Dock";
 "dock_section_usage_panel" = "Användningspanel";
 "dock_usage_panel_footer" = "Widgetlisten tar Docks andra ände.";
+"dock_usage_panel_subagents_footer" = "Med 7 symbolers bredd och Dock längst ned räknas även aktiva underagenter. De tas bort först när Dock är full.";
 "dock_size" = "Storlek";
 "dock_size_readable" = "Standard";
 "dock_size_match_dock" = "Samma som Dock";
@@ -2902,6 +2903,7 @@
 "dock_agents_header_resuming" = "Återupptar…";
 "dock_agents_header_active_count" = "%@ aktiva";
 "dock_agents_row_active" = "aktiva";
+"dock_agents_row_subagents" = "underagenter";
 "dock_agents_row_peak_today" = "topp i dag";
 "dock_agents_row_peak" = "topp";
 "dock_agents_row_agents_frozen" = "agenter";

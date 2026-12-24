@@ -36,9 +36,14 @@ struct TokenBarDockPane: View {
             } header: {
                 TokenBarSectionHeader(L("dock_section_usage_panel"))
             } footer: {
-                Text(L("dock_usage_panel_footer"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("dock_usage_panel_footer"))
+                    if OrcaActions.isInstalled, self.model.showsOrcaAgents {
+                        Text(L("dock_usage_panel_subagents_footer"))
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
 
             TokenBarOrcaAgentsSection(model: self.model)

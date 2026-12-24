@@ -72,9 +72,9 @@ It reads these only to show them to you, and does not send them anywhere unless 
 - **Agent sessions**, only if you turn them on: the running Codex, Claude Code, pi and OMP processes and their
   working folders, and limited metadata from their local session files (a thread or session title only if you choose
   a descriptive label).
-- **Orca's local agent list**, if Orca is installed: each agent's state and times, and workspace and project names
-  and folders. Best Dock Energy uses Orca's local access token to read it. It never reads your prompts, replies or tool
-  output.
+- **Orca's local agent list**, if Orca is installed: each agent's state and times, how many subagents it runs, and
+  workspace and project names and folders. Best Dock Energy uses Orca's local access token to read it. It never reads
+  your prompts, replies or tool output.
 - **The list of running processes**, their CPU and memory use, and (for Pause All Agents) which processes belong to
   Orca's agents.
 - **System sensors**: CPU, memory, battery, network counters and, only if you turn it on, CPU temperature.
@@ -85,7 +85,7 @@ It reads these only to show them to you, and does not send them anywhere unless 
 | --- | --- |
 | Settings | `~/Library/Preferences/io.github.meerkatmonster.BestDockEnergy.plist` |
 | Which failed or stopped Orca agents you cleared: hashes of each agent's ID and pane, its state, when that began and roughly when Orca last listed it, never a name. Forgotten when the agent runs again, or about a week after Orca stops listing it | The same settings file |
-| Memory and swap history, temperature history, agent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
+| Memory and swap history, temperature history, agent and subagent peaks, the pause journal | `~/Library/Application Support/Best Dock Energy/` |
 | Diagnostic logs | `~/Library/Logs/Best Dock Energy/` and the macOS unified log |
 | Web cache, cookies and web storage that macOS keeps for the app; with OpenAI web extras on, also its ChatGPT web session | `~/Library/Caches/io.github.meerkatmonster.BestDockEnergy/`, `~/Library/HTTPStorages/io.github.meerkatmonster.BestDockEnergy/` and, once a provider sets a cookie, `io.github.meerkatmonster.BestDockEnergy.binarycookies` beside it, `~/Library/WebKit/io.github.meerkatmonster.BestDockEnergy/` |
 | A copy of the latest usage and cost figures, with account names (often email addresses) if you turn on account widgets | `~/Library/Group Containers/<Team ID>.com.steipete.codexbar/` |

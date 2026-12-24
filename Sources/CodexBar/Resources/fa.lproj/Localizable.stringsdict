@@ -157,6 +157,22 @@
       <string>%d عامل</string>
     </dict>
   </dict>
+  <key>dock_agents_subagents_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>d</string>
+      <key>one</key>
+      <string>%d زیرعامل</string>
+      <key>other</key>
+      <string>%d زیرعامل</string>
+    </dict>
+  </dict>
   <key>dock_agents_paused_count</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

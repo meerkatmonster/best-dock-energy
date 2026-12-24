@@ -164,6 +164,7 @@ final class DockUsageContentView: DockPanelContentView {
             bounds: self.bounds,
             metrics: self.metrics,
             edge: self.edge,
+            subagents: layout.subagents,
             notice: self.accessibilityNoticeRect)
         return self.addingClear(to: inner, style: style, summary: agents, region: region)
     }
@@ -287,20 +288,22 @@ final class DockUsageContentView: DockPanelContentView {
                 if let clear = inner.clearHitRect {
                     specific.append((clear.intersection(self.bounds), .clearButton))
                 }
-                for (row, content) in zip(inner.rows, inner.rowContents) {
+                for (row, content) in inner.allRows {
                     let part: DockUsageToolTipPart
                     switch content {
                     case let .attention(index): part = .attention(index)
                     case let .more(count): part = .more(count)
                     case .clear where inner.clearHiddenCount > 0: part = .more(inner.clearHiddenCount)
-                    case .active, .peak, .attentionCount, .frozen, .pauseTime, .resume, .clear: continue
+                    case .active, .peak, .subagents, .subagentPeak, .attentionCount, .frozen, .pauseTime, .resume,
+                         .clear: continue
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale
+                    let minX = inner.sideRows.contains(row) ? row.minX - gap : region.minX
                     let rect = CGRect(
-                        x: region.minX,
+                        x: minX,
                         y: row.minY - gap,
-                        width: region.width,
+                        width: region.maxX - minX,
                         height: row.height
                             + gap * 2)
                     specific.append((rect, part))

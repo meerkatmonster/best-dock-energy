@@ -2786,6 +2786,7 @@
 "dock_usage_side_before" = "Kiri Dock";
 "dock_section_usage_panel" = "Panel penggunaan";
 "dock_usage_panel_footer" = "Strip widget menempati ujung Dock yang lain.";
+"dock_usage_panel_subagents_footer" = "Dengan lebar 7 ikon dan Dock di bawah, panel juga menghitung subagen yang berjalan. Subagen dihilangkan lebih dulu saat Dock penuh.";
 "dock_size" = "Ukuran";
 "dock_size_readable" = "Standar";
 "dock_size_match_dock" = "Sesuai ukuran Dock";
@@ -2905,6 +2906,7 @@
 "dock_agents_header_resuming" = "Melanjutkan…";
 "dock_agents_header_active_count" = "%@ aktif";
 "dock_agents_row_active" = "aktif";
+"dock_agents_row_subagents" = "subagen";
 "dock_agents_row_peak_today" = "puncak hari ini";
 "dock_agents_row_peak" = "puncak";
 "dock_agents_row_agents_frozen" = "agen";

@@ -2787,6 +2787,7 @@
 "dock_usage_side_before" = "Dock’un solunda";
 "dock_section_usage_panel" = "Kullanım paneli";
 "dock_usage_panel_footer" = "Widget şeridi Dock’un diğer ucunu kullanır.";
+"dock_usage_panel_subagents_footer" = "7 simge genişliğinde ve Dock alttayken çalışan alt ajanları da sayar. Dock kalabalık olduğunda ilk onlar çıkarılır.";
 "dock_size" = "Boyut";
 "dock_size_readable" = "Standart";
 "dock_size_match_dock" = "Dock boyutuyla eşleş";
@@ -2906,6 +2907,7 @@
 "dock_agents_header_resuming" = "Sürdürülüyor…";
 "dock_agents_header_active_count" = "%@ etkin";
 "dock_agents_row_active" = "etkin";
+"dock_agents_row_subagents" = "alt ajan";
 "dock_agents_row_peak_today" = "bugünkü zirve";
 "dock_agents_row_peak" = "zirve";
 "dock_agents_row_agents_frozen" = "ajan";

@@ -575,6 +575,8 @@ enum DemoAgents: String, CaseIterable {
                 activeCount: active,
                 peakToday: peak,
                 peakAt: now.addingTimeInterval(-2 * 3600),
+                subagentCount: active * 2,
+                subagentPeakToday: peak * 2,
                 attention: attention,
                 pause: pause,
                 takenAt: now.addingTimeInterval(-age))
