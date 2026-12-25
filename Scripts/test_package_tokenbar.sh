@@ -923,25 +923,25 @@ else:
     assert (output / "Contents/CodeResources").read_text() == "ticket"
 
     # With the disk image: the app first, then the image is made, signed, notarized, stapled and assessed.
-    log = run(None, TOKENBAR_DMG="1", TOKENBAR_VERSION="1.1.0", MOCK_LOG=str(tool_log), **notarized)
+    log = run(None, TOKENBAR_DMG="1", TOKENBAR_VERSION="9.1.0", MOCK_LOG=str(tool_log), **notarized)
     calls = notary_calls()
     assert steps(calls) == app_steps + ["hdiutil", "codesign", "codesign"] + app_steps, calls
     image_signing = calls[len(app_steps) + 1]
     assert image_signing.startswith("codesign --force --timestamp --sign " + "D" * 40 + " "), image_signing
     assert calls[len(app_steps) + 2].startswith("codesign --verify --strict "), calls
     assert sorted(path.name for path in dist.iterdir()) == [
-        f"BestDockEnergy-{default}.zip", "BestDockEnergy-1.1.0.dmg", "BestDockEnergy-1.1.0.zip"]
-    for name in ("BestDockEnergy-1.1.0.zip", "BestDockEnergy-1.1.0.dmg"):
+        f"BestDockEnergy-{default}.zip", "BestDockEnergy-9.1.0.dmg", "BestDockEnergy-9.1.0.zip"]
+    for name in ("BestDockEnergy-9.1.0.zip", "BestDockEnergy-9.1.0.dmg"):
         assert_download(log, name)
-    assert_zip("BestDockEnergy-1.1.0.zip")
-    image, ticket = (dist / "BestDockEnergy-1.1.0.dmg").read_text().split("\n")
+    assert_zip("BestDockEnergy-9.1.0.zip")
+    image, ticket = (dist / "BestDockEnergy-9.1.0.dmg").read_text().split("\n")
     assert json.loads(image) == {
         "entries": {"Best Dock Energy.app": "bundle", "Applications": "/Applications",
                     "LICENSE.txt": "bundle", "THIRD_PARTY_NOTICES.txt": "bundle"}, "stapled": True}
     assert ticket == "ticket"
     # A rebuild without the image says the one already there is old.
-    log = run(None, TOKENBAR_VERSION="1.1.0", **notarized)
-    assert "BestDockEnergy-1.1.0.dmg is from an earlier run" in log
+    log = run(None, TOKENBAR_VERSION="9.1.0", **notarized)
+    assert "BestDockEnergy-9.1.0.dmg is from an earlier run" in log
 
 print("Best Dock Energy packaging tests passed.")
 PY

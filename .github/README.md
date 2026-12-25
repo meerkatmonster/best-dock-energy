@@ -32,9 +32,6 @@ endorsed by or supported by CodexBar or its author: please report Best Dock Ener
 
 ## Install
 
-> **This page describes the next version.** For 1.0.3, the version you can download now, read
-> [the README of 1.0.3](https://github.com/meerkatmonster/best-dock-energy/blob/bde-v1.0.3/.github/README.md).
-
 1. Download the latest `.dmg` from [Releases](https://github.com/meerkatmonster/best-dock-energy/releases/latest).
    To check that the download is complete, put `SHA256SUMS.txt` from the same page in the same folder and run
    `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there. To check who made it, see
@@ -138,6 +135,9 @@ states, times and workspace names, never your prompts or replies.
 - **Click the agents part** of the usage panel for a menu of your agents. Choose one to open it in Orca.
 - **Subagents** are in the hover text and that menu. Choose **Width → 7 Dock icons** to see them on the panel too, beside
   today's peaks, when your Dock is at the bottom. They are the first thing left out when the Dock is crowded.
+- **Settings → Dock → Beside the agent counts** swaps today's peaks for something else: finished agents you have not
+  looked at, the oldest running agent, how long your limit lasts, today's spending, a chart of the last hour, or a dot
+  for each subagent. Today's spending is an estimate at API prices, not a bill, and needs **Track costs**.
 - **Amber** means an agent waits for your answer or approval. **Rose** means one failed or stopped.
 - **Clear**, in the panel where there is room or in that menu, dismisses failed and stopped agents. Orca still lists
   them.

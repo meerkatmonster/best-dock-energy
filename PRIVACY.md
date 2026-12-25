@@ -1,10 +1,7 @@
 # Best Dock Energy privacy statement
 
-Last updated: 21 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
+Last updated: 24 December 2026. Applies to Best Dock Energy 1.0.0 and later builds downloaded from
 [this repository's Releases](https://github.com/meerkatmonster/best-dock-energy/releases).
-
-> **This page describes the next version.** For 1.0.3, the version you can download now, read
-> [the statement of 1.0.3](https://github.com/meerkatmonster/best-dock-energy/blob/bde-v1.0.3/PRIVACY.md).
 
 Best Dock Energy is a free, open-source Mac app. This statement says, in plain language, what it reads, where it connects
 and what it keeps. Its [source code](https://github.com/meerkatmonster/best-dock-energy) is the final word.
@@ -73,8 +70,8 @@ It reads these only to show them to you, and does not send them anywhere unless 
   working folders, and limited metadata from their local session files (a thread or session title only if you choose
   a descriptive label).
 - **Orca's local agent list**, if Orca is installed: each agent's state and times, how many subagents it runs, and
-  workspace and project names and folders. Best Dock Energy uses Orca's local access token to read it. It never reads
-  your prompts, replies or tool output.
+  workspace and project names and folders. Best Dock Energy uses Orca's local access token to read it, and never reads
+  your prompts, replies or tool output. How many agents ran over the last hour is kept in memory only.
 - **The list of running processes**, their CPU and memory use, and (for Pause All Agents) which processes belong to
   Orca's agents.
 - **System sensors**: CPU, memory, battery, network counters and, only if you turn it on, CPU temperature.
