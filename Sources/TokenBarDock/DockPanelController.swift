@@ -1019,6 +1019,8 @@ public final class DockPanelController {
     private func updateCountdownTimer() {
         let agentsNeedTimer = self.snapshot.agents.map { agents in
             agents.pause != .running || !agents.attention.isEmpty || agents.status == .unreachable || agents.isHeldOver
+                // A time that runs on, or a cost that stops being today's at midnight.
+                || agents.extra != .peaks
         } ?? false
         let needsTimer = self.isVisible && (agentsNeedTimer || self.snapshot.providers.contains { provider in
             provider.session?.resetsAt != nil || provider.weekly?.resetsAt != nil || provider.updatedAt != nil

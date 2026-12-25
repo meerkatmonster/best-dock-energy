@@ -47,6 +47,8 @@ public struct DockPanelPreferences: Equatable, Sendable {
     public var recordsTemperatureHistory: Bool
     /// Mark on each quota bar where an even pace would be by now.
     public var showsExpectedPace = false
+    /// What the usage panel shows beside the counts of agents and subagents, where it is seven icons wide.
+    public var agentsExtra = DockAgentsExtra.peaks
     /// Draw both panels larger. Stored apart from ``matchesDockSize``, which wins, so a version from before this
     /// setting still reads the size it knows.
     var usesLargeSize = false
@@ -132,6 +134,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         static let recordsCapacityHistory = "tokenBarDockRecordsCapacityHistory"
         static let recordsTemperatureHistory = "tokenBarDockRecordsTemperatureHistory"
         static let showsExpectedPace = "tokenBarDockShowsExpectedPace"
+        static let agentsExtra = "tokenBarDockAgentsExtra"
     }
 
     public static func load(from defaults: UserDefaults = .standard) -> DockPanelPreferences {
@@ -156,6 +159,9 @@ public struct DockPanelPreferences: Equatable, Sendable {
             Key.recordsTemperatureHistory,
             default: preferences.recordsTemperatureHistory)
         preferences.showsExpectedPace = bool(Key.showsExpectedPace, default: preferences.showsExpectedPace)
+        if let extra = defaults.string(forKey: Key.agentsExtra).flatMap(DockAgentsExtra.init(rawValue:)) {
+            preferences.agentsExtra = extra
+        }
         if defaults.object(forKey: Key.usageWidthInTiles) != nil {
             let range = DockPanelConfiguration.widthRange
             preferences.usageWidthInTiles = min(
@@ -230,6 +236,7 @@ public struct DockPanelPreferences: Equatable, Sendable {
         defaults.set(self.recordsCapacityHistory, forKey: Key.recordsCapacityHistory)
         defaults.set(self.recordsTemperatureHistory, forKey: Key.recordsTemperatureHistory)
         defaults.set(self.showsExpectedPace, forKey: Key.showsExpectedPace)
+        defaults.set(self.agentsExtra.rawValue, forKey: Key.agentsExtra)
     }
 
     /// Where the widget strip parks: its own place, unless that is the end the usage panel hugs, as a stored one can

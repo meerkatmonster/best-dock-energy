@@ -76,7 +76,22 @@ final class DockUsageContentView: DockPanelContentView {
         let now = self.now()
         let usage = self.usageDescription(now: now)
         guard let agents else { return usage }
-        return usage + "\n" + DockAgentsFormatting.summary(for: agents, now: now)
+        return usage + "\n" + self.agentsDescription(agents, now: now)
+    }
+
+    /// The section in words, with what the panel shows beside the counts.
+    private func agentsDescription(_ agents: DockAgentsSummary, now: Date) -> String {
+        let summary = DockAgentsFormatting.summary(for: agents, now: now)
+        guard self.showsAgentsExtra,
+              let extra = DockAgentsFormatting.extraSentence(for: agents, in: self.snapshot, now: now)
+        else { return summary }
+        return summary + "\n" + extra
+    }
+
+    /// Whether the section has its second column, whatever stands in it now.
+    private var showsAgentsExtra: Bool {
+        guard let layout = self.sectionLayout else { return false }
+        return self.agentsSectionLayout(in: layout)?.sideRows.isEmpty == false
     }
 
     /// The help says what a click does, as on the widget strip. The hover hint stays out of the accessibility value,
@@ -294,8 +309,8 @@ final class DockUsageContentView: DockPanelContentView {
                     case let .attention(index): part = .attention(index)
                     case let .more(count): part = .more(count)
                     case .clear where inner.clearHiddenCount > 0: part = .more(inner.clearHiddenCount)
-                    case .active, .peak, .subagents, .subagentPeak, .attentionCount, .frozen, .pauseTime, .resume,
-                         .clear: continue
+                    case .active, .peak, .subagents, .subagentPeak, .finished, .oldest, .limit, .spentToday,
+                         .lastHour, .dots, .attentionCount, .frozen, .pauseTime, .resume, .clear: continue
                     }
                     // Rows reach across the whole region so the preview does not flicker between them.
                     let gap = 1 * self.metrics.scale
@@ -357,7 +372,7 @@ final class DockUsageContentView: DockPanelContentView {
         case .usage:
             return self.usageDescription(now: now)
         case .agents:
-            return DockAgentsFormatting.summary(for: agents, now: now)
+            return self.agentsDescription(agents, now: now)
         case let .attention(index):
             guard agents.attention.indices.contains(index) else {
                 return DockAgentsFormatting.summary(for: agents, now: now)

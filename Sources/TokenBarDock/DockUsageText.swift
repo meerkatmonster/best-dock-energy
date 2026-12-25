@@ -29,6 +29,8 @@ public enum DockUsageText {
         "dock_usage_with_reset": "%1$@ (%2$@)",
         "dock_usage_list": "%1$@, %2$@",
         "dock_usage_reading": "%1$@: %2$@",
+        // A provider and one of its limits: "Claude weekly".
+        "dock_usage_provider_limit": "%1$@ %2$@",
         "dock_usage_sentences": "%1$@. %2$@",
         "dock_usage_no_data": "no data",
         "dock_usage_updated": "Updated %@.",

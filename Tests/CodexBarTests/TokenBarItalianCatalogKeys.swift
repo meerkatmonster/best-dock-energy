@@ -21,6 +21,7 @@ extension LocalizationLanguageCatalogTests {
         "dock_widget_volume_title",
         // Placeholders, punctuation and units only.
         "dock_agents_attention_list",
+        "dock_usage_provider_limit",
         "dock_agents_counts",
         "dock_agents_gb",
         "dock_agents_hours_minutes",

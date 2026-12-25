@@ -1002,7 +1002,7 @@ extension TokenBarAgentsControllerTests {
             for: .usage,
             preferences: DockPanelPreferences(),
             dockEdge: .bottom,
-            items: (leading: [], agents: harness.controller.contextMenuItems()),
+            items: (leading: [], agents: harness.controller.contextMenuItems(), showsExtra: true),
             actions: TokenBarDockContextMenu.Actions(refreshNow: {}, change: { _ in }, openSettings: {}, quit: {}))
         menu.update()
         #expect(menu.items.first { $0.title == "Pause All Agents…" }?.isEnabled == false)
@@ -1467,6 +1467,45 @@ extension TokenBarAgentsControllerTests {
         agent.subagents = 10
         Self.send([agent], after: 3, to: harness)
         #expect(harness.controller.summary?.subagentCount == 10)
+    }
+
+    @Test
+    func `only the figure the user chose is worked out, and only its changes redraw the panel`() {
+        let harness = Harness()
+        harness.controller.start()
+        var working = Self.agent("a", .working)
+        working.since = harness.now.addingTimeInterval(-3000)
+        working.subagents = 2
+        var done = Self.agent("b", .finished)
+        done.unread = true
+        Self.send([working, done], after: 0, to: harness)
+        #expect(harness.controller.summary?.extra == .peaks)
+        #expect(harness.controller.summary?.finishedCount == 0)
+        #expect(harness.controller.summary?.longestWorking == nil)
+        #expect(harness.controller.summary?.families.isEmpty == true)
+        #expect(harness.controller.summary?.lastHour.isEmpty == true)
+
+        harness.settings.extra = .finished
+        #expect(harness.controller.summary?.finishedCount == 1)
+        harness.settings.extra = .oldest
+        #expect(harness.controller.summary?.longestWorking?.id == "a")
+        harness.settings.extra = .dots
+        #expect(harness.controller.summary?.families == [DockAgentFamily(isActive: true, subagents: 2)])
+        // The hour was kept while something else showed.
+        harness.settings.extra = .lastHour
+        #expect(harness.controller.summary?.lastHour.last == 3)
+        #expect(harness.controller.summary?.lastHour.compactMap(\.self).count == 1)
+
+        // An agent looked at in Orca matters to one choice only.
+        for (extra, redraws) in [(DockAgentsExtra.finished, 1), (.peaks, 0)] {
+            harness.settings.extra = extra
+            done.unread = true
+            Self.send([working, done], after: 3, to: harness)
+            let before = harness.changes
+            done.unread = false
+            Self.send([working, done], after: 3, to: harness)
+            #expect(harness.changes - before == redraws)
+        }
     }
 
     @Test

@@ -77,6 +77,8 @@ struct TokenBarAgentsSettings: Equatable {
     var notifiesLongWaits = false
     /// Keep the Mac from idle sleep while agents work.
     var staysAwakeWhileWorking = false
+    /// What the panel shows beside the counts.
+    var extra = DockAgentsExtra.peaks
 }
 
 // MARK: - Controller
@@ -133,6 +135,8 @@ final class TokenBarAgentsController {
     private(set) var peak: OrcaAgentsPeak = .none
     /// Today's peak of subagents running at once.
     private(set) var subagentPeak: OrcaAgentsPeak = .none
+    /// The last hour's counts, kept whatever the panel shows, so the chart is there when it is chosen.
+    private var lastHour = OrcaActivityHour()
     private(set) var pauseState: AgentPauseState = .running
     private(set) var isFeedRunning = false
     private var isStarted = false
@@ -327,6 +331,9 @@ final class TokenBarAgentsController {
         self.reading = (self.feed as? OrcaAgentReadingProviding)?.reading ?? .none
         self.pruneCleared(against: snapshot)
         self.snapshot = self.cleared.applied(to: snapshot)
+        if snapshot.status == .ready, !self.reading.isHeldOver {
+            self.lastHour.record(snapshot.activeCount + snapshot.subagentCount, at: snapshot.takenAt)
+        }
         self.workspaces.update(from: snapshot)
         self.refreshOpenAgentsMenu()
         self.openHeldClick()
@@ -420,7 +427,7 @@ final class TokenBarAgentsController {
         // Before the first reading there is nothing to draw yet; the first one arrives within a poll.
         guard self.snapshot != nil || pauseMatters else { return nil }
         let attention = settings.includesEnded ? snapshot.attention : snapshot.attention.filter(\.state.needsUser)
-        return DockAgentsSummary(
+        var summary = DockAgentsSummary(
             status: snapshot.status,
             activeCount: snapshot.activeCount,
             peakToday: self.peak.count,
@@ -436,6 +443,8 @@ final class TokenBarAgentsController {
                 && self.reading.source == nil),
             isHeldOver: self.reading.isHeldOver,
             isSlow: self.reading.isSlow)
+        summary.show(settings.extra, from: snapshot, lastHour: self.lastHour, now: self.now())
+        return summary
     }
 
     /// Routes a click on the AGENTS section (`DockPanelController.onAgentsClick`).

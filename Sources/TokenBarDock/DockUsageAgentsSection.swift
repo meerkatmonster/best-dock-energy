@@ -9,8 +9,9 @@ import AppKit
 // - 3 icons: a narrow section with the counts only and a needs-you dot.
 // - 1–2 icons: a corner badge with the active count and a dot, or a pause symbol while paused.
 // - 7 icons on a bottom Dock: the full section with a second column. "agents" and "subagents" on the left, each with
-//   today's peak beside it; what needs attention, and Clear, take the peaks' places. This is the first thing to go
-//   when the Dock is crowded (see `DockPanelPlacementResolver.fittingTiles`).
+//   today's peak beside it, or what the user chose instead (see `DockAgentsExtra`); what needs attention, and Clear,
+//   take their places. This is the first thing to go when the Dock is crowded (see
+//   `DockPanelPlacementResolver.fittingTiles`).
 // Dock icons under 34 pt leave no room for headers. There only 6 icons on a bottom Dock have the full section; shorter
 // panels and side Docks have the narrow one, or the reset countdowns would go. In both the first row keeps the active
 // count and the second says what needs attention: which agent (full section), or how many.
@@ -262,6 +263,10 @@ enum DockAgentsRow: Equatable {
     case subagents
     /// Today's peak of subagents.
     case subagentPeak
+    /// The user's choice for the second column, in the agents' peak's place (`DockAgentsExtra`).
+    case finished, oldest, limit, spentToday
+    /// A choice that takes the whole second column.
+    case lastHour, dots
     /// An attention item, by its index in ``DockAgentsSummary/attention``.
     case attention(Int)
     /// "+N more need you", for the attention items past the rows.
@@ -399,7 +404,10 @@ struct DockAgentsSectionLayout: Equatable {
             self.splitColumns(metrics: metrics)
             self.sideRowContents = Self.showsAttention(summary)
                 ? [Self.singleAttentionRow(style: style, summary: summary), .subagentPeak]
-                : [.peak, .subagentPeak]
+                : Self.calmSideRows(summary)
+            if self.sideRowContents.count == 1, let first = self.sideRows.first {
+                self.sideRows = [self.sideRows.reduce(first) { $0.union($1) }]
+            }
         } else if summary.pause.isPaused {
             self.rowContents = rowCount == 3 ? [.frozen, .pauseTime, .resume] : [.frozen, .resume]
         } else if failed {
@@ -534,7 +542,7 @@ extension DockUsageContentView {
             let level = index < inner.rows.count ? level : sideLevel
             context.saveGState()
             defer { context.restoreGState() }
-            if summary.isDimmed, content != .resume, content != .clear {
+            if summary.isDimmed, content.isOrcaReading {
                 // The same dimming as a provider row whose figures are out of date. Resume and Clear are controls, not
                 // readings, so they stay as they are.
                 context.setAlpha(self.dimmedAlpha)
@@ -544,22 +552,10 @@ extension DockUsageContentView {
                 self.drawActiveRow(in: row, of: inner, style: style, summary: summary, minimumLevel: level)
             case .attentionCount:
                 self.drawAttentionCountRow(summary, in: row, minimumLevel: level)
-            case .subagents:
-                self.drawAgentsCountRow(
-                    in: row,
-                    labels: [DockAgentsText.string("dock_agents_row_subagents")],
-                    value: self.agentsCountText(summary.subagentCount, summary: summary),
-                    color: .labelColor,
-                    dot: nil,
-                    minimumLevel: level)
-            case .peak, .subagentPeak:
-                self.drawAgentsCountRow(
-                    in: row,
-                    labels: self.peakRowLabels(style: inner.sideRows.isEmpty ? style : .narrow),
-                    value: content == .peak ? self.peakRowValue(summary) : "\(summary.subagentPeakToday)",
-                    color: self.secondaryTextColor,
-                    dot: nil,
-                    minimumLevel: level)
+            case .subagents, .peak, .subagentPeak, .finished, .oldest, .limit, .spentToday, .lastHour, .dots:
+                // Beside another column there is no room for "peak today".
+                let style = inner.sideRows.isEmpty ? style : .narrow
+                self.drawFigureRow(content, in: row, style: style, summary: summary, minimumLevel: level)
             case let .attention(index):
                 guard summary.attention.indices.contains(index) else { continue }
                 self.drawAttentionRow(summary.attention[index], in: row)
@@ -585,6 +581,48 @@ extension DockUsageContentView {
                         isHovered: self.hoveredAgentsTarget == .resumeButton)
                 }
             }
+        }
+    }
+
+    /// A row with a figure other than the active count, or with the chart or the dots.
+    private func drawFigureRow(
+        _ content: DockAgentsRow,
+        in row: CGRect,
+        style: DockAgentsStyle,
+        summary: DockAgentsSummary,
+        minimumLevel: Int)
+    {
+        switch content {
+        case .subagents:
+            self.drawAgentsCountRow(
+                in: row,
+                labels: [DockAgentsText.string("dock_agents_row_subagents")],
+                value: self.agentsCountText(summary.subagentCount, summary: summary),
+                color: .labelColor,
+                dot: nil,
+                minimumLevel: minimumLevel)
+        case .peak, .subagentPeak:
+            self.drawAgentsCountRow(
+                in: row,
+                labels: self.peakRowLabels(style: style),
+                value: content == .peak ? self.peakRowValue(summary) : "\(summary.subagentPeakToday)",
+                color: self.secondaryTextColor,
+                dot: nil,
+                minimumLevel: minimumLevel)
+        case .lastHour:
+            self.drawLastHour(summary.lastHour, in: row)
+        case .dots:
+            self.drawAgentDots(summary.families, in: row)
+        default:
+            guard let figure = self.extraFigure(content, summary: summary) else { return }
+            self.drawAgentsCountRow(
+                in: row,
+                labels: [figure.label],
+                value: figure.value,
+                unit: figure.unit,
+                color: figure.color,
+                dot: nil,
+                minimumLevel: minimumLevel)
         }
     }
 
@@ -669,6 +707,10 @@ extension DockUsageContentView {
                     labels: self.peakRowLabels(style: inner.sideRows.isEmpty ? style : .narrow),
                     value: content == .peak ? self.peakRowValue(summary) : "\(summary.subagentPeakToday)",
                     in: row)?.level
+            case .finished, .oldest, .limit, .spentToday:
+                self.extraFigure(content, summary: summary).flatMap {
+                    self.countRowFit(labels: [$0.label], value: $0.value, unit: $0.unit, in: row)?.level
+                }
             default:
                 nil
             }
@@ -921,6 +963,7 @@ extension DockUsageContentView {
         in row: CGRect,
         labels: [String],
         value: String?,
+        unit: String = "",
         color: NSColor,
         labelColor: NSColor? = nil,
         labelWeight: NSFont.Weight = .medium,
@@ -933,11 +976,13 @@ extension DockUsageContentView {
         let fit = self.countRowFit(
             labels: labels,
             value: value,
+            unit: unit,
             dot: dot == nil ? .none : dotLeads ? .leading : .besideNumber,
             in: row,
             from: minimumLevel,
             weight: labelWeight)
-        let number = self.countNumber(value, color: color, level: fit?.level ?? minimumLevel, textArea: textArea)
+        let number = self.countNumber(
+            value, unit: unit, color: color, level: fit?.level ?? minimumLevel, textArea: textArea)
         let numberSize = number.text.size()
         let baseline = textArea.midY - number.font.capHeight / 2
         let numberX = textArea.maxX - numberSize.width
@@ -1067,13 +1112,13 @@ extension DockUsageContentView {
         return (warning("!", sizes[0]), nil)
     }
 
-    private func countNumber(_ value: String?, color: NSColor, level: Int, textArea: CGRect)
+    private func countNumber(_ value: String?, unit: String, color: NSColor, level: Int, textArea: CGRect)
         -> (text: NSAttributedString, font: NSFont)
     {
         let preferred = min(15 * self.metrics.scale, textArea.height + 2 * self.metrics.scale)
         return self.valueText(
             value,
-            unit: "",
+            unit: unit,
             color: color,
             preferredSize: preferred * Self.countRowLevels[level].figure,
             fitting: textArea.width)
@@ -1083,6 +1128,7 @@ extension DockUsageContentView {
     func countRowFit(
         labels: [String],
         value: String?,
+        unit: String = "",
         dot: DockAgentsDotPlace = .none,
         in row: CGRect,
         from level: Int = 0,
@@ -1091,7 +1137,8 @@ extension DockUsageContentView {
         let scale = self.metrics.scale
         let textArea = self.agentsTextArea(for: row)
         for level in level..<Self.countRowLevels.count {
-            let number = self.countNumber(value, color: .labelColor, level: level, textArea: textArea)
+            let number = self.countNumber(
+                value, unit: unit, color: .labelColor, level: level, textArea: textArea)
             let dot = switch dot {
             case .none: CGFloat(0)
             case .besideNumber: (4.5 * scale).rounded() + 1.5 * scale

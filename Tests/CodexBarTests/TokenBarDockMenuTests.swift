@@ -19,13 +19,14 @@ struct TokenBarDockMenuTests {
         recorder: Recorder,
         edge: DockEdge = .bottom,
         leading: [NSMenuItem] = [],
-        agents: [NSMenuItem] = []) -> NSMenu
+        agents: [NSMenuItem] = [],
+        showsExtra: Bool = false) -> NSMenu
     {
         TokenBarDockContextMenu.make(
             for: content,
             preferences: recorder.preferences,
             dockEdge: edge,
-            items: (leading: leading, agents: agents),
+            items: (leading: leading, agents: agents, showsExtra: showsExtra),
             actions: TokenBarDockContextMenu.Actions(
                 refreshNow: { recorder.calls.append("refresh") },
                 change: { change in change(&recorder.preferences) },
@@ -92,6 +93,22 @@ struct TokenBarDockMenuTests {
         #expect(recorder.preferences.usagePlacement == .dockTrailing)
         recorder.preferences.placeUsage(at: .free(fraction: 0.9))
         #expect(recorder.preferences.systemStatsPlacement == .dockLeading)
+    }
+
+    @Test
+    func `what shows beside the counts is offered only where the panel shows it`() {
+        let recorder = Recorder()
+        recorder.preferences.usageWidthInTiles = 7
+        let title = L("dock_agents_extra_title")
+        #expect(Self.submenu(Self.menu(.usage, recorder: recorder), title) == nil)
+        let choices = Self.submenu(Self.menu(.usage, recorder: recorder, showsExtra: true), title)
+        #expect(choices?.items.map(\.title) == DockAgentsExtra.allCases.map(\.localizedTitle))
+        #expect(Set(choices?.items.map(\.title) ?? []).count == 7)
+        #expect(choices?.items.map { $0.state == .on } == [true] + Array(repeating: false, count: 6))
+        Self.choose(choices?.items.first { $0.title == L("dock_agents_extra_choice_spent") })
+        #expect(recorder.preferences.agentsExtra == .spentToday)
+        recorder.preferences.usageWidthInTiles = 6
+        #expect(Self.submenu(Self.menu(.usage, recorder: recorder, showsExtra: true), title) == nil)
     }
 
     @Test(arguments: [DockEdge.left, .right])

@@ -253,6 +253,14 @@ public struct DockAgentsSummary: Sendable, Equatable {
     public var subagentCount: Int
     /// The most subagents running at once today, counted while Token Bar was running.
     public var subagentPeakToday: Int
+    /// What a panel seven icons wide shows beside the counts, set with its figure by
+    /// ``show(_:from:lastHour:now:)``.
+    public internal(set) var extra = DockAgentsExtra.peaks
+    public internal(set) var finishedCount = 0
+    public internal(set) var longestWorking: OrcaAgent?
+    /// See ``OrcaActivityHour/bars(at:)``.
+    public internal(set) var lastHour: [Int?] = []
+    public internal(set) var families: [DockAgentFamily] = []
     /// Most urgent first (see `OrcaAgentsSnapshot.attention`).
     public var attention: [OrcaAgent]
     public var pause: AgentPauseState

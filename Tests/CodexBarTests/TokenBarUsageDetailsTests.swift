@@ -431,4 +431,58 @@ struct TokenBarUsageDetailsTests {
         store._setTokenSnapshotForTesting(Self.tokens(), provider: .claude)
         #expect(Self.row(.claude, Self.snapshot(), store: store).details.today?.tokens == "84M")
     }
+
+    // MARK: - Spent today
+
+    private static func total(
+        _ snapshots: [CostUsageTokenSnapshot],
+        isIncomplete: Bool = false,
+        now: Date = Self.now) -> DockSpentToday?
+    {
+        TokenBarSpentToday.total(
+            snapshots, isIncomplete: isIncomplete, calendar: self.calendar, preferredCurrency: "auto", now: now)
+    }
+
+    @Test
+    func `today's spending adds the providers up`() throws {
+        let spent = try #require(Self.total([Self.tokens(cost: 62.4), Self.tokens(cost: 1.2)]))
+        #expect(spent.amount == "$63.60")
+        #expect(spent.shortAmount == "$64")
+        #expect(!spent.isLowerBound)
+        #expect(spent.day.contains(Self.now))
+        #expect(Self.total([Self.tokens(0, cost: 0)])?.shortAmount == "$0")
+    }
+
+    @Test
+    func `spending that leaves something out is a lower bound, and none at all is not zero`() {
+        #expect(Self.total([Self.tokens(partial: true)])?.isLowerBound == true)
+        #expect(Self.total([Self.tokens()], isIncomplete: true)?.isLowerBound == true)
+        let mixed = Self.total([Self.tokens(cost: 5), Self.tokens(cost: nil)])
+        #expect(mixed?.shortAmount == "$5")
+        #expect(mixed?.isLowerBound == true)
+
+        #expect(Self.total([]) == nil)
+        #expect(Self.total([Self.tokens(cost: nil)]) == nil)
+        #expect(Self.total([Self.tokens(provenance: .unknown)]) == nil)
+        #expect(Self.total([Self.tokens(0, cost: 0)], isIncomplete: true) == nil)
+        // Read before midnight: yesterday's.
+        #expect(Self.total([Self.tokens()], now: Self.now.addingTimeInterval(Self.day)) == nil)
+    }
+
+    @Test
+    func `the drawn amount stays short and never rounds to nothing`() {
+        for (value, text) in [
+            (0, "$0"), (0.2, "<$1"), (0.996, "$1"), (9.6, "$10"), (999.4, "$999"), (999.6, "$1.0K"), (1240, "$1.2K"),
+            (12600, "$13K"), (999_600, "$1.0M"),
+        ] as [(Double, String)] {
+            #expect(TokenBarSpentToday.shortAmount(value, currency: "USD") == text)
+        }
+    }
+
+    @Test
+    func `spending is read only while Track costs is on`() {
+        let store = Self.store()
+        store.settings.costUsageEnabled = false
+        #expect(TokenBarSpentToday.read(from: store, now: Self.now) == nil)
+    }
 }

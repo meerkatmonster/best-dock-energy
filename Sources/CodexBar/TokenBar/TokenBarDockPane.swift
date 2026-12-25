@@ -33,6 +33,19 @@ struct TokenBarDockPane: View {
                 }
                 .tokenBarAccessibilityName(L("dock_show_pace_title"), help: L("dock_show_pace_subtitle"))
                 .disabled(!self.model.preferences.showsUsagePanel)
+                if OrcaActions.isInstalled, self.model.showsOrcaAgents {
+                    Picker(selection: self.$model.preferences.agentsExtra) {
+                        ForEach(DockAgentsExtra.allCases, id: \.self) { extra in
+                            Text(extra.localizedTitle).tag(extra)
+                        }
+                    } label: {
+                        SettingsRowLabel(L("dock_agents_extra_title"), subtitle: L("dock_agents_extra_subtitle"))
+                    }
+                    .accessibilityLabel(Text(L("dock_agents_extra_title")))
+                    .accessibilityHint(Text(L("dock_agents_extra_subtitle")))
+                    .disabled(!self.model.preferences.showsUsagePanel
+                        || self.model.preferences.usageWidthInTiles <= DockPanelConfiguration.widthWithoutExtras)
+                }
             } header: {
                 TokenBarSectionHeader(L("dock_section_usage_panel"))
             } footer: {

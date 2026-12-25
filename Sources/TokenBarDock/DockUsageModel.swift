@@ -255,6 +255,10 @@ public struct DockPanelSnapshot {
     public var agents: DockAgentsSummary?
     /// Marks on each quota bar where an even pace would be by now. Off by default (Settings → Dock).
     public var showsExpectedPace = false
+    /// What today's use would cost, for ``DockAgentsExtra/spentToday``. Nil when it is not known.
+    public var spentToday: DockSpentToday?
+    /// Whether the user lets the app read costs from this Mac's logs.
+    public var tracksCosts = true
 
     public init(
         providers: [DockProviderUsage],
@@ -493,7 +497,7 @@ public enum DockUsageFormatting {
 
     /// A window's name as the hover text says it: the row's own name for it where it has one, with the model whose
     /// week stands in, as written ("weekly (Fable)").
-    private static func limitName(
+    static func limitName(
         _ kind: DockUsageWindowKind,
         provider: DockProviderUsage,
         in snapshot: DockPanelSnapshot) -> String
@@ -507,7 +511,7 @@ public enum DockUsageFormatting {
     }
 
     /// "weekly (Fable)".
-    private static func limitName(_ model: DockModelLimit) -> String {
+    static func limitName(_ model: DockModelLimit) -> String {
         DockUsageText.format(
             "dock_usage_with_reset", DockUsageText.string("dock_usage_window_weekly"), model.model)
     }

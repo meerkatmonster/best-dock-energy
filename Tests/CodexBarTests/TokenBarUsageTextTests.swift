@@ -33,6 +33,7 @@ struct TokenBarUsageTextTests {
     /// Keys that only arrange other words, and the few words a language shares with English.
     private static let punctuationOnly: Set<String> = [
         "dock_usage_with_reset", "dock_usage_list", "dock_usage_reading", "dock_usage_sentences",
+        "dock_usage_provider_limit",
     ]
     private static let sameWord: Set<String> = [
         "fr dock_usage_window_session", "sv dock_usage_window_session", "pl dock_usage_reset_passed",

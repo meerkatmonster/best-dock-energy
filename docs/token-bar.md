@@ -1341,6 +1341,25 @@ Orca can vouch for them (`subagentObservation` is `live`). Their daily peak has 
   agents' peak's place, and Clear the row above it (or the header, from 34 pt icons); both counts stay. While paused,
   after a pause that went wrong, and while Orca is closed or unreadable, the section has its usual rows. A lone provider
   keeps its width: its section has "agents" over "subagents" without the peaks.
+- **Beside the agent counts** (Settings → Dock → Usage panel, and the panel's right-click menu at 7 icons;
+  `tokenBarDockAgentsExtra`) says what the second column shows. The default is today's peaks. The other choices take the
+  agents' peak's place and leave "peak 17" below, except the last two, which take the whole column. What needs
+  attention and Clear come before all of them, and the hover text says each in a sentence.
+  - *Finished, not looked at* (`finished`): "done 3", the agents the Agents menu lists as not opened yet. The peak while
+    there are none.
+  - *Oldest running agent* (`oldest`): "oldest 48m", how long the working agent whose turn began first has been at it.
+    Orca gives the start of a state, so an answered question starts the time again. The peak while none works.
+  - *How long your limit lasts* (`limit`): "lasts 2h", until the first limit of any provider runs out at the present pace
+    (the same forecast as the hover text); a tick when all last until they reset, a dash when that is not known. A limit
+    that is used up already is not counted: its own row is red.
+  - *Spent today* (`spentToday`): "today $42", what today's Claude and Codex use on this Mac would cost at API prices.
+    An estimate, not a bill: a subscription costs what it costs. It needs **Track costs**, starts no scan of its own
+    (Track costs reads the logs about every 15 minutes) and is a dash until there is a figure for today. "$42+" means
+    that some of today's use has no known price or could not be read. The amount follows the currency setting.
+  - *The last hour* (`lastHour`): twelve bars of five minutes, each the most agents and subagents at once, the present one
+    white. Kept in memory only, so it starts empty after a launch; a gap means nothing was read.
+  - *One dot per subagent* (`dots`): a large dot for each agent and a small one for each of its subagents. A hollow large
+    dot is an agent that is done while its subagents still run. The peaks while nothing runs.
 - **At any other size and on side Docks** the hover text and VoiceOver ("2 agents active, peak 4 today. 11 subagents,
   peak 17 today.") and the Agents menu have them. The menu also says how many each working agent runs.
 - **The seventh icon is the first thing to go when the Dock is crowded** (`DockPanelConfiguration.widthWithoutExtras`):

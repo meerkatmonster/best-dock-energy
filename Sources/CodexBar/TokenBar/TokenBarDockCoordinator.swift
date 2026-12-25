@@ -588,6 +588,10 @@ final class TokenBarDockCoordinator {
             showsUsed: self.settings.usageBarsShowUsed,
             agents: self.agents.summary)
         panel.showsExpectedPace = self.preferences.showsExpectedPace
+        if self.preferences.agentsExtra == .spentToday {
+            panel.tracksCosts = self.settings.costUsageEnabled
+            panel.spentToday = TokenBarSpentToday.read(from: self.store)
+        }
         return panel
     }
 
@@ -671,7 +675,8 @@ final class TokenBarDockCoordinator {
                     showsAgents: dockSettings.showsOrcaAgents,
                     includesEnded: dockSettings.includesEndedOrcaAgents,
                     notifiesLongWaits: dockSettings.notifiesLongOrcaWaits,
-                    staysAwakeWhileWorking: dockSettings.staysAwakeWhileOrcaAgentsWork)
+                    staysAwakeWhileWorking: dockSettings.staysAwakeWhileOrcaAgentsWork,
+                    extra: dockSettings.preferences.agentsExtra)
             },
             setShowsAgents: { [dockSettings] in dockSettings.showsOrcaAgents = $0 },
             openSettings: { [weak self] in self?.openSettings() },
@@ -696,7 +701,10 @@ final class TokenBarDockCoordinator {
             preferences: self.preferences,
             dockEdge: DockPreferences.current().edge,
             // The widget strip's menu offers only what must never be out of reach: resuming paused agents.
-            items: (leading: accessibilityItems, agents: self.agents.contextMenuItems(resumeOnly: content == .widgets)),
+            items: (
+                leading: accessibilityItems,
+                agents: self.agents.contextMenuItems(resumeOnly: content == .widgets),
+                showsExtra: self.agents.summary != nil),
             actions: TokenBarDockContextMenu.Actions(
                 refreshNow: { [weak self] in self?.statusController?.refreshNow() },
                 change: { [weak self] change in self?.update(change) },
@@ -819,7 +827,7 @@ enum TokenBarDockContextMenu {
         for content: DockPanelContent,
         preferences: DockPanelPreferences,
         dockEdge: DockEdge,
-        items: (leading: [NSMenuItem], agents: [NSMenuItem]),
+        items: (leading: [NSMenuItem], agents: [NSMenuItem], showsExtra: Bool),
         actions: Actions) -> NSMenu
     {
         let menu = NSMenu()
@@ -830,6 +838,10 @@ enum TokenBarDockContextMenu {
         case .usage:
             menu.addItem(DockMenuItem(title: L("dock_menu_refresh_now"), handler: actions.refreshNow))
             menu.addItem(self.widthItem(preferences: preferences, actions: actions))
+            // Nothing narrower shows it.
+            if items.showsExtra, preferences.usageWidthInTiles > DockPanelConfiguration.widthWithoutExtras {
+                menu.addItem(self.extraItem(preferences: preferences, actions: actions))
+            }
             menu.addItem(self.sideItem(current: preferences.usagePlacement, dockEdge: dockEdge) { placement in
                 actions.change { $0.placeUsage(at: placement) }
             })
@@ -863,6 +875,14 @@ enum TokenBarDockContextMenu {
         self.submenu(L("dock_usage_width"), items: DockPanelConfiguration.widthRange.map { tiles in
             DockMenuItem(title: L("dock_usage_width_tiles", tiles), isOn: preferences.usageWidthInTiles == tiles) {
                 actions.change { $0.usageWidthInTiles = tiles }
+            }
+        })
+    }
+
+    private static func extraItem(preferences: DockPanelPreferences, actions: Actions) -> NSMenuItem {
+        self.submenu(L("dock_agents_extra_title"), items: DockAgentsExtra.allCases.map { extra in
+            DockMenuItem(title: extra.localizedTitle, isOn: preferences.agentsExtra == extra) {
+                actions.change { $0.agentsExtra = extra }
             }
         })
     }
